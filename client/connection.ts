@@ -127,6 +127,8 @@ export function connect(
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
     url.searchParams.set('room', seat.roomId)
     synced = false
+    // The former socket may still be closing, and its close event no longer counts.
+    disconnected()
     const ws = new WebSocket(url.href, ['jinro', seat.token])
     socket = ws
     ws.onopen = () => {

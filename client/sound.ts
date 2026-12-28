@@ -98,9 +98,10 @@ export class Player {
     source.start(at)
     source.stop(end)
   }
-  release(out: AudioNode, at: number) {
+  // Without a bus, silences everything.
+  release(at: number, out?: AudioNode) {
     for (const [source, note] of this.sources) {
-      if (note.out === out && note.end > at) source.stop(at)
+      if ((!out || note.out === out) && note.end > at) source.stop(at)
     }
   }
   // One partial with a quick attack and an exponential fade.

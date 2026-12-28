@@ -168,10 +168,14 @@ it('unlocks once, schedules ahead, keeps a shared tune and fades on change', () 
   doc.hidden = false
   doc.dispatchEvent(new Event('visibilitychange'))
   expect(resume).toHaveBeenCalledTimes(2)
+  // Hiding silences everything, and the tune starts afresh without its cue.
+  expect(release).toHaveBeenLastCalledWith(18)
   vi.advanceTimersByTime(1000)
-  expect(tune).toHaveBeenCalledTimes(2)
+  expect(tune).toHaveBeenCalledTimes(3)
+  expect(cue).toHaveBeenCalledTimes(1)
+  const again = tune.mock.calls[2][1]
   audio.update(fixture('ended', 'werewolf'), true)
-  expect(release).toHaveBeenCalledWith(music, 20)
+  expect(release).toHaveBeenLastCalledWith(20, again)
   expect(cue.mock.calls.at(-1)?.[0]).toBe('wolves')
   expect(tune.mock.calls.at(-1)?.[2]).toBeCloseTo(23.4)
   audio.update(null, true)
@@ -276,10 +280,12 @@ it('cancels scheduled sources on the old bus without extending short notes or cu
   player.tune('village', bus, 0)
   const notes = stops.length
   player.cue('nightfall', player.bus(0.9, 0.35), 0)
-  player.release(bus, 1)
+  player.release(1, bus)
   expect(stops.slice(0, notes).some(([end]) => end > 1)).toBe(true)
   expect(
     stops.slice(0, notes).every(([end, cutoff]) => (end > 1 ? cutoff === 1 : cutoff === undefined)),
   ).toBe(true)
   expect(stops.slice(notes).every((times) => times.length === 1)).toBe(true)
+  player.release(0.5)
+  expect(stops.every((times) => times[0] <= 0.5 || times.at(-1) === 0.5)).toBe(true)
 })

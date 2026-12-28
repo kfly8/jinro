@@ -96,13 +96,14 @@ class Mixer {
 
   stop(fade = 0) {
     const now = this.ctx.currentTime
-    if (!fade) this.player.release(this.effects, now)
+    // This includes effects and a former tune that is still fading out.
+    if (!fade) this.player.release(now)
     if (!this.track) return
     const bus = this.track.bus
     bus.gain.cancelScheduledValues(now)
     bus.gain.setValueAtTime(bus.gain.value, now)
     bus.gain.linearRampToValueAtTime(0, now + fade)
-    this.player.release(bus, now + fade)
+    if (fade) this.player.release(now + fade, bus)
     this.track = undefined
   }
 
@@ -186,7 +187,8 @@ export function createAudio() {
     if (!enabled || !view || document.hidden) {
       clearInterval(timer)
       timer = undefined
-      if (!enabled || !view) mixer?.stop()
+      // Also when hidden: the paused clock would keep the rest of a cue for a later phase.
+      mixer?.stop()
       return
     }
     if (!previous) view = { ...view, now: performance.now() + clockOffset }
@@ -213,9 +215,9 @@ export function createAudio() {
   function visibility() {
     safely(() => {
       if (!ctx) return
-      if (document.hidden) void ctx.suspend().catch(() => {})
-      else resume()
+      if (!document.hidden) resume()
       sync(null)
+      if (document.hidden) void ctx.suspend().catch(() => {})
     })
   }
 

@@ -64,6 +64,7 @@ it('waits for a complete view, reconnects once, and never puts a token in the UR
   expect(show).toHaveBeenCalledWith(view)
   send({ type: 'sleep' })
   expect(first.send).toHaveBeenCalledWith('{"type":"sleep"}')
+  disconnected.mockClear()
   first.close()
   expect(disconnected).toHaveBeenCalledOnce()
   vi.advanceTimersByTime(499)
