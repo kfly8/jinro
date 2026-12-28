@@ -1121,3 +1121,15 @@ it('prioritizes humans, caps plain questions room-wide and switches topics with 
   m.claims = ['2', '3'].map((from) => ({ day: 2, from, role: 'seer' }))
   expect(ask()).toMatchObject({ topic: 'rivals', name: '' })
 })
+
+it('neither asks about nor holds against anybody a vote drawn at random', () => {
+  const s = setup('villager')
+  s.day = 2
+  s.lastVote = { day: 1, round: 1, exiled: null, votes: [{ from: '1', to: '0', random: true }] }
+  const why = (random: boolean) => {
+    s.lastVote!.votes[0].random = random
+    return (evidence(mind(s)).get('1') ?? []).map((e) => e.reason)
+  }
+  expect(why(false)).toContain('きのうの投票が気になる')
+  expect(why(true)).not.toContain('きのうの投票が気になる')
+})

@@ -139,7 +139,7 @@ export function evidence(m: Mind, chat = discussion(m)) {
     add(cap(believed) - cap(seen), '自分だけが知る結果で見直した', false)
     for (const vote of votes) {
       if (vote.day >= v.day) continue
-      const to = vote.votes.find((t) => t.from === id)?.to
+      const to = vote.votes.find((t) => t.from === id && !t.random)?.to
       if (!to) continue
       const when = vote.day === v.day - 1 ? 'きのう' : vote.day + '日目'
       if (to === v.you.id) add(0.8, when + 'の投票が気になる')
@@ -164,7 +164,7 @@ export function evidence(m: Mind, chat = discussion(m)) {
     if (missed.has(id)) small(0.15, '質問に答えていない')
     for (const [day, record] of Object.entries(m.history ?? {})) {
       const said = record.said[id]
-      const ballot = votes.find((vote) => vote.day === Number(day))?.votes.find((t) => t.from === id)
+      const ballot = votes.find((vote) => vote.day === Number(day))?.votes.find((t) => t.from === id && !t.random)
       if (said && ballot && ballot.to !== said) small(0.35, '言ったことと投票がちがう')
       if (record.missed.includes(id) && !(Number(day) === v.day && missed.has(id)))
         small(0.15, '質問に答えていない')

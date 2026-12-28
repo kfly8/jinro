@@ -34,7 +34,7 @@ export function question(m: Mind, chat: ReturnType<typeof discussion>) {
     const last = asked.findLast((t) => t.name === p.name)
     if (last && waiting(last)) continue
     const vote = v.lastVote
-    const to = vote?.day === v.day - 1 && vote.votes.find((t) => t.from === p.id)?.to
+    const to = vote?.day === v.day - 1 && vote.votes.find((t) => t.from === p.id && !t.random)?.to
     // An NPC would have to call itself by its name.
     const target = to && to !== v.you.id ? byId(to) : undefined
     if (target) {
