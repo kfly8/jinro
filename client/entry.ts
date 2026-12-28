@@ -13,6 +13,14 @@ export async function suggest() {
   }
 }
 
+/** Puts text into the box at `at` and the ones after it. A whole passphrase always starts at the first box. */
+export function spread(words: string[], at: number, text: string) {
+  const parts = text.split(/[\s・･、。,.]+/)
+  while (parts.length > 1 && !parts[0]) parts.shift()
+  if (parts.filter(Boolean).length >= words.length) at = 0
+  return words.map((word, i) => (i < at ? word : parts[i - at] || (i === at ? '' : word)))
+}
+
 export function initialProfile() {
   const saved = profile()
   return { name: saved.name ?? '', avatar: saved.avatar ?? Math.floor(Math.random() * MAX_SEATS) }

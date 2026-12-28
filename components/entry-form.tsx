@@ -1,20 +1,21 @@
 'use client'
 
 import { createSignal, onMount } from '@barefootjs/client'
-import { NAME_MAX, PASSPHRASE_MAX, PASSPHRASE_MIN } from '../shared/protocol'
+import { NAME_MAX, PASSPHRASE_MAX } from '../shared/protocol'
 import { closeDialog, openDialog } from '@/components/dialogs'
-import { initialProfile, joinRoom, suggest } from '../client/entry'
+import { initialProfile, joinRoom, spread, suggest } from '../client/entry'
 
 const faces = [
   '星の赤いぼうし', 'ふたつのおだんご', '白いひげとめがね', 'ふくろう',
   '麦わらぼうし', '星のヘアバンド', 'きつね', '白いおだんごとめがね',
   '青いぼうしと口ひげ', 'うさぎ', '緑のはちまき', '赤い星かざり',
 ]
+const boxes = ['ひとつめ', 'ふたつめ', 'みっつめ']
 const missing = '候補を読みこめませんでした。合言葉は部屋をつくるときに決まります。'
 export function EntryForm() {
   const [creating, setCreating] = createSignal(true)
   const [busy, setBusy] = createSignal(false)
-  const [phrase, setPhrase] = createSignal('')
+  const [words, setWords] = createSignal<string[]>(['', '', ''])
   const [proposal, setProposal] = createSignal('')
   const [name, setName] = createSignal('')
   const [avatar, setAvatar] = createSignal(0)
@@ -37,12 +38,27 @@ export function EntryForm() {
   const fill = () => {
     const p = new URLSearchParams(location.hash.slice(1)).get('p')
     choose(!p)
-    if (p) setPhrase(p)
+    if (p) setWords(spread(['', '', ''], 0, p))
+  }
+  const focusEmpty = (after: number) => {
+    const next = words().findIndex((word, i) => i > after && !word)
+    if (next > 0) document.getElementById('word-' + next)?.focus()
+    return next > 0
+  }
+  const write = (at: number, input: HTMLInputElement) => {
+    const text = input.value
+    const split = /[\s・･、。,.]/.test(text.trimStart())
+    setWords(spread(words(), at, text))
+    // The word itself may be unchanged, and then the separator would stay on the screen.
+    if (input.value !== words()[at]) input.value = words()[at]
+    if (split) focusEmpty(at)
   }
   onMount(() => {
     const saved = initialProfile()
     setName(saved.name)
     setAvatar(saved.avatar)
+    // The JSX types lack this attribute. It labels the phone's Enter key 「次へ」.
+    for (const i of [0, 1]) document.getElementById('word-' + i)?.setAttribute('enterkeyhint', 'next')
     window.addEventListener('hashchange', fill)
     fill()
   })
@@ -50,7 +66,7 @@ export function EntryForm() {
     e.preventDefault()
     if (busy()) return
     setBusy(true)
-    setIssue(await joinRoom(creating(), creating() ? proposal() : phrase().trim(), name().trim(), avatar()))
+    setIssue(await joinRoom(creating(), creating() ? proposal() : words().join('・'), name().trim(), avatar()))
     setBusy(false)
   }
   return (
@@ -111,29 +127,43 @@ export function EntryForm() {
           ))}
         </div>
       </dialog>
-      <label>
-        <span>
+      <div className="phrase" role="group" aria-labelledby="phrase">
+        <span id="phrase">
           <ruby>
             合言葉<rt>あいことば</rt>
           </ruby>
+          <span hidden={creating()}>　3つの言葉を入れてね</span>
         </span>
-        <div className="line">
-          <span className="proposal" hidden={!creating()}>{proposal()}</span>
-          <input
-            hidden={creating()}
-            disabled={creating()}
-            required
-            minlength={PASSPHRASE_MIN}
-            maxlength={PASSPHRASE_MAX}
-            placeholder="4〜24文字"
-            value={phrase()}
-            onInput={(e) => setPhrase(e.target.value)}
-          />
-          <button type="button" hidden={!creating()} onClick={() => refresh()}>
+        <div className="line" hidden={!creating()}>
+          <span className="proposal">{proposal()}</span>
+          <button type="button" onClick={() => refresh()}>
             別の候補
           </button>
         </div>
-      </label>
+        <div className="words" hidden={creating()}>
+          {boxes.map((label, i) => (
+            <input
+              key={label}
+              id={'word-' + i}
+              aria-label={label + 'の言葉'}
+              placeholder={label}
+              disabled={creating()}
+              required
+              maxlength={PASSPHRASE_MAX}
+              autocomplete="off"
+              value={words()[i]}
+              onInput={(e) => {
+                // Splitting in the middle of a conversion would break the keyboard's own text.
+                if (!(e as unknown as InputEvent).isComposing) write(i, e.target)
+              }}
+              onCompositionEnd={(e) => write(i, e.target as HTMLInputElement)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.isComposing && words()[i] && focusEmpty(i)) e.preventDefault()
+              }}
+            />
+          ))}
+        </div>
+      </div>
       <p className="issue" role="alert">
         {issue()}
       </p>
