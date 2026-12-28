@@ -1,3 +1,4 @@
+import { joinRoom } from './entry'
 import { it, expect, vi, afterEach } from 'vitest'
 import { remaining, invite, key, connect, backoff } from './connection'
 import { CLOSE_REPLACED, CLOSE_FLOODING, CLOSE_SEAT_REMOVED } from '../shared/protocol'
@@ -72,7 +73,7 @@ it('waits for a complete view, reconnects once, and never puts a token in the UR
 })
 
 const seat = { token: 'abc', playerId: 'p', passphrase: 'あおい・きつね', roomId: 'room', name: 'まめ' }
-function network() {
+function network(removed = vi.fn()) {
   vi.useFakeTimers()
   const sockets: Socket[] = []
   class Socket {
@@ -93,7 +94,7 @@ function network() {
   vi.stubGlobal('WebSocket', Socket)
   const status = vi.fn()
   const takeover = vi.fn<(resume: () => void) => void>()
-  connect(seat, vi.fn(), status, vi.fn(), takeover)
+  connect(seat, vi.fn(), status, vi.fn(), takeover, removed)
   return { sockets, status, takeover, doc }
 }
 it('pauses on a replacement close until takeover is requested', () => {
@@ -168,4 +169,38 @@ it.each([seat.token, 'new-token'])('stops retrying and only forgets the removed 
   doc.dispatchEvent(new Event('visibilitychange'))
   vi.advanceTimersByTime(60000)
   expect(sockets).toHaveLength(1)
+})
+
+it('retries a forbidden home join once without the saved token', async () => {
+  vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(seat) })
+  const request = vi.fn(async () => ({ json: async () => ({ error: 'forbidden', message: '入れません' }) }))
+  vi.stubGlobal('fetch', request)
+  expect(await joinRoom(false, seat.passphrase, seat.name)).toBe('入れません')
+  const body = { passphrase: seat.passphrase, name: seat.name }
+  expect(request).toHaveBeenCalledTimes(2)
+  expect(request).toHaveBeenNthCalledWith(
+    1,
+    '/api/rooms/join',
+    expect.objectContaining({ body: JSON.stringify({ ...body, token: seat.token }) }),
+  )
+  expect(request).toHaveBeenNthCalledWith(
+    2,
+    '/api/rooms/join',
+    expect.objectContaining({ body: JSON.stringify(body) }),
+  )
+})
+
+it('treats forbidden verification as a removed seat without trying a new join', async () => {
+  const request = vi.fn(async () => ({ json: async () => ({ error: 'forbidden', message: '入れません' }) }))
+  vi.stubGlobal('fetch', request)
+  const removed = vi.fn()
+  const { sockets, status } = network(removed)
+  for (const delay of [500, 1000, 60000]) {
+    sockets.at(-1)!.close()
+    await vi.advanceTimersByTimeAsync(delay)
+  }
+  expect(request).toHaveBeenCalledTimes(1)
+  expect(removed).toHaveBeenCalledOnce()
+  expect(status).toHaveBeenLastCalledWith(expect.stringContaining('席がなくなった'))
+  expect(sockets).toHaveLength(3)
 })

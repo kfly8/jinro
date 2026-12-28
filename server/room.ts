@@ -83,6 +83,7 @@ export class GameRoom extends DurableObject<{ AI: Ai }> {
     if (!r) return { error: 'not_found', message: '部屋が見つかりません' }
     let id = Object.keys(r.tokens).find((k) => r.tokens[k] === input.token)
     if (!id) {
+      if (!create && input.token !== undefined) return { error: 'forbidden', message: 'この席には戻れません' }
       if (r.state.phase !== 'lobby') return { error: 'in_progress', message: 'ゲームは始まっています' }
       if (humans(r.state).length >= MAX_SEATS) return { error: 'full', message: '部屋がいっぱいです' }
       if (r.state.players.some((p) => p.name === input.name))

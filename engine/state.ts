@@ -15,6 +15,7 @@ export type Player = PlayerView & {
   choice: string | null
   guard: string | null
   offline: number | null
+  gone?: boolean
   results: { id: string; wolf: boolean; day: number }[]
 }
 export interface PublicClaim {

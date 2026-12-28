@@ -124,8 +124,9 @@ function depart(s: State, p: Player, cause: NonNullable<Player['left']>['cause']
   p.left = { day: s.day, cause }
 }
 function companions(s: State, p: Player | undefined, c: Clock) {
-  if (p?.role === 'nekomata') {
-    const candidates = living(s).filter((q) => p?.left?.cause === 'exiled' || q.role === 'werewolf')
+  const cause = p?.left?.cause
+  if (p?.role === 'nekomata' && (cause === 'exiled' || cause === 'attacked')) {
+    const candidates = living(s).filter((q) => cause === 'exiled' || q.role === 'werewolf')
     if (candidates.length) {
       const taken = pick(candidates, c.random)
       depart(s, taken, 'taken')
@@ -271,7 +272,7 @@ function readyAt(s: State) {
 function hostAt(s: State) {
   const host = humans(s).find((p) => p.isHost)
   if (host?.connected || !humans(s).some((p) => p.connected)) return null
-  return (host?.offline ?? 0) + 60000
+  return host ? (host.offline ?? 0) + 60000 : 0
 }
 export function deadline(s: State) {
   return Math.min(readyAt(s) ?? Infinity, hostAt(s) ?? Infinity)
@@ -351,12 +352,14 @@ function message(s: State, p: Player, m: ClientMessage, c: Clock) {
     }
     case 'rematch': {
       requireValid(p.isHost && s.phase === 'ended')
-      const players = humans(s).map((q) => ({
-        ...seat(q.id, q.name, q.avatar),
-        connected: q.connected,
-        isHost: q.isHost,
-        offline: q.offline,
-      }))
+      const players = humans(s)
+        .filter((q) => !q.gone)
+        .map((q) => ({
+          ...seat(q.id, q.name, q.avatar),
+          connected: q.connected,
+          isHost: q.isHost,
+          offline: q.offline,
+        }))
       Object.assign(s, lobby(s.passphrase), { players, settings: s.settings, serial: s.serial + 1 })
       return
     }
@@ -364,10 +367,12 @@ function message(s: State, p: Player, m: ClientMessage, c: Clock) {
     case 'kick': {
       const q = m.type === 'leave' ? p : player(s, m.playerId)
       if (m.type === 'kick') requireValid(s.phase === 'lobby' && p.isHost && q !== p)
-      if (s.phase === 'lobby' || s.phase === 'ended') {
+      if (s.phase === 'lobby') {
         s.players = s.players.filter((r) => r !== q)
         if (q.isHost && humans(s).length) (humans(s).find((r) => r.connected) ?? humans(s)[0]).isHost = true
       } else {
+        q.gone = true
+        q.isHost = false
         q.connected = false
         q.offline = c.now
       }

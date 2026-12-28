@@ -17,14 +17,18 @@ export async function joinRoom(creating: boolean, passphrase: string, name: stri
     const prior: JoinResponse | null = creating
       ? null
       : JSON.parse(localStorage.getItem(key(passphrase)) || 'null')
-    const token = prior?.token
-    const body: JoinRequest = { passphrase, name, token }
-    const res = await fetch(creating ? '/api/rooms' : '/api/rooms/join', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    })
-    const result = (await res.json()) as JoinResponse | ApiError
+    async function submit(body: JoinRequest) {
+      const res = await fetch(creating ? '/api/rooms' : '/api/rooms/join', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      return (await res.json()) as JoinResponse | ApiError
+    }
+    let result = await submit({ passphrase, name, token: prior?.token })
+    if (prior?.token !== undefined && 'error' in result && result.error === 'forbidden') {
+      result = await submit({ passphrase, name })
+    }
     if ('message' in result) {
       return result.message
     }

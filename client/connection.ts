@@ -1,5 +1,5 @@
 import { CLOSE_REPLACED, CLOSE_FLOODING, CLOSE_SEAT_REMOVED } from '../shared/protocol'
-import type { ClientMessage, JoinResponse, RoomView, ServerMessage } from '../shared/protocol'
+import type { ApiError, ClientMessage, JoinResponse, RoomView, ServerMessage } from '../shared/protocol'
 
 export function key(phrase: string) {
   return (
@@ -52,6 +52,12 @@ export function connect(
   let away = false
   let checking = false
   let verified = false
+  function seatGone() {
+    stopped = true
+    forgetSeat(seat)
+    removed()
+    status('席がなくなったか、部屋が閉じられました。')
+  }
   async function verify() {
     checking = true
     try {
@@ -60,13 +66,13 @@ export function connect(
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: seat.name || '村人', passphrase: seat.passphrase, token: seat.token }),
       })
-      const reply = (await res.json()) as JoinResponse | { message: string }
+      const reply = (await res.json()) as JoinResponse | ApiError
       if ('message' in reply) {
+        if (reply.error === 'forbidden') return seatGone()
         stopped = true
         status(reply.message + '。ホームから入り直してね。')
         return
       }
-      // A lobby may issue a new seat when the original token has expired.
       if (reply.token !== seat.token || reply.playerId !== seat.playerId || reply.roomId !== seat.roomId) {
         stopped = true
         status('この席には戻れません。ホームから入り直してね。')
@@ -121,13 +127,7 @@ export function connect(
       const hadView = synced
       synced = false
       if (away) return
-      if (event?.code === CLOSE_SEAT_REMOVED) {
-        stopped = true
-        forgetSeat(seat)
-        removed()
-        status('席がなくなったか、部屋が閉じられました。')
-        return
-      }
+      if (event?.code === CLOSE_SEAT_REMOVED) return seatGone()
       if (!stopped && event?.code === CLOSE_FLOODING) {
         status('少しゆっくり操作してね。10秒後につなぎ直します。')
         retryAfter = Date.now() + 10_000

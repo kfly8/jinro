@@ -196,6 +196,9 @@ function echoesQuestion(say: string, m: Mind, i: Intent) {
         )
       : mention
   if (!source) return false
+  const compact = (line: string) => line.replace(/[\p{P}\s]/gu, '')
+  const whole = compact(source.text)
+  if ([...whole].length >= 5 && compact(say).includes(whole)) return true
   const chars = [...source.text]
   for (let j = 0; j + 10 <= chars.length; j++) {
     if (say.includes(chars.slice(j, j + 10).join(''))) return true
@@ -232,10 +235,17 @@ export function check(raw: string, m: Mind, i: Intent) {
     // Bind the stated result to the intended subject, not another clause.
     const start = say.indexOf(i.name)
     if (start < 0 || !say.includes(names[i.role])) return null
-    const result = say
-      .slice(start + i.name.length)
-      .match(/^(?:さん|くん|ちゃん)?(?:は|が|、)?人狼(ではな|じゃな|でな|ではありま|じゃありま)?/)
-    if (!result || Boolean(result[1]) === i.wolf) return null
+    const result = say.slice(start + i.name.length).normalize('NFKC').replace(/\s/g, '')
+    const match = result.match(/^(?:さん|くん|ちゃん)?(?:は|が|、)?人狼(.*?)[。!]*$/)
+    if (!match || /[?]|とは限ら|かも|違|ちが|たぶん|多分|もしかして/.test(text)) return null
+    const ending = match[1]
+    if (i.wolf) {
+      if (/ない|ません|じゃな|なかった/.test(text)) return null
+      if (!/^(?:だ|だった|です|でした|なんだ|でございます)?[よぞね]?$/.test(ending)) return null
+    } else {
+      const negative = /^(?:では?|じゃ)(?:(?:ない|なかった)(?:です)?|(?:あり|ござい)ません(?:でした)?)[よね]?$/
+      if (!negative.test(ending)) return null
+    }
   }
   return {
     say,

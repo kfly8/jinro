@@ -203,3 +203,29 @@ it('keeps a blocked wolf attack indistinguishable from attacking a fox', () => {
   const immune = tick(choices(s, 2, 3))
   expect(project(guarded, '3', 60000)).toEqual(project(immune, '3', 60000))
 })
+
+it('does not take a wolf when an attacked hunter shoots a nekomata', () => {
+  const s = tick(choices(game('werewolf', 'hunter', 'nekomata', 'villager', 'seer'), 1))
+  expect(s.hunter).toBe('1')
+  const r = act(s, 1, { type: 'target', playerId: '2' }, 60001)
+  expect(r.players[2].left?.cause).toBe('shot')
+  expect(r.players[0].alive).toBe(true)
+  expect(r.result).toBeNull()
+})
+
+it.each(['day', 'ended'] as const)('keeps departures visible in %s until rematch', (phase) => {
+  const s = game('werewolf', 'villager', 'seer', 'knight')
+  s.phase = phase
+  s.players[1].connected = false
+  s.lastVote = { day: 1, round: 1, votes: [{ from: '0', to: '1' }], exiled: null }
+  const r = act(s, 0, { type: 'leave' })
+  expect(r.players[2].isHost).toBe(true)
+  r.phase = 'ended'
+  const view = project(r, '2', 2)
+  expect(view.players[0]).toMatchObject({ id: '0', connected: false, isHost: false, role: 'werewolf' })
+  expect(view.players[0]).not.toHaveProperty('gone')
+  expect(view.lastVote).toEqual(s.lastVote)
+  const lobby = act(r, 2, { type: 'rematch' })
+  expect(lobby.players.map((p) => p.id)).toEqual(['1', '2', '3'])
+  expect(act(lobby, 2, { type: 'leave' }).players.map((p) => p.id)).toEqual(['1', '3'])
+})

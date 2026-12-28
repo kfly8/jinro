@@ -99,6 +99,11 @@ it('serves both HTTP routes, normalizes the DO name, restores tokens and expires
   const data = (await res.json()) as JoinResponse
   expect((await post(input)).status).toBe(409)
   expect(await (await post({ ...input, token: data.token }, '/join')).json()).toEqual(data)
+  const guest = { ...input, name: 'まめ太' }
+  const stale = await post({ ...guest, token: 'stale' }, '/join')
+  expect(stale.status).toBe(403)
+  expect(await stale.json()).toMatchObject({ error: 'forbidden' })
+  expect((await post(guest, '/join')).status).toBe(200)
   expect((await post({ name: 'a' })).status).toBe(400)
   expect((await post({ ...input, name: 'あ'.repeat(800) })).status).toBe(413)
   expect(setAlarm).toHaveBeenCalledWith(21600010)

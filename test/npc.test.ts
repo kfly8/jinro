@@ -406,3 +406,44 @@ it.each(['villager', 'werewolf', 'madman', 'seer'] as const)(
     expect(intent(mind(accused), zero, true)).not.toEqual({ kind: 'support', name: 'カイ' })
   },
 )
+
+it.each([
+  ['です', true],
+  ['だったよ！', true],
+  ['だぞ', true],
+  ['でした。', true],
+  ['ではございません', false],
+  ['ではありませんでした', false],
+  ['じゃないよ', false],
+  ['ではなかったです', false],
+  ['でない', false],
+  ['じゃありません', false],
+  ['ですか？', null],
+  ['じゃない？', null],
+  ['ではありませんか', null],
+  ['じゃないかも', null],
+  ['とは限らない', null],
+  ['かも', null],
+  ['だと思う', null],
+  ['…', null],
+  ['と違う', null],
+  ['とちがうよ', null],
+  ['ではあります', null],
+  ['だよ。いや、違う', null],
+] as const)('accepts only an unambiguous reading for 人狼%s', (ending, expected) => {
+  const m = mind(setup('seer'))
+  const raw = JSON.stringify({ say: '占い師です。あきさんは人狼' + ending })
+  for (const wolf of [true, false]) {
+    expect(Boolean(check(raw, m, { kind: 'claim', name: 'あき', role: 'seer', wolf }))).toBe(wolf === expected)
+  }
+})
+
+it.each([
+  ['ソラはどう思う？', 'え、ソラは どう思う！って？', false],
+  ['ソラ、どうだ？', 'ソラどうだって？', false],
+  ['ソラ、どう？', 'ソラどうって？', true],
+] as const)('checks whole short echoes of %s without punctuation', (text, say, accepted) => {
+  const s = setup('villager')
+  s.log.push({ id: 1, day: 1, phase: 'day', channel: 'public', kind: 'chat', from: '1', text })
+  expect(Boolean(check(JSON.stringify({ say }), mind(s), { kind: 'answer', name: 'あき' }))).toBe(accepted)
+})
