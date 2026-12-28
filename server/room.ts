@@ -1,6 +1,9 @@
 import { DurableObject } from 'cloudflare:workers'
 import {
   MAX_SEATS,
+  CLOSE_REPLACED,
+  CLOSE_FLOODING,
+  CLOSE_SEAT_REMOVED,
   type JoinRequest,
   type ApiError,
   type JoinResponse,
@@ -32,13 +35,15 @@ function send(ws: WebSocket, msg: ServerMessage) {
     ws.close(1011, '通信が切れました')
   }
 }
-function close(ws: WebSocket) {
-  ws.serializeAttachment({ ...attachment(ws), closed: true })
-  ws.close(1000, '接続を終了しました')
+function close(ws: WebSocket, code: number) {
+  const a = attachment(ws)
+  if (a.closed) return
+  ws.serializeAttachment({ ...a, closed: true })
+  ws.close(code, '接続を終了しました')
 }
 export class GameRoom extends DurableObject<{ AI: Ai }> {
   private remove() {
-    for (const ws of this.ctx.getWebSockets()) close(ws)
+    for (const ws of this.ctx.getWebSockets()) close(ws, CLOSE_SEAT_REMOVED)
     this.ctx.storage.kv.delete('room')
     return this.ctx.storage.deleteAlarm()
   }
@@ -61,7 +66,7 @@ export class GameRoom extends DurableObject<{ AI: Ai }> {
       const { id, closed } = attachment(ws)
       if (closed) continue
       if (!r.tokens[id]) {
-        close(ws)
+        close(ws, CLOSE_SEAT_REMOVED)
         continue
       }
       if (!audience || audience(id)) send(ws, { type: 'view', view: project(r.state, id, now) })
@@ -112,7 +117,7 @@ export class GameRoom extends DurableObject<{ AI: Ai }> {
       request.headers.get('Upgrade')?.toLowerCase() !== 'websocket'
     )
       return new Response(null, { status: 403 })
-    for (const ws of this.ctx.getWebSockets(id)) close(ws)
+    for (const ws of this.ctx.getWebSockets(id)) close(ws, CLOSE_REPLACED)
     const [client, ws] = Object.values(new WebSocketPair())
     this.ctx.acceptWebSocket(ws, [id])
     ws.serializeAttachment({ id, times: [], strikes: 0, closed: false })
@@ -133,7 +138,10 @@ export class GameRoom extends DurableObject<{ AI: Ai }> {
     if (a.times.length >= 10) {
       a.strikes++
       ws.serializeAttachment(a)
-      if (a.strikes >= 3) return this.webSocketClose(ws)
+      if (a.strikes >= 3) {
+        close(ws, CLOSE_FLOODING)
+        return this.disconnect(a.id)
+      }
       return send(ws, { type: 'error', code: 'rate_limited', message: '少し待ってね' })
     }
     a.times.push(c.now)
@@ -145,7 +153,7 @@ export class GameRoom extends DurableObject<{ AI: Ai }> {
     if (!m) return send(ws, { type: 'error', code: 'invalid', message: '送れない内容です' })
     const r = this.load(c.now)
     const id = a.id
-    if (!r?.tokens[id]) return close(ws)
+    if (!r?.tokens[id]) return close(ws, CLOSE_SEAT_REMOVED)
     const old = r.state.serial
     const due = deadline(r.state) <= c.now
     if (due) {
@@ -174,11 +182,14 @@ export class GameRoom extends DurableObject<{ AI: Ai }> {
   async webSocketClose(ws: WebSocket) {
     const a = attachment(ws)
     if (a.closed) return
-    close(ws)
+    ws.serializeAttachment({ ...a, closed: true })
+    return this.disconnect(a.id)
+  }
+  private async disconnect(id: string) {
     const c = clock()
     const r = this.load(c.now)
-    if (!r?.tokens[a.id]) return
-    apply(r, { type: 'connection', id: a.id, connected: false }, c)
+    if (!r?.tokens[id]) return
+    apply(r, { type: 'connection', id, connected: false }, c)
     await this.save(r, c.now)
   }
   webSocketError(ws: WebSocket) {

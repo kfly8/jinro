@@ -5,7 +5,7 @@ import { GameRoom } from '../server/room'
 import app from '../server'
 import type { Session } from '../server/npc/director'
 import { lobby, seat } from '../engine/state'
-import type { JoinResponse } from '../shared/protocol'
+import { CLOSE_REPLACED, CLOSE_FLOODING, CLOSE_SEAT_REMOVED, type JoinResponse } from '../shared/protocol'
 
 vi.mock('cloudflare:workers', () => ({
   DurableObject: class {
@@ -219,6 +219,8 @@ it('persists the frame limiter on the socket and closes repeat violators', async
     await new GameRoom(state, env).webSocketMessage(ws, '{"type":"chat","channel":"public","text":"やあ"}')
   expect((kv.get('room') as Session).state.log).toHaveLength(10)
   expect(ws.close).toHaveBeenCalledOnce()
+  expect(CLOSE_FLOODING).toBe(1008)
+  expect(ws.close).toHaveBeenCalledWith(CLOSE_FLOODING, expect.any(String))
   expect((kv.get('room') as Session).state.players[0].connected).toBe(false)
 })
 it('holds a fast answer until its speaking time even across eviction', async () => {
@@ -265,4 +267,80 @@ it('shares limits within a canonical IPv6 /64 but not across prefixes or IPv4 ho
   expect(await b.allow('2001:db8:0:1::1', 'join')).toBe(true)
   for (let i = 0; i < 20; i++) await b.allow('192.0.2.1', 'join')
   expect(await b.allow('192.0.2.2', 'join')).toBe(true)
+})
+
+function connectedRoom() {
+  const { state, kv, sockets } = context()
+  const s = lobby('あいことば')
+  s.players = [
+    { ...seat('a', 'あ', 0), connected: true, isHost: true },
+    { ...seat('b', 'い', 1), connected: true },
+  ]
+  const room = new GameRoom(state, env)
+  const host = connection('a') as unknown as WebSocket
+  const guest = connection('b') as unknown as WebSocket
+  sockets.push(host, guest)
+  kv.put('room', {
+    state: s,
+    tokens: { a: 'host', b: 'guest' },
+    expires: Date.now() + 10000,
+    game: '',
+    counts: {},
+    hints: {},
+  })
+  return { state, kv, room, host, guest, sockets }
+}
+
+it.each(['kick', 'leave', 'expire'])('closes removed seats with 4001 on %s', async (reason) => {
+  const time = vi.spyOn(Date, 'now').mockReturnValue(1000)
+  const { room, host, guest } = connectedRoom()
+  if (reason === 'expire') {
+    time.mockReturnValue(11000)
+    await room.alarm()
+    expect(host.close).toHaveBeenCalledWith(CLOSE_SEAT_REMOVED, expect.any(String))
+  } else {
+    if (reason === 'kick') await room.webSocketMessage(host, '{"type":"kick","playerId":"b"}')
+    else await room.webSocketMessage(guest, '{"type":"leave"}')
+    expect(host.close).not.toHaveBeenCalled()
+  }
+  expect(CLOSE_SEAT_REMOVED).toBe(4001)
+  expect(guest.close).toHaveBeenCalledWith(CLOSE_SEAT_REMOVED, expect.any(String))
+})
+it('closes only the replaced connection with 1000 and keeps the new seat online', async () => {
+  const { room, state, host, guest, kv, sockets } = connectedRoom()
+  const replacement = connection('b') as unknown as WebSocket
+  Object.assign(state, {
+    getWebSockets: (id?: string) => sockets.filter((ws) => !id || ws.deserializeAttachment().id === id),
+    acceptWebSocket: (ws: WebSocket) => sockets.push(ws),
+  })
+  const req = new Request('https://example.org/api/socket', {
+    headers: {
+      Origin: 'https://example.org',
+      Upgrade: 'websocket',
+      'Sec-WebSocket-Protocol': 'jinro, guest',
+    },
+  })
+  vi.stubGlobal(
+    'WebSocketPair',
+    class {
+      0 = {}
+      1 = replacement
+    },
+  )
+  // Node's Response constructor does not support WebSocket upgrades.
+  vi.stubGlobal('Response', class {})
+  try {
+    await room.fetch(req)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+  expect(CLOSE_REPLACED).toBe(1000)
+  expect(guest.close).toHaveBeenCalledWith(CLOSE_REPLACED, expect.any(String))
+  expect(host.close).not.toHaveBeenCalled()
+  await room.webSocketClose(guest)
+  expect((kv.get('room') as Session).state.players[1].connected).toBe(true)
+  expect(replacement.close).not.toHaveBeenCalled()
+  await room.webSocketClose(replacement)
+  expect(replacement.close).not.toHaveBeenCalled()
+  expect((kv.get('room') as Session).state.players[1].connected).toBe(false)
 })

@@ -122,12 +122,39 @@ export function decide(m: Mind, random: Random) {
       ?.id ?? null
   )
 }
+export function latestMention({ view: v }: Mind) {
+  const self = v.players.find((p) => p.id === v.you.id)!
+  return v.log.findLast(
+    (e) =>
+      e.channel === 'public' &&
+      e.day === v.day &&
+      e.kind === 'chat' &&
+      e.from !== self.id &&
+      e.text.includes(self.name),
+  )
+}
+
 export function intent(m: Mind, random: Random, second: boolean): Intent {
   const v = m.view
   const self = v.players.find((p) => p.id === v.you.id)!
   const role = self.role
+  const accusations = m.claims.filter((c) => c.result?.playerId === self.id && c.result.isWolf)
+  const accusedBy = new Set(accusations.map((c) => c.from))
+  const latest = accusations.at(-1)
+  const lastLine = v.log.findLast((e) => e.day === v.day && e.from === self.id && e.channel === 'public')
+  const fresh =
+    latest?.day === v.day &&
+    (!lastLine || v.log.some((e) => e.id > lastLine.id && e.kind === 'claim' && e.from === latest.from))
+  if (fresh && random() < 0.85) {
+    const speaker = v.players.find((p) => p.id === latest.from && p.alive)
+    return speaker && random() < 0.5 ? { kind: 'doubt', name: speaker.name } : { kind: 'defend' }
+  }
   const last = m.results.at(-1)
-  if (!second && last && (role === 'medium' || (role === 'seer' && (v.day >= 2 || last.wolf)))) {
+  if (
+    (!second || (lastLine && latest?.day === v.day && lastLine.kind !== 'claim')) &&
+    last &&
+    (role === 'medium' || (role === 'seer' && (v.day >= 2 || last.wolf)))
+  ) {
     const result = !self.claim && role === 'seer' ? (m.results.find((r) => r.wolf) ?? last) : last
     return { kind: 'claim', role, name: v.players.find((p) => p.id === result.id)!.name, wolf: result.wolf }
   }
@@ -148,18 +175,17 @@ export function intent(m: Mind, random: Random, second: boolean): Intent {
       }
     }
   }
-  const mention = v.log.findLast(
-    (e) => e.channel === 'public' && e.day === v.day && e.kind === 'chat' && e.text.includes(self.name),
-  )
+  const mention = latestMention(m)
   const asker = others.find((p) => p.id === mention?.from)
   if (asker) return random() < 0.5 ? { kind: 'defend' } : { kind: 'answer', name: asker.name }
   const ranked = others
     .map((p) => ({ p, value: suspicion(m, p.id) + random() }))
     .sort((a, b) => b.value - a.value)
-  if (m.claims.length && ranked[0].value < 1 && ranked.at(-1)!.value <= -1 && random() < 0.65)
-    return { kind: 'support', name: ranked.at(-1)!.p.name }
+  const ally = ranked.findLast(({ p }) => !accusedBy.has(p.id))
+  if (ally && m.claims.length && ranked[0].value < 1 && ally.value <= -1 && random() < 0.65)
+    return { kind: 'support', name: ally.p.name }
   if (!second && v.day === 1 && ranked[0].value < 1 && random() < 0.5) return { kind: 'greet' }
-  if (ranked[0].value < 1.5 && random() < 0.35 && ranked.at(-1)!.value < 1)
-    return { kind: 'support', name: ranked.at(-1)!.p.name }
+  if (ally && ranked[0].value < 1.5 && random() < 0.35 && ally.value < 1)
+    return { kind: 'support', name: ally.p.name }
   return { kind: 'doubt', name: ranked[0].p.name }
 }
