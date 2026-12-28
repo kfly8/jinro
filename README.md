@@ -11,7 +11,7 @@ Rules, limits and architecture are in [docs/spec.md](docs/spec.md). Notes for co
 
 ## Stack
 
-Cloudflare Workers, Durable Objects (one per room), Workers AI (Gemma 4 26B), Hono, BarefootJS, TypeScript.
+Cloudflare Workers, Durable Objects (one per room), Workers AI (DeepSeek V4.1 Flash), Hono, BarefootJS, TypeScript.
 
 ## Development
 

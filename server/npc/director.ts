@@ -1,7 +1,8 @@
 import { step } from '../../engine/game'
 import { project } from '../../engine/project'
 import { living, humans, pick, type State, type Player, type Clock } from '../../engine/state'
-import { decide, intent, suspects, type Intent, type Mind } from './strategy'
+import { decide, freshAccuser, intent, owesResult, suspects, type Intent, type Mind } from './strategy'
+import { personas } from './personas'
 import { check, requestBody, fallback } from './speech'
 import type { BudgetGuard } from '../budget'
 
@@ -20,6 +21,7 @@ export interface Session {
   state: State
   hints: Record<string, string>
   counts: Record<string, number>
+  greeted?: string[]
   preferred?: string
   next?: number
   publish?: number
@@ -41,7 +43,17 @@ export function mind(r: Session, p: Player, now: number): Mind {
   }
 }
 function speakers(r: Session) {
-  return living(r.state).filter((p) => p.isNpc && (r.counts[p.id] ?? 0) < 2)
+  const s = r.state
+  // One entry per remaining line gives each line equal weight.
+  return living(s).flatMap((p) => {
+    if (!p.isNpc) return []
+    const used = r.counts[p.id] ?? 0
+    const lines = personas[p.avatar].lines
+    if (used < lines) return Array<Player>(lines - used).fill(p)
+    if (lines !== 1 || used !== 1) return []
+    const extra = r.preferred === p.id || freshAccuser(s, s.claims, p.id) || owesResult(s.day, s.claims, p)
+    return extra ? [p] : []
+  })
 }
 function canSpeak(r: Session) {
   return r.state.ai === 'on' && humans(r.state).some((p) => p.alive && p.connected)
@@ -59,14 +71,19 @@ export function apply(r: Session, cmd: Parameters<typeof step>[1], c: Clock) {
   if (old.serial === s.serial) {
     if (cmd.type === 'message' && cmd.message.type === 'chat' && cmd.message.channel === 'public') {
       const text = cmd.message.text
-      r.preferred = speakers(r).find((p) => text.includes(p.name))?.id ?? r.preferred
+      const target = living(s).find(
+        (p) => p.isNpc && text.includes(p.name) && (r.counts[p.id] ?? 0) < Math.max(2, personas[p.avatar].lines),
+      )
+      if (target) r.preferred = target.id
     }
+    if (cmd.type === 'message' && s.phase === 'day' && !r.pending && r.next === undefined) schedule(r, c)
     return
   }
   r.next = r.publish = r.pending = r.preferred = undefined
   if (s.phase === 'role') {
     r.game = crypto.randomUUID()
     r.hints = {}
+    r.greeted = []
     r.failures = 0
     r.exhausted = false
   }
@@ -91,10 +108,15 @@ export function begin(r: Session, c: Clock) {
   const pool = speakers(r)
   r.next = undefined
   if (!pool.length) return
-  const p = pool.find((p) => p.id === r.preferred) ?? pick(pool, c.random)
+  const preferred = pool.find((p) => p.id === r.preferred)
+  const greeted = r.greeted ?? []
+  const greeters = !preferred && r.state.day === 1 && greeted.length < 2
+    ? pool.filter((p) => personas[p.avatar].greets && !greeted.includes(p.id))
+    : []
+  const p = preferred ?? pick(greeters.length ? greeters : pool, c.random)
   r.preferred = undefined
   const m = mind(r, p, c.now)
-  const i = intent(m, c.random, !!r.counts[p.id])
+  const i: Intent = greeters.length ? { kind: 'hello' } : intent(m, c.random, !!r.counts[p.id])
   r.pending = { key: crypto.randomUUID(), speaker: p.id, intent: i, expires: c.now + 8000 }
   if (!canSpeak(r)) {
     complete(r, c)
@@ -131,7 +153,8 @@ export function complete(r: Session, c: Clock, reply?: Reply) {
     },
     c,
   )
-  r.counts[id] = (r.counts[id] ?? 0) + 1
+  if (i.kind === 'hello') (r.greeted ??= []).push(id)
+  else r.counts[id] = (r.counts[id] ?? 0) + 1
   schedule(r, c)
 }
 export async function speak(
@@ -144,7 +167,7 @@ export async function speak(
     const id = await budget.reserve(job.game)
     if (!id) return { kind: 'budget' }
     if (signal.aborted) return { kind: 'failure' }
-    const answer = await ai.run('@cf/google/gemma-4-26b-a4b-it', requestBody(job.m, job.i), { signal })
+    const answer = await ai.run('@cf/deepseek-ai/deepseek-v4.1-flash-1214', requestBody(job.m, job.i), { signal })
     const usage = answer.usage
     if (usage && 'neurons' in usage && typeof usage.neurons === 'number')
       await budget.settle(id, usage.neurons)

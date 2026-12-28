@@ -309,8 +309,8 @@ function advance(s: State, c: Clock) {
 export const npcNames = [
   'ソラ',
   'モモ',
-  'カイ',
-  'ハナ',
+  'ゲン',
+  'ココ',
   'リク',
   'ユズ',
   'リン',
@@ -318,7 +318,7 @@ export const npcNames = [
   'アオ',
   'ナナ',
   'ムギ',
-  'ココ',
+  'ハナ',
 ]
 function add(s: State, id: string, name: string, npc = false) {
   const avatar = npcNames.findIndex((_, i) => !s.players.some((p) => p.avatar === i))

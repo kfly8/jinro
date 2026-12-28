@@ -9,7 +9,7 @@ export type Mind = {
   hint?: string
 }
 export type Intent =
-  | { kind: 'greet' | 'defend' }
+  | { kind: 'hello' | 'greet' | 'defend' }
   | { kind: 'doubt' | 'support' | 'answer'; name: string }
   | { kind: 'claim'; name: string; role: 'seer' | 'medium'; wolf: boolean }
 
@@ -134,27 +134,37 @@ export function latestMention({ view: v }: Mind) {
   )
 }
 
+export function freshAccuser(v: Pick<RoomView, 'day' | 'log'>, claims: PublicClaim[], id: string) {
+  const latest = claims.findLast((c) => c.day === v.day && c.result?.playerId === id && c.result.isWolf)
+  if (!latest) return
+  const lastLine = v.log.findLast((e) => e.day === v.day && e.from === id && e.channel === 'public')
+  if (!lastLine || v.log.some((e) => e.id > lastLine.id && e.kind === 'claim' && e.from === latest.from))
+    return latest.from
+}
+
+export function owesResult(day: number, claims: PublicClaim[], p: Pick<Player, 'id' | 'role' | 'results'>) {
+  const last = p.results.at(-1)
+  return (
+    last &&
+    (p.role === 'medium' || (p.role === 'seer' && (day >= 2 || last.wolf))) &&
+    !claims.some((c) => c.day === day && c.from === p.id && c.result)
+  )
+}
+
 export function intent(m: Mind, random: Random, second: boolean): Intent {
   const v = m.view
   const self = v.players.find((p) => p.id === v.you.id)!
   const role = self.role
   const accusations = m.claims.filter((c) => c.result?.playerId === self.id && c.result.isWolf)
   const accusedBy = new Set(accusations.map((c) => c.from))
-  const latest = accusations.at(-1)
-  const lastLine = v.log.findLast((e) => e.day === v.day && e.from === self.id && e.channel === 'public')
-  const fresh =
-    latest?.day === v.day &&
-    (!lastLine || v.log.some((e) => e.id > lastLine.id && e.kind === 'claim' && e.from === latest.from))
-  if (fresh && random() < 0.85) {
-    const speaker = v.players.find((p) => p.id === latest.from && p.alive)
+  const accuserId = freshAccuser(v, m.claims, self.id)
+  const last = m.results.at(-1)
+  const due = owesResult(v.day, m.claims, { id: self.id, role, results: m.results })
+  if (accuserId && !(second && due) && random() < 0.85) {
+    const speaker = v.players.find((p) => p.id === accuserId && p.alive)
     return speaker && random() < 0.5 ? { kind: 'doubt', name: speaker.name } : { kind: 'defend' }
   }
-  const last = m.results.at(-1)
-  if (
-    (!second || (lastLine && latest?.day === v.day && lastLine.kind !== 'claim')) &&
-    last &&
-    (role === 'medium' || (role === 'seer' && (v.day >= 2 || last.wolf)))
-  ) {
+  if (due && last && (role === 'medium' || role === 'seer')) {
     const result = !self.claim && role === 'seer' ? (m.results.find((r) => r.wolf) ?? last) : last
     return { kind: 'claim', role, name: v.players.find((p) => p.id === result.id)!.name, wolf: result.wolf }
   }
