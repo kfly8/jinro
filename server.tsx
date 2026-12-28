@@ -74,21 +74,21 @@ app.on('POST', roomRoutes, async (c) => {
   const ticket = create ? await budget.reserveRoom(c.req.header('CF-Connecting-IP') ?? 'local') : null
   if (create && !ticket) return c.json({ error: 'rate_limited', message: '少し待ってから試してね' }, 429)
   c.header('Cache-Control', 'no-store')
-  let created = false
-  try {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      if (attempt) input.passphrase = suggest()
-      const room = GameRoom.get(GameRoom.idFromName(normalize(input.passphrase)))
-      const result = await room.enter(input, create)
-      if (!result) continue
-      if ('error' in result) return c.json(result, status[result.error])
-      created = create
-      return c.json(result)
+  // A call that throws may still have created the room, so only a definite refusal gives the slot back.
+  const release = () => (ticket ? budget.releaseRoom(ticket) : undefined)
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) input.passphrase = suggest()
+    const room = GameRoom.get(GameRoom.idFromName(normalize(input.passphrase)))
+    const result = await room.enter(input, create)
+    if (!result) continue
+    if ('error' in result) {
+      await release()
+      return c.json(result, status[result.error])
     }
-    return c.json({ error: 'unavailable', message: '部屋をつくれませんでした。もう一度試してね' }, 503)
-  } finally {
-    if (ticket && !created) await budget.releaseRoom(ticket)
+    return c.json(result)
   }
+  await release()
+  return c.json({ error: 'unavailable', message: '部屋をつくれませんでした。もう一度試してね' }, 503)
 })
 app.get('/api/socket', (c) => {
   const { GameRoom } = c.executionCtx.exports as Cloudflare.Exports

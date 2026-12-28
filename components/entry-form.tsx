@@ -5,6 +5,7 @@ import { NAME_MAX, PASSPHRASE_MAX, PASSPHRASE_MIN } from '../shared/protocol'
 import { openDialog } from '@/components/dialogs'
 import { joinRoom, suggest } from '../client/entry'
 
+const missing = '候補を読みこめませんでした。合言葉は部屋をつくるときに決まります。'
 export function EntryForm() {
   const [creating, setCreating] = createSignal(true)
   const [busy, setBusy] = createSignal(false)
@@ -15,7 +16,8 @@ export function EntryForm() {
   const refresh = async () => {
     const value = await suggest()
     setProposal(value)
-    if (creating()) setIssue(value ? '' : '候補を読みこめませんでした。合言葉は部屋をつくるときに決まります。')
+    // Leave a message about creating the room alone.
+    if (creating() && (!issue() || issue() === missing)) setIssue(value ? '' : missing)
   }
   const choose = (mode: boolean) => {
     setIssue('')
