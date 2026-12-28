@@ -1,7 +1,8 @@
 import type { ActionPrompt, RoomView } from '../shared/protocol'
 import { living, settingsErrors, type State, type Player } from './state'
 
-export function prompts(s: State, p: Player): ActionPrompt[] {
+/** What the phase wants from a player. */
+export function actions(s: State, p: Player): ActionPrompt[] {
   const others = living(s).filter((q) => q !== p)
   const chosen = p.choice
   if (s.phase === 'hunter' && s.hunter === p.id && others.length)
@@ -48,10 +49,16 @@ export function prompts(s: State, p: Player): ActionPrompt[] {
       return []
   }
 }
+/** What a player is asked now. Nobody has to act on a role they have not seen. */
+export function prompts(s: State, p: Player): ActionPrompt[] {
+  const wanted = actions(s, p)
+  return p.unseen && wanted.length ? [{ type: 'confirmRole' }] : wanted
+}
 export function channels(s: State, p: Player): RoomView['chat'] {
   if (s.phase === 'lobby') return []
   if (s.phase === 'ended') return ['public']
   if (!p.alive) return ['ghosts']
+  if (p.unseen) return []
   if (s.phase === 'night' && p.role === 'werewolf') return ['wolves']
   return s.phase === 'day' ? ['public'] : []
 }

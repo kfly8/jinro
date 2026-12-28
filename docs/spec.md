@@ -11,7 +11,7 @@ A family plays werewolf on their own phones, tablets or PCs, in the same room or
 3. The host picks the seats and roles. A preset is filled in for each seat count. NPCs fill the empty seats.
 4. Role card → night → morning → day → vote → … → result with all roles revealed and a summary of what happened each night → rematch.
 
-At the role card or on joining a game in progress, 「おやくそく」 opens over the game. The timer keeps running. Until the player taps 「わかった」, it stays open across phases and reopens on reconnect. It never appears automatically in the lobby or after the game. The browser remembers acknowledgement by roomId across reloads and rematches (for this page load only if storage fails). Preview requires `?promise` to enable it.
+At the role card or on joining a game in progress, 「おやくそく」 opens over the game. The timer keeps running, but no night choice, vote or chat is asked of a player before they confirm their role card, in whatever phase that happens. Confirming late in a night, vote, runoff or hunter phase leaves at least 30 s to choose. Until the player taps 「わかった」, it stays open across phases and reopens on reconnect. It never appears automatically in the lobby or after the game. The browser remembers acknowledgement by roomId across reloads and rematches (for this page load only if storage fails). Preview requires `?promise` to enable it.
 
 After a successful create or join, this browser alone remembers the chosen nickname and face for the next game. The first face is random. A new seat gets its requested face (0–11) if free, otherwise the first free face. The lobby explains a conflict once. NPCs take unused faces at game start. Reconnecting and rematches preserve human faces.
 
@@ -53,7 +53,7 @@ A player who reloads or loses the connection gets the same seat back with the to
 
 ## Timers
 
-role 30 s, night 60 s, morning 15 s, day as set, vote 45 s, runoff 30 s, verdict 25 s, hunter 25 s. A phase ends early when every living, connected human is ready. A villager also has to tap 「おやすみ」 at night, so that waiting does not reveal who has an ability. Night lasts at least 8 s. When no human is alive, morning lasts 5 s and verdict 8 s. Other phases are short and NPCs use built-in lines only.
+role 60 s, night 60 s, morning 15 s, day as set, vote 45 s, runoff 30 s, verdict 25 s, hunter 25 s. A phase ends early when every living, connected human is ready. A villager also has to tap 「おやすみ」 at night, so that waiting does not reveal who has an ability. Night lasts at least 8 s. When no human is alive, morning lasts 5 s and verdict 8 s. Other phases are short and NPCs use built-in lines only.
 
 Morning and verdict accept `next` (「つぎへ」). During the day 「話し合いを終える」 toggles readiness. Show only the count of living connected humans still needed during role, morning, day, vote, runoff and verdict. Never show a count at night or during a hunter choice. In any timed phase with more than 10 s left, even a departed host can send `hurry` to set the shared deadline to 10 s from now. The message names the phase, so a late one cannot shorten the next phase. Log 「部屋主が時間をあと10秒にしました」.
 

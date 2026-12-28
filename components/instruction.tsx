@@ -1,6 +1,6 @@
 'use client'
 import { createMemo, createEffect, createSignal, onCleanup } from '@barefootjs/client'
-import { instruction, annotated, focused, type Controls } from '@/components/presentation'
+import { instruction, annotated, focused, stage, type Controls } from '@/components/presentation'
 import { openDialog } from '@/components/dialogs'
 
 export function Instruction(props: Controls) {
@@ -16,7 +16,7 @@ export function Instruction(props: Controls) {
   const text = createMemo(() => {
     const v = props.view
     if (!v) return []
-    return annotated(focused(v) && v.phase !== 'role' ? '' : instruction(v))
+    return annotated(focused(v) && stage(v) !== 'role' ? '' : instruction(v))
   })
   return (
     <section className="intro">

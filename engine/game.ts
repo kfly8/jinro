@@ -21,7 +21,7 @@ import {
   type PublicClaim,
   type State,
 } from './state'
-import { prompts, channels } from './project'
+import { actions, prompts, channels } from './project'
 
 type Command =
   | { type: 'message'; id: string; message: ClientMessage }
@@ -83,7 +83,7 @@ function log(
 function enter(s: State, phase: State['phase'], now: number) {
   const seconds = {
     lobby: 0,
-    role: 30,
+    role: 60,
     night: 60,
     morning: 15,
     day: s.settings.daySeconds,
@@ -186,7 +186,7 @@ function night(s: State, c: Clock) {
   const submitted = alive.filter((p) => p.role === 'werewolf' && !p.isNpc && p.choice)
   for (const p of alive) {
     if (p.choice) continue
-    const prompt = prompts(s, p)[0]
+    const prompt = actions(s, p)[0]
     if (prompt?.type === 'target') p.choice = pick(prompt.candidates, c.random)
   }
   for (const p of alive.filter((p) => p.role === 'seer')) {
@@ -231,7 +231,7 @@ function night(s: State, c: Clock) {
 }
 function vote(s: State, c: Clock, reasons?: Record<string, string>) {
   const votes = living(s).map((p) => {
-    const action = prompts(s, p)[0]
+    const action = actions(s, p)[0]
     requireValid(action.type === 'vote')
     const random = !p.isNpc && !p.choice
     const to = p.choice ?? pick(action.candidates, c.random)
@@ -354,7 +354,10 @@ function message(s: State, p: Player, m: ClientMessage, c: Clock) {
         ROLE_IDS.flatMap((r) => Array<RoleId>(s.settings.roles[r]).fill(r)),
         c.random,
       )
-      s.players.forEach((q, i) => (q.role = roles[i]))
+      s.players.forEach((q, i) => {
+        q.role = roles[i]
+        q.unseen = !q.isNpc
+      })
       enter(s, 'role', c.now)
       return
     }
@@ -406,6 +409,15 @@ function message(s: State, p: Player, m: ClientMessage, c: Clock) {
     default: {
       const a = prompts(s, p).find((a) => a.type === m.type)
       requireValid(a)
+      if (m.type === 'confirmRole') {
+        p.unseen = false
+        if (s.phase !== 'role') {
+          // The card came late: leave time for the choice that was waiting behind it.
+          if (s.endsAt !== null && ['night', 'vote', 'runoff', 'hunter'].includes(s.phase))
+            s.endsAt = Math.max(s.endsAt, c.now + 30000)
+          return
+        }
+      }
       if (m.type === 'target' || m.type === 'vote') {
         requireValid((a.type === 'target' || a.type === 'vote') && a.candidates.includes(m.playerId))
         p.choice = m.playerId

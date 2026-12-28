@@ -1,12 +1,12 @@
 'use client'
 import { createEffect, createMemo, createSignal } from '@barefootjs/client'
-import { annotated, focused, hint, instruction, verbs, type Controls } from '@/components/presentation'
+import { annotated, focused, hint, instruction, stage, verbs, type Controls } from '@/components/presentation'
 import { Avatar } from './avatar'
 
 export function Choices(props: Controls & { previewPick: boolean }) {
   const [pick, setPick] = createSignal('')
   const [editing, setEditing] = createSignal(false)
-  const shown = createMemo(() => focused(props.view) && props.view?.phase !== 'role')
+  const shown = createMemo(() => !!props.view && focused(props.view) && stage(props.view) !== 'role')
   const target = createMemo(() => props.view?.prompts.find((p) => p.type === 'target' || p.type === 'vote'))
   const sleep = createMemo(() => props.view?.prompts.some((p) => p.type === 'sleep'))
   // Keep a local draft through chat, timer and readiness updates, never across steps.
