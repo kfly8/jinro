@@ -34,6 +34,7 @@ A player who reloads or loses the connection gets the same seat back with the to
 - Night resolution order: divination (fox curse) → guard and attack → nekomata → hunter → win check. A fox attack and a guarded attack look the same: nobody leaves. If the wolves disagree, the most chosen target wins, ties are random. A human wolf's choice goes before NPC wolves' choices.
 - Morning names who left, in random order, without the cause.
 - Voting: secret until everyone voted, then all votes are shown. Nobody votes for themselves. A tie leads to one runoff between the tied players (who also vote, for someone else in the runoff); a second tie exiles nobody. A human who does not vote in time gets a random vote, and the log says so.
+- A nekomata or hunter who is taken along by a hunter: the hunter's own ability still works, the nekomata's does not.
 - Exiling does not reveal the role. The hunter's and nekomata's companions are announced.
 - Win check after every departure is resolved: no wolves alive → village; wolves ≥ living non-wolves, not counting the fox → wolves. If a fox is alive at either point, the fox wins instead. A jester exiled by vote wins at once. If everyone is gone, the village wins when no wolf is left.
 - Winners include players of the winning team who already left. The madman wins with the wolves.
@@ -65,7 +66,7 @@ Chosen on 2026-12-28 because it was the most natural of the cheap models in a co
 
 Cloudflare's AI Services Acceptable Use Policy allows this use, and asks for two things that the UI must have:
 
-- AI players carry a visible 「AI」 mark wherever their name appears, in addition to a note on the top page that they are played by an AI model.
+- AI players carry a visible 「AI」 mark wherever their name labels them (roster, speaker of a line, choices, votes, the morning announcement). Names inside a sentence have no mark, because it makes the sentence hard to read. This is in addition to a note on the top page that they are played by an AI model.
 - The top page links to 「おやくそく」: be kind, do not write real names, addresses or other personal information, do not try to make the AI say harmful things, AI players can be wrong, and what is sent where and when it is deleted.
 
 ## Limits
