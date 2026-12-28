@@ -142,7 +142,7 @@ export function complete(r: Session, c: Clock, reply?: Reply) {
     {
       type: 'line',
       id,
-      text: output?.say ?? fallback(i, p.avatar, c.random),
+      text: output?.say ?? fallback(i, p, c.random),
       claim:
         i.kind === 'claim'
           ? {

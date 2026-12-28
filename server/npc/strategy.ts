@@ -138,8 +138,7 @@ export function freshAccuser(v: Pick<RoomView, 'day' | 'log'>, claims: PublicCla
   const latest = claims.findLast((c) => c.day === v.day && c.result?.playerId === id && c.result.isWolf)
   if (!latest) return
   const lastLine = v.log.findLast((e) => e.day === v.day && e.from === id && e.channel === 'public')
-  if (!lastLine || v.log.some((e) => e.id > lastLine.id && e.kind === 'claim' && e.from === latest.from))
-    return latest.from
+  if (!lastLine || (latest.line ?? 0) > lastLine.id) return latest.from
 }
 
 export function owesResult(day: number, claims: PublicClaim[], p: Pick<Player, 'id' | 'role' | 'results'>) {

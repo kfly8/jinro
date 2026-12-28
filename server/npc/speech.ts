@@ -3,11 +3,12 @@ import { names, pick, type Random } from '../../engine/state'
 import { record } from '../validate'
 import { latestMention, type Intent, type Mind } from './strategy'
 
-export function fallback(i: Intent, avatar: number, random: Random) {
-  const built = personas[avatar].built
+export function fallback(i: Intent, self: { name: string; avatar: number }, random: Random) {
+  const built = personas[self.avatar].built
   const line = i.kind === 'claim' ? (i.wolf ? built.wolf : built.clear) : pick(built[i.kind], random)
   return line
     .replace('{r}', i.kind === 'claim' ? names[i.role] : '')
+    .replace('{me}', () => self.name)
     .replace('{n}', () => ('name' in i ? i.name + 'さん' : ''))
 }
 function direction(i: Intent) {
@@ -108,12 +109,12 @@ const roleWord =
 const selfClaim = new RegExp(
   '(?:私|わたし|あたし|ぼく|僕|俺|おれ|自分|わし|わがはい|あたしゃ|本官|おいら|わたくし)(?:の役職)?(?:は|が|も|って|、)?(?:実は|本物の)?' +
     roleWord +
-    '(?=$|[。！!、]|だ|です|でした|なの|なんだ|よ|じゃ|であります|さ)',
+    '(?=$|[。！!、]|だ|です|でした|なの|なんだ|よ|じゃ(?!な|あり)|であります|さ)',
 )
 const bareClaim = new RegExp(
   '(?:^|[、。！!？?.♪])(?:実は|本物の)?' +
     roleWord +
-    '(?:です|でした|だよ|だぞ|だぜ|なの|なんだ|じゃ(?!な|あり)|であります|さ(?!ん)|だ[。！!]|だ$)(?!か|よね|と思|としたら)',
+    '(?:です|でした|だよ|だぞ|だぜ|なの|なんだ|じゃ(?!な|あり)|であります|さ(?!ん)|だ(?=$|[。！!.♪]))(?!か|よね|と思|としたら)',
 )
 // Keep じゃ (affirmative) separate from じゃない and other negatives.
 const affirmative = new Set([

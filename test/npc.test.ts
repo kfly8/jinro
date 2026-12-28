@@ -4,7 +4,7 @@ import { personas } from '../server/npc/personas'
 import { npcNames, step } from '../engine/game'
 import { check, prompt, fallback, requestBody } from '../server/npc/speech'
 import { apply, begin, complete, mind as buildMind, speak, type Session } from '../server/npc/director'
-import { decide, intent, suspicion, credibility, type Mind } from '../server/npc/strategy'
+import { decide, freshAccuser, intent, suspicion, credibility, type Mind } from '../server/npc/strategy'
 import { normalize, suggest } from '../server/passphrase'
 import { join, parse } from '../server/validate'
 import type { BudgetGuard } from '../server/budget'
@@ -80,7 +80,7 @@ it('rejects malformed, unsafe or revealing speech', () => {
   expect(check('{"say":"占い師です。あきさんは人狼です"}', m, claim)).toBeTruthy()
   expect(check('{"say":"占い師です。あきさんは人狼じゃないよ"}', m, claim)).toBeNull()
   expect(personas).toHaveLength(12)
-  expect(new Set(personas.map((_, i) => fallback(greet, i, zero))).size).toBe(12)
+  expect(new Set(personas.map((_, i) => fallback(greet, { name: 'ソラ', avatar: i }, zero))).size).toBe(12)
 })
 it('quotes only the last 20 public lines without the room or private details', () => {
   const s = setup()
@@ -161,7 +161,7 @@ function session(state = setup()): Session {
 }
 it('records human results and changes votes, guard and speech without fixing every vote', () => {
   const s = report(setup('knight'), '1', '3', true)
-  expect(s.claims).toEqual([{ day: 1, from: '1', role: 'seer', result: { playerId: '3', isWolf: true } }])
+  expect(s.claims).toEqual([{ day: 1, from: '1', role: 'seer', result: { playerId: '3', isWolf: true }, line: expect.any(Number) }])
   expect(suspicion(mind(s), '3')).toBeGreaterThan(1)
   expect(intent(mind(s), zero, false)).toEqual({ kind: 'doubt', name: 'ココ' })
   s.phase = 'vote'
@@ -461,19 +461,19 @@ it('checks every built-in line with a maximum-length name', () => {
   const name = 'あ'.repeat(NAME_MAX)
   const m = mind(setup())
   for (const [avatar, { built }] of personas.entries()) {
-    expect(fallback({ kind: 'hello' }, avatar, zero)).toContain(npcNames[avatar])
+    expect(fallback({ kind: 'hello' }, { name: npcNames[avatar] + 'ん', avatar }, zero)).toContain(npcNames[avatar] + 'ん')
     for (const kind of ['hello', 'greet', 'defend', 'answer', 'support', 'doubt'] as const) {
       const i = { kind, name }
       built[kind].forEach((template, index, lines) => {
-        const say = fallback(i, avatar, () => index / lines.length)
-        expect(say).toBe(template.replace('{n}', name + 'さん'))
+        const say = fallback(i, { name: npcNames[avatar], avatar }, () => index / lines.length)
+        expect(say).toBe(template.replace('{me}', npcNames[avatar]).replace('{n}', name + 'さん'))
         expect(check(JSON.stringify({ say }), m, i), say).toBeTruthy()
       })
     }
     for (const role of ['seer', 'medium'] as const) {
       for (const wolf of [true, false]) {
         const i = { kind: 'claim', name, role, wolf } as const
-        const say = fallback(i, avatar, zero)
+        const say = fallback(i, { name: npcNames[avatar], avatar }, zero)
         const raw = JSON.stringify({ say })
         expect(check(raw, m, i), say).toBeTruthy()
         expect(check(raw, m, { ...i, wolf: !wolf }), say).toBeNull()
@@ -587,4 +587,30 @@ it.each([
     !!check(JSON.stringify({ say, suspect: '' }), m, { kind: 'claim', role: 'seer', name: 'あき', wolf: w })
   expect(passes(true)).toBe(wolf === true)
   expect(passes(false)).toBe(wolf === false)
+})
+it('treats only a claim about this player as a new accusation', () => {
+  const r = session()
+  r.state.day = 2
+  const claim = (playerId: string) =>
+    apply(
+      r,
+      { type: 'message', id: '1', message: { type: 'claim', role: 'seer', result: { playerId, isWolf: true } } },
+      clock,
+    )
+  const fresh = () => freshAccuser(r.state, r.state.claims, '0')
+  claim('0')
+  expect(fresh()).toBe('1')
+  apply(r, { type: 'line', id: '0', text: 'ちがうよ' }, clock)
+  expect(fresh()).toBeUndefined()
+  claim('2')
+  expect(fresh()).toBeUndefined()
+})
+it.each([
+  ['……村人だ……', false],
+  ['……占い師だ…', false],
+  ['わしは人狼じゃ。', false],
+  ['わしは人狼じゃないぞ。', true],
+  ['わしは人狼じゃありませんぞ。', true],
+])('tells a role claim from a denial: %s', (say, allowed) => {
+  expect(!!check(JSON.stringify({ say, suspect: '' }), mind(setup()), { kind: 'defend' })).toBe(allowed)
 })

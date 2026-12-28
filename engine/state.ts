@@ -23,6 +23,8 @@ export interface PublicClaim {
   role: RoleId
   day: number
   result?: { playerId: string; isWolf: boolean }
+  // Log id of the line that first made this claim. Rooms saved before it was added lack it.
+  line?: number
 }
 export interface State
   extends Pick<

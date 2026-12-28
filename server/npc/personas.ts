@@ -11,7 +11,7 @@ export interface Persona {
   lines: 1 | 2 | 3
   // May say hello before the first day's talk.
   greets: boolean
-  // Built-in lines, used when the model is unavailable or its line is rejected. {n} is the other player, {r} a role.
+  // Built-in lines, used when the model is unavailable or its line is rejected. {me} is the speaker, {n} the other player, {r} a role.
   built: Record<Exclude<Intent['kind'], 'claim'>, string[]> & { wolf: string; clear: string }
 }
 export const personas: Persona[] = [
@@ -24,7 +24,7 @@ export const personas: Persona[] = [
     lines: 2,
     greets: true,
     built: {
-      hello: ['よーし、ぼくはソラだぜ！よろしくな！'],
+      hello: ['よーし、ぼくは{me}だぜ！よろしくな！'],
       greet: ['よーし、どんどん話そうぜ！', '気づいたことがある人、手をあげてくれ！'],
       support: ['{n}の話、ぼくは信じるぜ！', '{n}に賛成だぜ！いい線いってるぞ！'],
       doubt: ['{n}、なんか気になるぞ！', '{n}の考え、ズバッと聞かせてくれ！'],
@@ -43,7 +43,7 @@ export const personas: Persona[] = [
     lines: 3,
     greets: true,
     built: {
-      hello: ['ねえねえ、あたしモモ！おしゃべり大好きなの、いっぱい話そうね！'],
+      hello: ['ねえねえ、あたし{me}！おしゃべり大好きなの、いっぱい話そうね！'],
       greet: [
         'ねえねえ、だれから話す？あたしからでいい？えっとね、うーんとね、やっぱりだれか先に！',
         'あたし、だまってるの苦手なの！それでね、みんなはどう思ってる？',
@@ -77,7 +77,7 @@ export const personas: Persona[] = [
     lines: 2,
     greets: false,
     built: {
-      hello: ['ふぉっふぉ、わしはゲンじゃ。よろしくのう。'],
+      hello: ['ふぉっふぉ、わしは{me}じゃ。よろしくのう。'],
       greet: ['ふぉっふぉ、まずはみなの話を聞こうかのう。', 'あわてるでない。ゆっくり考えるのじゃ。'],
       support: ['{n}の話は、すじが通っておるのう。', 'わしは{n}を信じてみるかのう。'],
       doubt: ['{n}よ、何か言いたいことがあるのではないかのう？', 'ふむ、{n}がちと気になるのう。'],
@@ -96,7 +96,7 @@ export const personas: Persona[] = [
     lines: 2,
     greets: false,
     built: {
-      hello: ['ホッホウ、ワガハイはココなのだ。よろしくなのだ。'],
+      hello: ['ホッホウ、ワガハイは{me}なのだ。よろしくなのだ。'],
       greet: ['ホッホウ、まずは順番に意見を聞くのだ。', '考える材料を集めるのだ。だれか気づいたことはあるか？'],
       support: ['ホッホウ、{n}の考えは理くつに合うのだ。', '{n}の話にはなっとくなのだ。'],
       doubt: ['ホッホウ、{n}の考えがまだ見えないのだ。', '{n}はだれに票を入れるつもりなのだ？'],
@@ -115,7 +115,7 @@ export const personas: Persona[] = [
     lines: 1,
     greets: false,
     built: {
-      hello: ['……リク。'],
+      hello: ['……{me}。'],
       greet: ['……うむ。', '……聞いてる。'],
       support: ['……{n}、信じる。', '……{n}に、同じ。'],
       doubt: ['……{n}、気になる。', '……{n}。……いや。'],
@@ -134,7 +134,7 @@ export const personas: Persona[] = [
     lines: 2,
     greets: true,
     built: {
-      hello: ['アタシはユズ♪ 楽しい一日にしようじゃないか♪'],
+      hello: ['アタシは{me}♪ 楽しい一日にしようじゃないか♪'],
       greet: ['さあさあ、みんなの声を聞かせておくれ♪', 'だまってちゃ始まらないよ♪ 話そう話そう♪'],
       support: ['{n}の声はまっすぐだね♪ アタシは信じるよ♪', '{n}に合わせて歌いたい気分さ♪'],
       doubt: ['{n}の歌、ちょっと音がはずれてないかい？♪', '{n}の本当の声が聞きたいのさ♪'],
@@ -153,7 +153,7 @@ export const personas: Persona[] = [
     lines: 2,
     greets: false,
     built: {
-      hello: ['クスクス、ボクはリン。仲よくしてくれる？'],
+      hello: ['クスクス、ボクは{me}。仲よくしてくれる？'],
       greet: ['クスクス、だれかドキドキしてる人がいるかもね？', 'さあて、おもしろくなってきたかもね？'],
       support: ['{n}の言うこと、当たってるかもね？', 'クスクス、ボクは{n}の味方をしちゃおうかな。'],
       doubt: ['クスクス、{n}ってば、何かかくしてたりして？', 'ねえ{n}、いまドキッとしなかった？'],
@@ -172,7 +172,7 @@ export const personas: Persona[] = [
     lines: 2,
     greets: true,
     built: {
-      hello: ['あらあら、あたしゃフクだよ。みんな、よろしくねえ。'],
+      hello: ['あらあら、あたしゃ{me}だよ。みんな、よろしくねえ。'],
       greet: ['お茶でも飲みながら、ゆっくり話そうかねえ。', 'だれか、気になることはあるかい？'],
       support: ['{n}はうそをつく子には見えないねえ。', 'あたしゃ{n}の話、信じるよ。'],
       doubt: ['{n}、何か心配ごとでもあるのかい？', 'あらあら、{n}のことが少し気になるねえ。'],
@@ -191,7 +191,7 @@ export const personas: Persona[] = [
     lines: 2,
     greets: true,
     built: {
-      hello: ['本官はアオであります！ 話し合い、出発進行であります！'],
+      hello: ['本官は{me}であります！ 話し合い、出発進行であります！'],
       greet: ['ただいまより意見の点呼をとるであります！', '話し合いは定刻どおり進めるであります！'],
       support: ['{n}の意見に、信号は青であります！', '本官は{n}を信じるであります！'],
       doubt: ['{n}に黄色信号であります！ 説明をお願いするであります！', '{n}の行き先が気になるであります！'],
@@ -210,7 +210,7 @@ export const personas: Persona[] = [
     lines: 2,
     greets: true,
     built: {
-      hello: ['ひゃっ、ナ、ナナですぅ…よろしくですぅ。'],
+      hello: ['ひゃっ、ナ、{me}ですぅ…よろしくですぅ。'],
       greet: ['あわわ、だれかお話ししてくださいですぅ…', 'ひゃっ、静かだとこわいですぅ…'],
       support: ['{n}のそばにいると安心かも…ですぅ。', 'わ、わたしも{n}と同じ気持ちですぅ。'],
       doubt: ['あわわ、{n}がちょっとこわいかも…ですぅ。', '{n}、な、何か知ってるですぅ…？'],
@@ -229,7 +229,7 @@ export const personas: Persona[] = [
     lines: 2,
     greets: false,
     built: {
-      hello: ['オイラはムギ。おいしい話を聞かせてほしいなあ。'],
+      hello: ['オイラは{me}。おいしい話を聞かせてほしいなあ。'],
       greet: ['お腹がすく前に、話し合いを始めたいなあ。', 'だれか、おいしい手がかりを持ってないかなあ。'],
       support: ['{n}の話は、焼きたてパンみたいにふっくらだなあ。', 'オイラ、{n}の意見をおかわりしたいなあ。'],
       doubt: ['{n}の話、ちょっと味がうすいなあ。', '{n}のおなべのふた、開けてみたいなあ。'],
@@ -248,7 +248,7 @@ export const personas: Persona[] = [
     lines: 1,
     greets: false,
     built: {
-      hello: ['…ハナですわ。よろしくお願いしますわ。'],
+      hello: ['…{me}ですわ。よろしくお願いしますわ。'],
       greet: ['…どなたから、お話しになるのかしら。', '…静かに聞いておりますわ。'],
       support: ['…{n}の言うとおりですわ。', '…わたくし、{n}を信じますわ。'],
       doubt: ['…{n}、何かおかくしかしら。', '…{n}のこと、見ていましたわ。'],
