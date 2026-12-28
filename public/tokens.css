@@ -1,0 +1,79 @@
+:root {
+  --paper: #fff9e9;
+  --ink: #183e40;
+  --soft: #52635e;
+  --line: #d7c8a7;
+  --gold: #f5c16a;
+  --red: #953f29;
+  --base: #0c2731;
+  --sky: #0b263d;
+  --horizon: #47838a;
+  --sun: #ffe39b;
+  --far: #326577;
+  --mid: #235569;
+  --hill: #174859;
+  --near: #113847;
+  --front: #0c2731;
+  --roof: #142c3c;
+  --wall: #dbaf75;
+  --shade: #986150;
+  --light: #ffdf7a;
+  --title: #fff5d9;
+  --display: 'Hiragino Mincho ProN', 'Yu Mincho', YuMincho, serif;
+}
+body[data-light='day'] {
+  --sky: #87c9d0;
+  --horizon: #ffebb3;
+  --sun: #fff4c6;
+  --far: #83b5ac;
+  --mid: #578e84;
+  --hill: #447b68;
+  --near: #2f6355;
+  --front: #1c4842;
+  --wall: #fff0bd;
+  --shade: #db9e64;
+  --roof: #463637;
+  --light: #4f4541;
+  --title: #103940;
+  --base: #efe6d1;
+}
+body[data-light='morning'] {
+  --sky: #ffcd93;
+  --horizon: #fff0be;
+  --sun: #fffdda;
+  --far: #caa67f;
+  --mid: #b38969;
+  --hill: #97755a;
+  --near: #645f4c;
+  --front: #344d41;
+  --wall: #ffeaba;
+  --shade: #cd8359;
+  --roof: #744537;
+  --light: #713c2e;
+  --title: #492d26;
+  --base: #f7e6c4;
+}
+body[data-light='dusk'] {
+  --sky: #8c3932;
+  --horizon: #ffa451;
+  --sun: #ffdf8c;
+  --far: #c56a47;
+  --mid: #994b36;
+  --hill: #733b35;
+  --near: #4b3231;
+  --front: #322a2d;
+  --wall: #f6b85e;
+  --shade: #b55d40;
+  --roof: #482934;
+  --base: #ead3b3;
+}
+@property --sky {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #0b263d;
+}
+@property --horizon {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #47838a;
+}

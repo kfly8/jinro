@@ -1,0 +1,79 @@
+import { ballots, lines, mentions, nightStory, tally } from '../presentation'
+import { expect, it } from 'vitest'
+import { fixture, phases } from '../fixtures'
+import { ROLE_IDS, MAX_SEATS, MIN_SEATS, type Phase } from '../../shared/protocol'
+import { preset } from '../../client/settings'
+
+it('builds every phase for every role and spectator', () => {
+  const all = Object.keys(phases) as Phase[]
+  expect(all).toHaveLength(10)
+  for (const phase of all)
+    for (const role of ROLE_IDS) {
+      const view = fixture(phase, role, false, 100)
+      expect(view.phase).toBe(phase)
+      expect(view.endsAt === null).toBe(['lobby', 'ended'].includes(phase))
+      if (phase === 'lobby') expect(view.players.every((p) => !p.role)).toBe(true)
+      if (phase === 'ended') expect(view.players.every((p) => p.role)).toBe(true)
+      if (view.you.alive && phase !== 'ended')
+        for (const p of view.players.slice(1)) {
+          if (p.role) expect([p.role, role]).toEqual(['werewolf', 'werewolf'])
+        }
+      if (phase === 'day') expect(fixture(phase, role, true).chat).toEqual(['ghosts'])
+    }
+})
+it('has valid targets for the hunter and the runoff', () => {
+  expect(fixture('hunter', 'hunter').prompts[0]).toMatchObject({ type: 'target', ability: 'shoot' })
+  expect(fixture('runoff').prompts[0]).toMatchObject({ type: 'vote', candidates: ['1', '2'] })
+})
+it('fills each table with enough roles', () => {
+  for (let n = MIN_SEATS; n <= MAX_SEATS; n++) {
+    const counts = preset(n)
+    expect(Object.values(counts).reduce((a, b) => a + b)).toBe(n)
+    expect(counts.werewolf).toBeGreaterThan(0)
+    expect(counts.werewolf * 2).toBeLessThan(n)
+  }
+})
+
+it('shows a genuine tie with no self votes for players and ghosts', () => {
+  for (const ghost of [true, false]) {
+    const votes = fixture('runoff', 'villager', ghost).lastVote!.votes
+    for (const vote of votes) expect(vote.to).not.toBe(vote.from)
+    expect(votes.filter((v) => v.to === '1')).toHaveLength(votes.filter((v) => v.to === '2').length)
+  }
+})
+
+it('marks AI names and shows a ghost even when the cause is withheld', () => {
+  const v = fixture('day')
+  const p = v.players[4]
+  expect(p.left).toBeNull()
+  expect(p.alive).toBe(false)
+  expect(mentions(v.log[0].text, v.players)[0]).toMatchObject({ ai: true, text: p.name })
+  expect(lines(v).at(-1)?.speaker?.isNpc).toBe(true)
+})
+it('counts all ballots, puts the exile first and preserves each voter', () => {
+  const v = fixture('verdict')
+  expect(tally(v)[0].person.id).toBe(v.lastVote?.exiled)
+  expect(tally(v).flatMap((p) => p.marks)).toHaveLength(ballots(v).length)
+})
+it('prefers the final recap from the server over incomplete morning reports', () => {
+  const v = fixture('ended')
+  const line = { ...v.log[0], id: 100, phase: 'ended' as const, text: '1日目の夜：静かな夜でした' }
+  v.log.push(line, { ...line, id: 101, text: v.result!.text })
+  expect(nightStory(v)).toEqual([line])
+})
+
+it('separates days and labels only wolf and ghost messages', () => {
+  const v = fixture('day')
+  const text = 'ツキの言う通り'
+  v.log = (['public', 'private', 'wolves', 'ghosts'] as const).map((channel, i) => ({
+    ...v.log[0],
+    id: i,
+    day: i < 2 ? 1 : 2,
+    channel,
+    text,
+  }))
+  const entries = lines(v)
+  expect(entries.map((e) => e.divider)).toEqual(['1日目', '', '2日目', ''])
+  expect(entries.map((e) => e.label)).toEqual(['', '', '人狼', 'おばけ'])
+  expect(entries.every((e) => e.text === text)).toBe(true)
+})
