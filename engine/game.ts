@@ -229,14 +229,14 @@ function night(s: State, c: Clock) {
   )
   companions(s, victim, c)
 }
-function vote(s: State, c: Clock) {
+function vote(s: State, c: Clock, reasons?: Record<string, string>) {
   const votes = living(s).map((p) => {
     const action = prompts(s, p)[0]
     requireValid(action.type === 'vote')
     const random = !p.isNpc && !p.choice
     const to = p.choice ?? pick(action.candidates, c.random)
     log(s, p.name + ' → ' + player(s, to).name + (random ? '（時間切れでランダム）' : ''), 'vote')
-    return { from: p.id, to, random }
+    return { from: p.id, to, random, reason: p.isNpc && p.choice ? reasons?.[p.id] : undefined }
   })
   const tied = plurality(votes.map((v) => v.to))
   const round = s.phase === 'vote' ? 1 : 2
@@ -275,7 +275,7 @@ function hostAt(s: State) {
 export function deadline(s: State) {
   return Math.min(readyAt(s) ?? Infinity, hostAt(s) ?? Infinity)
 }
-function advance(s: State, c: Clock) {
+function advance(s: State, c: Clock, reasons?: Record<string, string>) {
   if ((hostAt(s) ?? Infinity) <= c.now) {
     const next = humans(s).find((p) => p.connected)
     for (const p of s.players) p.isHost = p === next
@@ -299,7 +299,7 @@ function advance(s: State, c: Clock) {
       break
     case 'vote':
     case 'runoff':
-      vote(s, c)
+      vote(s, c, reasons)
       break
     case 'hunter':
       shoot(s, c)
@@ -414,7 +414,7 @@ function message(s: State, p: Player, m: ClientMessage, c: Clock) {
     }
   }
 }
-export function step(state: State, cmd: Command, c: Clock) {
+export function step(state: State, cmd: Command, c: Clock, reasons?: Record<string, string>) {
   const s = structuredClone(state)
   const last = s.log.at(-1)?.id ?? 0
   switch (cmd.type) {
@@ -451,6 +451,6 @@ export function step(state: State, cmd: Command, c: Clock) {
       message(s, player(s, cmd.id), cmd.message, c)
       break
   }
-  advance(s, c)
+  advance(s, c, reasons)
   return { state: s, events: s.log.filter((e) => e.id > last) }
 }
