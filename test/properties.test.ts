@@ -1,8 +1,10 @@
+import { living } from '../domain/game'
+import { npcNames } from '../application/players'
 import * as fc from 'fast-check'
 import { expect, it } from 'vitest'
-import { deadline, Invalid, npcNames, step } from '../engine/game'
-import { project } from '../engine/project'
-import { humans, lobby, living, seat, settingsErrors, type State } from '../engine/state'
+import { deadline, Invalid, step } from '../application/room'
+import { project } from '../application/view'
+import { humans, lobby, seat, settingsErrors, type State } from '../application/state'
 import {
   MAX_SEATS,
   MIN_SEATS,

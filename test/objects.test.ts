@@ -5,8 +5,8 @@ import { GameRoom } from '../server/room'
 import app from '../server'
 import * as phrases from '../server/passphrase'
 import config from '../cloudflare.config'
-import type { Session } from '../server/npc/director'
-import { lobby, seat } from '../engine/state'
+import type { Session } from '../application/director'
+import { lobby, seat } from '../application/state'
 import { CLOSE_REPLACED, CLOSE_FLOODING, CLOSE_SEAT_REMOVED, type JoinResponse } from '../shared/protocol'
 
 vi.mock('cloudflare:workers', () => ({

@@ -1,8 +1,21 @@
 import { question, type Topic } from './questions'
 import { personas } from './personas'
 import { roomReply, consequence, unanswered, discussion, late, spoke, today } from './conversation'
-import type { RoomView, VoteResult } from '../../shared/protocol'
-import { names, pick, type Player, type Random, type PublicClaim, type State } from '../../engine/state'
+import type { Choice, Game, GamePlayer, LogEntry, Phase, PublicClaim, RoleCounts, VoteResult } from '../game'
+import { names } from '../roles'
+import { pick, type Random } from '../random'
+
+export interface NpcView {
+  phase: Phase
+  day: number
+  now: number
+  you: Pick<GamePlayer, 'id' | 'role'>
+  players: (Pick<GamePlayer, 'id' | 'name' | 'alive' | 'isNpc' | 'role' | 'claim'> & { avatar: number })[]
+  log: LogEntry[]
+  lastVote: VoteResult | null
+  settings: { roles: Pick<RoleCounts, 'seer' | 'werewolf'> }
+  prompts: (Choice | { type: string })[]
+}
 
 export type DayRecord = {
   said: Record<string, string>
@@ -13,13 +26,14 @@ export type Mind = {
   history?: Record<number, DayRecord>
   hunch?: string
   available?: string[]
-  view: RoomView
-  results: Player['results']
+  view: NpcView
+  results: GamePlayer['results']
   claims: PublicClaim[]
   departures: { id: string; day: number; night: boolean }[]
   hint?: string
   closing?: boolean
-  duration?: number
+  duration: number
+  readonly remaining: number | null
   votes?: VoteResult[]
   turns?: Turn[]
   asked?: string[]
@@ -228,7 +242,7 @@ export function voteReason(m: Mind, facts: Facts, id: string) {
 
 export function decide(m: Mind, random: Random, knownFacts?: ReturnType<typeof evidence>) {
   const v = m.view
-  const a = v.prompts.find((p) => p.type === 'target' || p.type === 'vote')
+  const a = v.prompts.find((p): p is Choice => 'candidates' in p)
   if (!a) return null
   const facts = knownFacts ?? evidence(m)
   let choices = v.players.filter((p) => a.candidates.includes(p.id))
@@ -304,14 +318,14 @@ export function directQuestion(m: Mind) {
 }
 
 // Needs the full state: a projected log is renumbered per viewer, so its ids do not match `line`.
-export function freshAccuser(s: Pick<State, 'day' | 'log' | 'claims'>, id: string) {
+export function freshAccuser(s: Pick<Game, 'day' | 'log' | 'claims'>, id: string) {
   const latest = s.claims.findLast((c) => c.day === s.day && c.result?.playerId === id && c.result.isWolf)
   if (!latest) return
   const lastLine = s.log.findLast((e) => e.day === s.day && e.from === id && e.channel === 'public')
   if (!lastLine || (latest.line ?? 0) > lastLine.id) return latest.from
 }
 
-function owesResult(day: number, claims: PublicClaim[], p: Pick<Player, 'id' | 'role' | 'results'>) {
+function owesResult(day: number, claims: PublicClaim[], p: Pick<GamePlayer, 'id' | 'role' | 'results'>) {
   const last = p.results.at(-1)
   return (
     last &&

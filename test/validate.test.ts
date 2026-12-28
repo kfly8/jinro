@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { parse } from '../server/validate'
+import { parse } from '../application/validate'
 
 it('needs the phase to hurry', () => {
   expect(parse('{"type":"hurry","phase":"day"}')).toEqual({ type: 'hurry', phase: 'day' })

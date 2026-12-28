@@ -1,4 +1,4 @@
-import { preset as standard } from '../engine/state'
+import { preset as standard } from '../shared/protocol'
 import { MAX_SEATS, ROLE_IDS, type RoomSettings } from '../shared/protocol'
 
 export function preset(seats: number) {

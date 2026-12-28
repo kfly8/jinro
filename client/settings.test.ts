@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { preset } from '../engine/state'
+import { preset } from '../shared/protocol'
 import { resizeRoles } from './settings'
 
 it('follows the server preset in both directions until the roles are customized', () => {
