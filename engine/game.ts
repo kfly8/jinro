@@ -34,7 +34,8 @@ function player(s: State, id: string) {
 }
 function recordClaim(s: State, p: Player, { role, result }: Pick<PublicClaim, 'role' | 'result'>) {
   p.claim = role
-  const claim = { from: p.id, day: s.day, role, result }
+  // The caller logs the line right after this.
+  const claim = { from: p.id, day: s.day, role, result, line: (s.log.at(-1)?.id ?? 0) + 1 }
   // Identical reports on the same day are a single piece of evidence.
   if (
     !s.claims.some(
@@ -309,8 +310,8 @@ function advance(s: State, c: Clock) {
 export const npcNames = [
   'ソラ',
   'モモ',
-  'カイ',
-  'ハナ',
+  'ゲン',
+  'ココ',
   'リク',
   'ユズ',
   'リン',
@@ -318,7 +319,7 @@ export const npcNames = [
   'アオ',
   'ナナ',
   'ムギ',
-  'ココ',
+  'ハナ',
 ]
 function add(s: State, id: string, name: string, npc = false) {
   const avatar = npcNames.findIndex((_, i) => !s.players.some((p) => p.avatar === i))

@@ -505,7 +505,7 @@ it('does not start inference for a silent phone or keep waking an empty lobby', 
   r.expires = 900000
   r.state.phase = 'day'
   r.state.endsAt = 180000
-  r.state.players.push(seat('npc', 'ソラ', 2, true))
+  r.state.players.push(seat('npc', 'ゲン', 2, true))
   r.next = 60000
   r.publish = 65000
   kv.put('room', r)

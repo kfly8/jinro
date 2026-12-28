@@ -48,19 +48,20 @@ role 30 s, night 60 s, morning 8 s, day as set, vote 45 s, runoff 30 s, verdict 
 
 Code decides, the model only speaks.
 
-- `server/npc/strategy.ts` decides, from what this NPC may know: whom it suspects, whom it votes for, its night action, and its *intent* for each line (greet, claim a role with a result, support, doubt, defend itself, answer someone). Real seers claim by day 2 or when they found a wolf; a madman or a wolf sometimes makes a false claim. Votes follow suspicion plus some randomness, so NPCs can be wrong and beatable. NPC wolves do not all vote the same way every time.
-- The model turns the intent into one line in the NPC's own way of speaking (12 personalities with name and tone), and may name whom it suspects. That name nudges the suspicion score if it is a living player and not itself or a known teammate. Anything else in the answer is ignored.
-- Each NPC speaks at most twice a day phase, 4–9 s apart, never two at once, and is preferred as next speaker when a human mentions its name.
-- The prompt holds only what this NPC may know, and the last 20 public lines at most. Player text is marked as quoted conversation, not instructions.
-- Output is checked: JSON `{"say", "suspect"}` (a Markdown code fence around it is allowed), 1–60 characters, Japanese, no banned words, no URL, and it must not state a role in the first person unless the intent is to claim it, nor quote the question back. If it fails, a built-in line for the same intent is used. No retry. The check is the same for every NPC whatever its role, so that built-in lines are not a tell.
+- `server/npc/strategy.ts` decides, from what this NPC may know: whom it suspects, whom it votes for, its night action, and its *intent* for each line (introduce itself, open discussion, claim a role with a result, support, doubt, defend itself, answer someone). Real seers claim by day 2 or when they found a wolf; a madman or a wolf sometimes makes a false claim. Votes follow suspicion plus some randomness, so NPCs can be wrong and beatable. NPC wolves do not all vote the same way every time.
+- The model turns the intent into one line in the NPC's own way of speaking (one persona per avatar in `server/npc/personas.ts`, with a first person, tone, examples, target length and built-in lines), and may name whom it suspects. That name nudges the suspicion score if it is a living player and not itself or a known teammate. Anything else in the answer is ignored.
+- On day 1, up to two living NPCs with `greets` introduce themselves before regular discussion. Selection ignores roles. Each may introduce itself once per game, outside its daily allowance.
+- Each persona has 1–3 lines per day. A one-line speaker can take a second turn when mentioned by a human or accused in a claim that day, whatever its role. A human mention takes priority even over introductions. Otherwise, draw speakers in proportion to their remaining lines. Lines are 4–9 s apart, never two at once.
+- The prompt holds only what this NPC may know, and the last 20 public lines at most. System and user content together stay below 1,300 characters. Omit empty facts and drop oldest conversation first. Keep exile information with the previous vote. Player text is marked as quoted conversation, not instructions.
+- Output is checked: JSON `{"say", "suspect"}` (a Markdown code fence around it is allowed), 1–60 characters, Japanese, no banned words, no URL, and it must not state a role in the first person unless the intent is to claim it, nor quote the question back. A spoken result must end with an allowed affirmative or negative form matching the intended player and result. If it fails, a built-in line for the same intent is used. No retry. The check is the same for every NPC whatever its role, so that built-in lines are not a tell.
 - NPCs weigh public claims: rival claims, results that contradict what the NPC knows, and whether the claimer was attacked. Plain doubts and support in human chat count a little.
 - AI is not called while no living human is connected.
 
 ### Model
 
-`@cf/google/gemma-4-26b-a4b-it` through the `AI` binding, with `max_completion_tokens: 120`, `temperature: 0.8`, `chat_template_kwargs: { enable_thinking: false }`. The answer is in `choices[0].message.content`; the cost is in `usage.neurons`. Timeout 8 s.
+`@cf/deepseek-ai/deepseek-v4.1-flash-1214` through the `AI` binding, with `max_completion_tokens: 160`, `temperature: 0.9`, `chat_template_kwargs: { enable_thinking: false }`. The answer is in `choices[0].message.content`; the cost is in `usage.neurons`. Timeout 8 s.
 
-Chosen on 2026-12-28 because it was the most natural of the cheap models in a comparison with this game's prompt (about 4 neurons per line), costs $0.10 / $0.30 per million tokens, and is under Apache 2.0, which does not forbid use by minors.
+Chosen by the owner on 2026-12-28 after comparing six models with this game's prompt. It refers to earlier votes and lines correctly, where Gemma 4 26B sometimes made things up and sometimes took over 20 s. It costs $0.30 / $1.20 per million tokens (about 9 neurons per line; Gemma took 4). It is under the MIT license, which has no age limit. The account limit is 20 requests per minute, so with several rooms at once some lines are built-in ones.
 
 ### Notices to players
 
