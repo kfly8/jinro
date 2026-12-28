@@ -1,0 +1,205 @@
+import { describe, it, expect } from 'vitest'
+import { deadline, step, winner, Invalid } from '../engine/game'
+import { lobby, seat, type State } from '../engine/state'
+import { project } from '../engine/project'
+import { ROLE_IDS, type RoleId, type ClientMessage } from '../shared/protocol'
+import { apply, type Session } from '../server/npc/director'
+
+function game(...roles: RoleId[]): State {
+  const s = lobby('テスト部屋')
+  s.players = roles.map((role, i) => ({
+    ...seat(String(i), '名前' + i, i),
+    role,
+    connected: true,
+    isHost: i === 0,
+  }))
+  s.phase = 'night'
+  s.day = 1
+  s.endsAt = 60000
+  return s
+}
+const tick = (s: State, now = s.endsAt!, random = () => 0) => step(s, { type: 'tick' }, { now, random }).state
+function act(s: State, id: number, message: ClientMessage, now = 1) {
+  return step(s, { type: 'message', id: String(id), message }, { now, random: () => 0 }).state
+}
+function choices(s: State, ...ids: number[]) {
+  ids.forEach((id, i) => (s.players[i].choice = id < 0 ? null : String(id)))
+  return s
+}
+describe('night', () => {
+  it('gives a safe first reading, no attack or guard, and waits eight seconds', () => {
+    let s = game('werewolf', 'seer', 'fox', 'knight', 'villager')
+    s.day = 0
+    for (let i = 0; i < 5; i++) s = act(s, i, { type: 'sleep' })
+    expect(deadline(s)).toBe(8000)
+    expect(tick(s, 7999)).toEqual(s)
+    s = tick(s, 8000)
+    expect(s.players[1].results).toEqual([{ id: '3', wolf: false, day: 0 }])
+    expect(s.players.every((p) => p.alive)).toBe(true)
+    expect(s.players[3].guard).toBeNull()
+  })
+  it('curses an attacked fox once and keeps the morning cause secret', () => {
+    const s = tick(choices(game('werewolf', 'seer', 'fox', 'villager', 'knight'), 2, 2, -1, -1, 3))
+    expect(s.players[2].left?.cause).toBe('cursed')
+    expect(s.log.at(-1)?.text).toBe('名前2さんが村を去りました')
+    expect(project(s, '0', 1).players[2].left).toBeNull()
+    expect(s.players[1].results[0].wolf).toBe(false)
+  })
+  it('keeps the cat and attacker safe on a guard and rejects repeat guards', () => {
+    const s = tick(choices(game('werewolf', 'nekomata', 'knight', 'villager'), 1, -1, 1))
+    expect(s.players.every((p) => p.alive)).toBe(true)
+    s.phase = 'night'
+    expect(() => act(s, 2, { type: 'target', playerId: '1' })).toThrow(Invalid)
+  })
+  it('resolves the last wolf before checking the fox win', () => {
+    const s = tick(choices(game('werewolf', 'nekomata', 'fox', 'villager'), 1))
+    expect(s.players[0].left?.cause).toBe('taken')
+    expect(s.result?.winner).toBe('fox')
+  })
+  it('resolves a simultaneous fox curse and last wolf departure', () => {
+    const s = tick(choices(game('werewolf', 'nekomata', 'seer', 'fox', 'villager'), 1, -1, 3))
+    expect(s.result?.winner).toBe('village')
+  })
+  it('uses human choices first, with plurality and random ties', () => {
+    const s = choices(
+      game('werewolf', 'werewolf', 'werewolf', 'villager', 'villager', 'villager', 'villager', 'villager'),
+      3,
+      4,
+      4,
+    )
+    expect(tick(s).players[4].alive).toBe(false)
+    s.players[2].isNpc = true
+    expect(tick(s).players[3].alive).toBe(false)
+    expect(tick(s, 60000, () => 0.9).players[4].alive).toBe(false)
+    s.players[1].isNpc = true
+    expect(tick(s).players[3].alive).toBe(false)
+  })
+})
+describe('votes and resolution', () => {
+  it('lets a cat take a hunter, who takes another hunter before victory', () => {
+    const s = choices(game('hunter', 'hunter', 'nekomata', 'werewolf', 'medium'), 2, 2, 0, 2, 2)
+    s.phase = 'vote'
+    let r = tick(s)
+    expect(r.players[4].results[0].wolf).toBe(false)
+    expect(r.hunter).toBe('0')
+    r = act(r, 0, { type: 'target', playerId: '1' }, 60001)
+    expect(r.hunter).toBe('1')
+    r = act(r, 1, { type: 'target', playerId: '3' }, 60002)
+    expect(r.result?.winners).toEqual(['0', '1', '2', '4'])
+  })
+  it('restricts runoff, permits a second tie and ends on a jester plurality', () => {
+    const s = choices(game('jester', 'werewolf', 'villager', 'villager'), 1, 0, 1, 0)
+    s.phase = 'vote'
+    const r = tick(s)
+    expect(r.phase).toBe('runoff')
+    expect(project(r, '0', 1).prompts[0]).toMatchObject({ candidates: ['1'] })
+    expect(() => act(r, 1, { type: 'vote', playerId: '2' })).toThrow()
+    expect(tick(choices(r, 1, 0, 1, 0)).lastVote?.exiled).toBeNull()
+    expect(tick(choices(r, 1, 0, 0, 0)).result?.winners).toEqual(['0'])
+  })
+  it('gives the village an empty board, counts a departed madman as a winner', () => {
+    const s = game('werewolf', 'madman', 'villager')
+    s.players[1].alive = false
+    expect(winner(s)).toBe('wolves')
+    s.players.forEach((p) => (p.alive = false))
+    expect(winner(s)).toBe('village')
+    const r = tick(choices(game('werewolf', 'madman', 'villager'), 1))
+    expect(r.result?.winners).toEqual(['0', '1'])
+  })
+  it('waits for connected voters only, logs automatic votes and transfers host', () => {
+    let s = game('werewolf', 'villager', 'seer', 'knight')
+    s.phase = 'vote'
+    s = step(s, { type: 'connection', id: '0', connected: false }, { now: 0, random: () => 0 }).state
+    for (const id of [1, 2, 3]) s = act(s, id, { type: 'vote', playerId: '1' === String(id) ? '2' : '1' })
+    expect(s.log.some((e) => e.text.includes('時間切れ'))).toBe(true)
+    expect(tick(s, 60000).players[1].isHost).toBe(true)
+  })
+})
+it('makes a secret action or chat invisible, even in log ids and readiness', () => {
+  const s = game('werewolf', 'werewolf', 'madman', 'seer', 'villager', 'villager', 'villager')
+  s.players[6].alive = false
+  const r = act(
+    act(act(s, 0, { type: 'chat', channel: 'wolves', text: '相談' }), 6, {
+      type: 'chat',
+      channel: 'ghosts',
+      text: '秘密',
+    }),
+    3,
+    { type: 'target', playerId: '0' },
+  )
+  expect(project(r, '2', 1)).toEqual(project(s, '2', 1))
+  expect(project(r, '1', 1).log.map((e) => e.text)).toEqual(['相談'])
+  expect(project(r, '6', 1).log.length).toBe(2)
+  expect(project(tick(r), '4', 1).log.some((e) => e.channel === 'private')).toBe(false)
+})
+function seeded(seed: number) {
+  return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+}
+it('finishes 150 seeded games and checks every role in every projected phase', () => {
+  for (let seed = 1; seed <= 150; seed++) {
+    const random = seeded(seed)
+    const r: Session = { state: lobby('あいことば'), counts: {}, hints: {}, game: '' }
+    const c = { now: 1, random }
+    apply(r, { type: 'join', id: '0', name: 'おもち' }, c)
+    const seats = 4 + (seed % 9)
+    const roles = r.state.settings.roles
+    for (const role of ROLE_IDS) roles[role] = 0
+    roles.werewolf = 1 + Math.floor(random() * Math.floor((seats - 1) / 2))
+    for (let i = roles.werewolf; i < seats; i++) {
+      let role = ROLE_IDS[Math.floor(random() * ROLE_IDS.length)]
+      if (role === 'werewolf' || (role === 'fox' && roles.fox + 1 + 2 * roles.werewolf >= seats))
+        role = 'villager'
+      roles[role]++
+    }
+    r.state.settings.seats = seats
+    apply(r, { type: 'message', id: '0', message: { type: 'start' } }, c)
+    for (let i = 0; i < 200; i++) {
+      const s = r.state
+      for (const viewer of s.players) {
+        const v = project(s, viewer.id, c.now)
+        for (const [index, p] of v.players.entries()) {
+          const q = s.players[index]
+          const visible =
+            viewer === q ||
+            !viewer.alive ||
+            s.phase === 'ended' ||
+            (viewer.role === 'werewolf' && q.role === 'werewolf')
+          if (p.role !== (visible ? q.role : null)) throw Error('role leak: ' + seed)
+        }
+      }
+      if (s.result) break
+      c.now = deadline(s)
+      apply(r, { type: 'tick' }, c)
+    }
+    expect(r.state.phase, 'seed ' + seed).toBe('ended')
+  }
+})
+
+it('does not replace an NPC vote with a random choice for a disconnected wolf', () => {
+  const s = game('werewolf', 'werewolf', 'villager', 'villager', 'villager', 'villager')
+  s.players[0].connected = false
+  s.players[1].isNpc = true
+  s.players[1].choice = '4'
+  expect(tick(s).players[4].alive).toBe(false)
+})
+it('resets secrets and NPCs on a host rematch while preserving seats and settings', () => {
+  const s = game('werewolf', 'madman', 'villager', 'seer')
+  s.players[3].isNpc = true
+  s.phase = 'ended'
+  s.players[0].claim = 'knight'
+  s.players[1].alive = false
+  s.summary.push('夜の記録')
+  expect(() => act(s, 1, { type: 'rematch' })).toThrow()
+  const r = act(s, 0, { type: 'rematch' })
+  expect(r.phase).toBe('lobby')
+  expect(r.settings).toEqual(s.settings)
+  expect(r.summary).toEqual([])
+  expect(r.players.map((p) => p.id)).toEqual(['0', '1', '2'])
+  expect(r.players.every((p) => p.alive && !p.role && !p.claim)).toBe(true)
+})
+it('keeps a blocked wolf attack indistinguishable from attacking a fox', () => {
+  const s = game('werewolf', 'knight', 'fox', 'villager', 'villager')
+  const guarded = tick(choices(s, 3, 3))
+  const immune = tick(choices(s, 2, 3))
+  expect(project(guarded, '3', 60000)).toEqual(project(immune, '3', 60000))
+})

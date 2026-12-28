@@ -1,8 +1,73 @@
-import { DurableObject } from 'cloudflare:workers'
 import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import { registerPages } from './pages'
-export class GameRoom extends DurableObject {}
-export class BudgetGuard extends DurableObject {}
+import { normalize, suggest } from './server/passphrase'
+import { join } from './server/validate'
+import type { ErrorCode } from './shared/protocol'
+export { GameRoom } from './server/room'
+export { BudgetGuard } from './server/budget'
+
+declare global {
+  namespace Cloudflare {
+    interface GlobalProps {
+      mainModule: typeof import('./server')
+      durableNamespaces: 'GameRoom' | 'BudgetGuard'
+    }
+  }
+}
 const app = new Hono()
+const status = {
+  invalid: 400,
+  forbidden: 403,
+  not_found: 404,
+  already_exists: 409,
+  in_progress: 409,
+  full: 409,
+  closed: 410,
+  rate_limited: 429,
+} as const satisfies Record<ErrorCode, number>
+app.use('*', async (c, next) => {
+  c.header('X-Robots-Tag', 'noindex')
+  c.header(
+    'Content-Security-Policy',
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+  )
+  c.header('Referrer-Policy', 'no-referrer')
+  c.header('X-Content-Type-Options', 'nosniff')
+  await next()
+})
+app.get('/api/passphrase', (c) => c.json({ passphrase: suggest() }, 200, { 'Cache-Control': 'no-store' }))
+app.use(
+  '/api/rooms*',
+  bodyLimit({
+    maxSize: 2048,
+    onError: (c) => c.json({ error: 'invalid', message: '入力が長すぎます' }, 413),
+  }),
+)
+app.on('POST', ['/api/rooms', '/api/rooms/join'], async (c) => {
+  const create = c.req.path === '/api/rooms'
+  const { BudgetGuard, GameRoom } = c.executionCtx.exports as Cloudflare.Exports
+  const allowed = await BudgetGuard.getByName('global').allow(
+    c.req.header('CF-Connecting-IP') ?? 'local',
+    create ? 'create' : 'join',
+  )
+  if (!allowed) return c.json({ error: 'rate_limited', message: '少し待ってから試してね' }, 429)
+  const input = join(await c.req.json<unknown>().catch(() => null))
+  if (!input) return c.json({ error: 'invalid', message: '名前と合言葉を確認してね' }, 400)
+  const room = GameRoom.get(GameRoom.idFromName(normalize(input.passphrase)))
+  const result = await room.enter(input, create)
+  c.header('Cache-Control', 'no-store')
+  return 'error' in result ? c.json(result, status[result.error]) : c.json(result)
+})
+app.get('/api/socket', (c) => {
+  const { GameRoom } = c.executionCtx.exports as Cloudflare.Exports
+  let id: DurableObjectId
+  try {
+    id = GameRoom.idFromString(c.req.query('room') ?? '')
+  } catch {
+    return c.text('部屋が見つかりません', 404)
+  }
+  return GameRoom.get(id).fetch(c.req.raw)
+})
 registerPages(app)
 export default app

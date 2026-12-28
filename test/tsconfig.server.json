@@ -1,0 +1,11 @@
+{
+  "extends": "../tsconfig.json",
+  "include": [
+    "../engine/**/*.ts",
+    "../server/**/*.ts",
+    "../server.tsx",
+    "../pages.tsx",
+    "../vitest.config.ts",
+    "./*.test.ts"
+  ]
+}
