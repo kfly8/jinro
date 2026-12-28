@@ -334,7 +334,7 @@ function add(s: State, id: string, name: string, avatar: number, npc = false) {
 function message(s: State, p: Player, m: ClientMessage, c: Clock) {
   switch (m.type) {
     case 'hurry':
-      requireValid(p.isHost && s.endsAt !== null && s.endsAt > c.now + 10000)
+      requireValid(p.isHost && m.phase === s.phase && s.endsAt !== null && s.endsAt > c.now + 10000)
       s.endsAt = c.now + 10000
       log(s, '部屋主が時間をあと10秒にしました')
       return

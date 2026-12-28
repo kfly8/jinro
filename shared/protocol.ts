@@ -121,7 +121,8 @@ export interface RoomView {
 }
 
 export type ClientMessage =
-  | { type: 'hurry' }
+  /** Host only. Names the phase, so that a late message cannot cut the next one short. */
+  | { type: 'hurry'; phase: Phase }
   | { type: 'settings'; settings: RoomSettings }
   | { type: 'kick'; playerId: string }
   | { type: 'start' }

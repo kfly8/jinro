@@ -55,7 +55,7 @@ A player who reloads or loses the connection gets the same seat back with the to
 
 role 30 s, night 60 s, morning 15 s, day as set, vote 45 s, runoff 30 s, verdict 25 s, hunter 25 s. A phase ends early when every living, connected human is ready. A villager also has to tap 「おやすみ」 at night, so that waiting does not reveal who has an ability. Night lasts at least 8 s. When no human is alive, morning lasts 5 s and verdict 8 s. Other phases are short and NPCs use built-in lines only.
 
-Morning and verdict accept `next` (「つぎへ」). During the day 「話し合いを終える」 toggles readiness. Show only the count of living connected humans still needed during role, morning, day, vote, runoff and verdict. Never show a count at night or during a hunter choice. In any timed phase with more than 10 s left, even a departed host can send `hurry` to set the shared deadline to 10 s from now. Log 「部屋主が時間をあと10秒にしました」.
+Morning and verdict accept `next` (「つぎへ」). During the day 「話し合いを終える」 toggles readiness. Show only the count of living connected humans still needed during role, morning, day, vote, runoff and verdict. Never show a count at night or during a hunter choice. In any timed phase with more than 10 s left, even a departed host can send `hurry` to set the shared deadline to 10 s from now. The message names the phase, so a late one cannot shorten the next phase. Log 「部屋主が時間をあと10秒にしました」.
 
 ## Sound
 

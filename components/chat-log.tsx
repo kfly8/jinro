@@ -13,7 +13,8 @@ export function ChatLog(props: { view: RoomView | null }) {
     const since = v.phase === 'verdict' ? (v.log.findLast((e) => e.kind === 'vote')?.id ?? 0) : 0
     const log = v.log.filter((e) => {
       if (task) return e.channel === 'wolves' && v.chat.includes('wolves')
-      if (e.channel === 'private') return false
+      // The living read their results on their own card.
+      if (e.channel === 'private' && v.you.alive && v.phase !== 'ended') return false
       if (e.channel === 'ghosts') return true
       if (announcement)
         return (

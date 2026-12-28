@@ -308,12 +308,13 @@ it('holds a winning exile for the verdict, counts only connected humans and acce
 it('shortens only for the host, even as a ghost, and never extends or skips', () => {
   const s = game('villager', 'werewolf', 'villager', 'seer')
   s.players[0].alive = false
-  expect(() => act(s, 1, { type: 'hurry' })).toThrow(Invalid)
+  expect(() => act(s, 1, { type: 'hurry', phase: s.phase })).toThrow(Invalid)
   expect(() => act(s, 1, { type: 'next' })).toThrow(Invalid)
-  const r = act(s, 0, { type: 'hurry' }, 500)
+  expect(() => act(s, 0, { type: 'hurry', phase: 'hunter' })).toThrow(Invalid)
+  const r = act(s, 0, { type: 'hurry', phase: s.phase }, 500)
   expect(r.endsAt).toBe(10500)
   expect(r.log.at(-1)?.text).toBe('部屋主が時間をあと10秒にしました')
-  expect(() => act(r, 0, { type: 'hurry' }, 501)).toThrow(Invalid)
+  expect(() => act(r, 0, { type: 'hurry', phase: r.phase }, 501)).toThrow(Invalid)
   expect(tick(r, 10499).phase).toBe('night')
 })
 
