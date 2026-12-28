@@ -248,8 +248,11 @@ export function decide(m: Mind, random: Random, knownFacts?: ReturnType<typeof e
         return p.id === last.target ? delta < -0.1 : delta > 0.1
       })
       if (!changed) {
-        if (random() < 0.85) return last.target
-        const alternatives = choices.filter((p) => p.id !== last.target && p.role !== 'werewolf')
+        // Never turn from a known wolf, nor to somebody this NPC trusts.
+        if (random() < 0.85 || total(facts.get(last.target)) >= 5) return last.target
+        const alternatives = choices.filter(
+          (p) => p.id !== last.target && p.role !== 'werewolf' && total(facts.get(p.id)) > -1,
+        )
         if (alternatives.length) choices = alternatives
       }
     }
@@ -404,7 +407,7 @@ export function intent(m: Mind, random: Random, second: boolean): Intent {
     }
   }
   const previous = stance(m)
-  const closing = late(m) || m.closing
+  const closing = late(m) || (m.closing && chat.lines.length > 0)
   const candidate = position()
   const repeat =
     previous &&

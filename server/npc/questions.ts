@@ -39,7 +39,8 @@ export function question(m: Mind, chat: ReturnType<typeof discussion>) {
     const target = to && to !== v.you.id ? byId(to) : undefined
     if (target) {
       const said = byId(m.history?.[v.day - 1]?.said[p.id])
-      if (said && said.id !== target.id && chat.lines.some((e) => e.from === p.id))
+      // A runoff may have left no other choice.
+      if (vote?.round === 1 && said && said.id !== target.id && chat.lines.some((e) => e.from === p.id))
         offer(
           p.id,
           'switch',

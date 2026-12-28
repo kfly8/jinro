@@ -708,6 +708,9 @@ it('reads opinions within a line without turning questions or negations into acc
     'ゲンは怪しくない',
   ])
     expect(opinion(text, 'ゲン'), text).toBeLessThanOrEqual(0)
+  const pair = [{ name: 'ゲン' }, { name: 'ゲンタ' }, { name: 'ケンゲン' }]
+  expect(opinion('ゲンタが怪しい', 'ゲンタ', pair)).toBe(1)
+  expect(opinion('ケンゲンが怪しい', 'ゲン', pair)).toBe(0)
 })
 
 it('uses only independent, capped NPC doubts and late minority silence', () => {
@@ -849,6 +852,8 @@ it('rejects invented speech and off-target suspicion', () => {
     expect(check(raw(line), mind(s), greet), line).toBeNull()
   chatLine(s, 'あきさんが怪しい', '2')
   expect(check(raw('ゲンさんの意見を信じる'), mind(s), { kind: 'support', name: 'ゲン' })).toBeTruthy()
+  for (const say of ['ゲンさんは信じていないよ', 'ゲンさんを信じるわけがない', 'ゲンさんは信じられない'])
+    expect(check(raw(say), mind(s), { kind: 'support', name: 'ゲン' }), say).toBeNull()
   expect(
     check(raw('ゲンさんよりココさんが怪しい。話し合いで疑われている'), mind(s), {
       kind: 'doubt',
@@ -986,6 +991,8 @@ it('follows the latest public candidate on 85 of 100 rolls until evidence change
   const m = buildMind(r, r.state.players[0], 12)
   const votes = Array.from({ length: 100 }, (_, n) => decide(m, () => n / 100))
   expect(votes.filter((id) => id === '2')).toHaveLength(85)
+  const sure = { ...m, results: [{ id: '2', wolf: true, day: 0 }] }
+  expect(Array.from({ length: 100 }, (_, n) => decide(sure, () => n / 100)).every((id) => id === '2')).toBe(true)
   m.claims.push({ day: 1, from: '1', role: 'seer', result: { playerId: '3', isWolf: true } })
   expect(decide(m, zero)).toBe('3')
 })

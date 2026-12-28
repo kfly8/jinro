@@ -117,7 +117,7 @@ function humanLine(r: Session, from: string, text: string, now: number) {
     .filter((p) => p.id !== from && text.includes(p.name))
     .sort((a, b) => text.indexOf(a.name) - text.indexOf(b.name))
   for (const p of others) {
-    const sign = opinion(text, p.name)
+    const sign = opinion(text, p.name, r.state.players)
     if (sign > 0) day.said[from] = p.id
     if (sign < 0) {
       if (day.said[from] === p.id) delete day.said[from]

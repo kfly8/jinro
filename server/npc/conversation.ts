@@ -29,8 +29,10 @@ export function late(m: Mind) {
 
 // Read only simple assertions. Require the predicate to belong to this name,
 // and the whole ending to be affirmative (no quoted doubts or questions).
-export function opinion(text: string, name: string) {
+export function opinion(text: string, name: string, everyone: { name: string }[] = []) {
   let result = 0
+  // 「ゲンタ」 must not count as 「ゲン」.
+  for (const p of everyone) if (p.name !== name && p.name.includes(name)) text = text.replaceAll(p.name, '〇')
   for (const sentence of text.replace(/\s/g, '').split(/[。!！]/)) {
     if (/[?？]|だれ|誰|どうして|なぜ/.test(sentence)) continue
     const index = sentence.lastIndexOf(name)
@@ -81,7 +83,7 @@ export function discussion(m: Mind) {
     let sign = 0
     if (!speaker.isNpc) {
       for (const p of players) {
-        const value = opinion(line.text, p.name)
+        const value = opinion(line.text, p.name, players)
         if (!value || p.id === from) continue
         if (!opinions.has(p.id)) opinions.set(p.id, new Map())
         opinions.get(p.id)!.set(from, value)

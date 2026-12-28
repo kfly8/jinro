@@ -256,7 +256,12 @@ export function check(raw: string, m: Mind, i: Intent) {
       )
     if (extra) return null
   }
-  if (i.kind === 'support' && (!say.includes(i.name) || !/(?:信じ|しんじ)(?:る|て|たい|ます)/.test(say)))
+  if (
+    i.kind === 'support' &&
+    (!say.includes(i.name) ||
+      !/(?:信じ|しんじ)(?:る|て|たい|ます)/.test(say) ||
+      /(?:信じ|しんじ)[^。!！]{0,5}(?:な[いかく]|ません|にくい|わけ)/.test(say))
+  )
     return null
   if (i.kind === 'react' && (!say.includes(i.topic) || !say.includes(i.name))) return null
   if (i.kind === 'ask' && (!say.includes(i.name) || !say.includes(i.question))) return null
