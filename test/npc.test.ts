@@ -4,7 +4,8 @@ import { personas } from '../server/npc/personas'
 import { npcNames, step } from '../engine/game'
 import { check, prompt, fallback, requestBody } from '../server/npc/speech'
 import { apply, begin, complete, mind as buildMind, speak, type Session } from '../server/npc/director'
-import { opinion } from '../server/npc/conversation'
+import { question } from '../server/npc/questions'
+import { discussion, opinion } from '../server/npc/conversation'
 import { evidence, publicReason, decide, freshAccuser, intent, suspicion, credibility, type Intent, type Mind } from '../server/npc/strategy'
 import { normalize, suggest } from '../server/passphrase'
 import { join, parse } from '../server/validate'
@@ -53,9 +54,9 @@ it('occasionally bluffs, avoids known allies, and nudges only eligible suspects'
   for (const suspect of ['ソラ', 'いない'])
     expect(check(JSON.stringify({ say, suspect }), m, greet)?.hint).toBeUndefined()
   m.hint = check(
-    '```json\n' + JSON.stringify({ say, suspect: 'ココ', extra: true }) + '\n```',
+    '```json\n' + JSON.stringify({ say: 'ゲンさん、ココさんへの票を見よう', suspect: 'ココ', extra: true }) + '\n```',
     m,
-    { kind: 'react', name: 'ゲン', source: 'ココさんが怪しい', topic: 'ココさんを疑ってるんだね' },
+    { kind: 'react', name: 'ゲン', source: 'ココさんが怪しい', topic: 'ココさんへの票を見よう' },
   )?.hint
   expect(suspicion(m, '3')).toBeGreaterThan(suspicion(m, '2'))
   s.phase = 'night'
@@ -605,7 +606,7 @@ it('lets a quiet seer answer a new accusation and still report', () => {
 it('omits empty facts and drops oldest conversation first under the combined budget', () => {
   const s = setup()
   expect(Object.keys(JSON.parse(prompt(mind(s), greet)[1].content))).toEqual([
-    '名前', '人物', '一人称', '口調', '例', '長さ', '意図', '根拠', '日', '生存者',
+    '名前', '人物', '一人称', '口調', '例', '長さ', '意図', '日', '生存者',
   ])
   for (let id = 0; id < 20; id++)
     s.log.push({ id, day: 1, phase: 'day', kind: 'chat', channel: 'public', from: '1', text: '話'.repeat(75) + id })
@@ -739,7 +740,7 @@ it('preserves public reasons across roles and precommits only a fitting public v
     const visible = [...facts].map(([id, items]) => [id, items.filter((e) => e.public)])
     apply(r, { type: 'message', id: '1', message: { type: 'readyToVote', ready: true } }, clock)
     const target = r.state.players[0].choice!
-    const expected = publicReason(facts.get(target)) ?? 'まだ決め手がなくて迷った'
+    const expected = publicReason(facts.get(target)) ?? '勘で選んだ'
     expect(r.reasons?.['0']).toBe(expected)
     apply(r, { type: 'tick' }, { ...clock, now: r.state.endsAt! })
     const vote = r.state.lastVote!.votes.find((t) => t.from === '0')!
@@ -757,7 +758,7 @@ it('preserves public reasons across roles and precommits only a fitting public v
   const r = session(s)
   apply(r, { type: 'message', id: '1', message: { type: 'readyToVote', ready: true } }, clock)
   expect(r.state.players[0].choice).toBe('1')
-  expect(r.reasons?.['0']).toBe('まだ決め手がなくて迷った')
+  expect(r.reasons?.['0']).toBe('勘で選んだ')
 })
 
 it('connects an earlier exile to a medium report, without confusing it with a night departure', () => {
@@ -793,7 +794,7 @@ it('asks a human once, waits, reacts to the actual answer, then narrows down', (
   expect(reaction).toMatchObject({ kind: 'react', name: 'あき', source })
   expect(JSON.parse(prompt(m, reaction)[1].content).返す発言).toBe(source)
   for (const suspect of ['ゲン', 'あき', 'ココ']) {
-    const raw = JSON.stringify({ say: 'うん、もう少し調べてみよう', suspect })
+    const raw = JSON.stringify({ say: reaction.kind === 'react' ? 'あきさん、' + reaction.topic : '', suspect })
     expect(check(raw, m, reaction)?.hint).toBe(
       suspect === 'ゲン' ? '2' : suspect === 'あき' ? '1' : undefined,
     )
@@ -847,7 +848,7 @@ it('rejects invented speech and off-target suspicion', () => {
   ])
     expect(check(raw(line), mind(s), greet), line).toBeNull()
   chatLine(s, 'あきさんが怪しい', '2')
-  expect(check(raw('ゲンさんの意見に賛成'), mind(s), { kind: 'support', name: 'ゲン' })).toBeTruthy()
+  expect(check(raw('ゲンさんの意見を信じる'), mind(s), { kind: 'support', name: 'ゲン' })).toBeTruthy()
   expect(
     check(raw('ゲンさんよりココさんが怪しい。話し合いで疑われている'), mind(s), {
       kind: 'doubt',
@@ -901,4 +902,215 @@ it('keeps the reaction source under the total prompt limit with long names and a
   })
   expect(messages.reduce((n, m) => n + m.content.length, 0)).toBeLessThan(1300)
   expect(JSON.parse(messages[1].content).返す発言).toBe(source)
+})
+
+it('reserves uncertainty for an undecided reply and appearance for introductions', () => {
+  const m = mind(setup())
+  const ask: Intent = { kind: 'ask', name: 'あき', key: '', topic: 'trust', question: 'だれを信じる？' }
+  const data = (i: Intent) => JSON.parse(prompt(m, i)[1].content)
+  expect(data(ask).根拠).toBeUndefined()
+  expect(data(ask).人物).not.toContain('帽子')
+  expect(data({ kind: 'hello' }).人物).toContain('帽子')
+  expect(check('{"say":"あきさん、だれを信じる？まだわからないよ"}', m, ask)).toBeNull()
+  expect(check('{"say":"帽子が気になるぞ"}', m, greet)).toBeNull()
+  expect(
+    check('{"say":"占い師だ。まだわからないが、あきさんは人狼だった"}', m, {
+      kind: 'claim',
+      name: 'あき',
+      role: 'seer',
+      wolf: true,
+    }),
+  ).toBeNull()
+})
+
+it('keeps a daily feeling, names evidence when available and never invents an observation', () => {
+  const r = session(setup('werewolf'))
+  r.state.players.push(seat('4', 'リク', 4, true))
+  nextDay(r)
+  const self = r.state.players[0]
+  expect(r.hunches?.['0']).toBe('2')
+  chatLine(r.state, 'ソラさん、だれがあやしいと思う？')
+  const m = buildMind(r, self, 12)
+  const answer = intent(m, () => 0.7, false)
+  expect(answer).toMatchObject({ kind: 'answer', candidate: 'ゲン', why: 'ただの勘' })
+  chatLine(r.state, 'おはよう', '2')
+  expect(
+    check('{"say":"ただの勘だけどゲンさんがさっき笑ったから"}', buildMind(r, self, 13), answer),
+  ).toBeNull()
+  expect(check('{"say":"ただの勘だけどココさんかな"}', m, answer)).toBeNull()
+  expect(intent(m, () => 0.9, false)).toEqual(answer)
+  m.view.players[0].avatar = 4
+  expect(intent(m, () => 0.9, false)).not.toHaveProperty('candidate')
+  chatLine(r.state, 'ココがあやしい')
+  expect(intent(buildMind(r, self, 14), zero, false)).toMatchObject({
+    kind: 'answer',
+    candidate: 'ココ',
+    why: '話し合いで疑われている',
+  })
+})
+
+it('voices a feeling, vote and room question in every persona', () => {
+  const m = mind(setup('villager'))
+  const name = 'あ'.repeat(NAME_MAX)
+  for (const [avatar] of personas.entries()) {
+    const self = { avatar, name: npcNames[avatar] }
+    const intents: Intent[] = [
+      { kind: 'answer', candidate: name, name: 'あき', why: 'ただの勘' },
+      { kind: 'conclude', name, why: 'ただの勘', confirm: true },
+      {
+        kind: 'ask',
+        name: '',
+        topic: 'quiet',
+        question: '静かな人とよく話す人、どっちに注目する？',
+        key: '',
+      },
+    ]
+    for (const i of intents) {
+      const say = fallback(i, self, zero)
+      expect(say).not.toContain('undefined')
+      expect(check(JSON.stringify({ say }), m, i), say).toBeTruthy()
+    }
+  }
+})
+
+it('follows the latest public candidate on 85 of 100 rolls until evidence changes', () => {
+  const r = session(setup('villager'))
+  r.hunches = { 0: '2' }
+  chatLine(r.state, 'ソラさん、だれがあやしいと思う？')
+  r.preferred = '0'
+  begin(r, clock)
+  complete(r, clock)
+  expect(r.history?.[1].said['0']).toBe('2')
+  apply(r, { type: 'message', id: '1', message: { type: 'readyToVote', ready: true } }, clock)
+  expect(r.reasons?.['0']).toBe('勘で選んだ')
+  const m = buildMind(r, r.state.players[0], 12)
+  const votes = Array.from({ length: 100 }, (_, n) => decide(m, () => n / 100))
+  expect(votes.filter((id) => id === '2')).toHaveLength(85)
+  m.claims.push({ day: 1, from: '1', role: 'seer', result: { playerId: '3', isWolf: true } })
+  expect(decide(m, zero)).toBe('3')
+})
+
+it('records both human and NPC reversals and caps small clues across days', () => {
+  const r = session(setup('villager'))
+  apply(
+    r,
+    { type: 'message', id: '1', message: { type: 'chat', channel: 'public', text: 'ゲンさんが怪しい' } },
+    clock,
+  )
+  r.hunches = { 0: '2' }
+  r.preferred = '0'
+  chatLine(r.state, 'ソラ、だれがあやしい？')
+  begin(r, clock)
+  complete(r, clock)
+  expect(r.history?.[1].said).toMatchObject({ 0: '2', 1: '2' })
+  nextDay(r)
+  r.votes = [
+    {
+      day: 1,
+      round: 1,
+      exiled: null,
+      votes: [
+        { from: '0', to: '3' },
+        { from: '1', to: '3' },
+      ],
+    },
+  ]
+  const m = buildMind(r, r.state.players[2], 12)
+  for (const id of ['0', '1'])
+    expect(evidence(m).get(id)).toContainEqual({
+      public: true,
+      weight: 0.35,
+      reason: '言ったことと投票がちがう',
+    })
+  m.history![2] = m.history![1]
+  m.votes!.push({ ...m.votes![0], day: 2 })
+  m.view.day++
+  expect(suspicion(m, '1')).toBeCloseTo(0.6)
+})
+
+it('needs twenty seconds and further speech to count an unanswered question, once only', () => {
+  const r = session(setup('villager'))
+  r.greeted = ['0', '1']
+  r.state.day = 2
+  const job = begin(r, clock)!
+  expect(job.i).toMatchObject({ kind: 'ask', topic: 'opinion', name: 'あき' })
+  complete(r, clock)
+  const score = (elapsed: number) => suspicion(buildMind(r, r.state.players[0], clock.now + elapsed), '1')
+  expect(score(21000)).toBe(0)
+  chatLine(r.state, 'おはよう')
+  chatLine(r.state, 'こんにちは')
+  expect(score(19999)).toBe(0)
+  expect(score(20000)).toBeCloseTo(0.15)
+  chatLine(r.state, 'ゲンさんかな')
+  expect(score(21000)).toBe(0)
+})
+
+it('uses only later, publicly credible reports against trust', () => {
+  const r = session(setup('villager'))
+  const trust = () =>
+    apply(
+      r,
+      { type: 'message', id: '1', message: { type: 'chat', channel: 'public', text: 'ゲンを信じる' } },
+      clock,
+    )
+  trust()
+  r.state = report(r.state, '3', '2', true)
+  const score = () => suspicion(buildMind(r, r.state.players[0], 20), '1')
+  expect(score()).toBeCloseTo(0.15)
+  r.state = report(r.state, '3', '2', false)
+  expect(score()).toBe(0)
+})
+
+it('chooses different public questions and reserves the next regular line for an NPC answer', () => {
+  const r = session(setup('villager'))
+  r.greeted = ['0', '1']
+  r.state.players[1].isNpc = true
+  const turn = () => {
+    const c = { now: r.next ?? 1, random: () => 0.6 }
+    begin(r, c)
+    return r.turns!.at(-1)!
+  }
+  const ask = turn()
+  expect(ask).toMatchObject({ kind: 'ask', topic: 'opinion' })
+  const answer = turn()
+  expect(answer.kind).toBe('answer')
+  expect(r.state.players.find((p) => p.id === answer.from)?.name).toBe(ask.name)
+  while (r.next) turn()
+  expect(r.turns!.filter((t) => t.kind === 'ask' && t.name)).toHaveLength(1)
+  expect(r.counts[answer.from]).toBe(
+    personas[r.state.players.find((p) => p.id === answer.from)!.avatar].lines,
+  )
+})
+
+it('prioritizes humans, caps plain questions room-wide and switches topics with the evidence', () => {
+  const r = session(setup('villager'))
+  const m = buildMind(r, r.state.players[0], 10)
+  const ask = () => question(m, discussion(m))?.intent
+  expect(ask()).toMatchObject({ topic: 'opinion', name: 'あき' })
+  m.turns = [{ kind: 'ask', from: '0', line: 1, name: 'あき', topic: 'opinion' }]
+  expect(ask()?.topic).not.toBe('opinion')
+  m.turns.push(
+    { kind: 'ask', from: '0', line: 2, name: '', topic: 'quiet' },
+    { kind: 'ask', from: '2', line: 3, name: 'ココ', topic: 'opinion' },
+    { kind: 'ask', from: '2', line: 4, name: '', topic: 'wolf' },
+  )
+  m.view.players[2].isNpc = false
+  expect(ask()?.topic).toBe('trust')
+  m.turns = []
+  m.view.day = 2
+  m.view.lastVote = { day: 1, round: 1, exiled: null, votes: [{ from: '1', to: '2' }] }
+  m.history = { 1: { said: { 1: '3' }, missed: [], trusted: {} } }
+  m.view.log.push({
+    day: 2,
+    id: 1,
+    phase: 'day',
+    from: '1',
+    channel: 'public',
+    kind: 'chat',
+    text: 'おはよう',
+  })
+  expect(ask()).toMatchObject({ topic: 'switch', name: 'あき' })
+  m.history = {}
+  m.claims = ['2', '3'].map((from) => ({ day: 2, from, role: 'seer' }))
+  expect(ask()).toMatchObject({ topic: 'rivals', name: '' })
 })
