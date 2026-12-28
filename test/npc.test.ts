@@ -466,6 +466,7 @@ it('checks every built-in line with a maximum-length name', () => {
       const i = { kind, name }
       built[kind].forEach((template, index, lines) => {
         const say = fallback(i, { name: npcNames[avatar], avatar }, () => index / lines.length)
+        m.view.players[0].name = npcNames[avatar]
         expect(say).toBe(template.replace('{me}', npcNames[avatar]).replace('{n}', name + 'さん'))
         expect(check(JSON.stringify({ say }), m, i), say).toBeTruthy()
       })
@@ -614,6 +615,7 @@ it.each([
   ['……占い師だ…', false],
   ['わしは占い師じゃな。', false],
   ['……村人だなあ。', false],
+  ['……おれは村人……', false],
   ['人狼さがしを始めよう！', true],
   ['わしは人狼じゃ。', false],
   ['わしは人狼じゃないぞ。', true],
@@ -628,6 +630,11 @@ it.each(['werewolf', 'madman'] as const)('lets an accused %s bluff on its second
   expect(intent(mind(s), zero, true)).toMatchObject({ kind: 'claim', role: 'seer' })
   s.claims.push({ from: '0', day: s.day, role: 'seer', result: { playerId: '2', isWolf: false } })
   expect(intent(mind(s), zero, true).kind).not.toBe('claim')
+})
+it('requires a name in an introduction', () => {
+  const m = mind(setup())
+  expect(check('{"say":"みんな、よろしくね！"}', m, { kind: 'hello' })).toBeNull()
+  expect(check('{"say":"ソラだぜ、よろしくな！"}', m, { kind: 'hello' })).toBeTruthy()
 })
 it('does not introduce an NPC that has already spoken', () => {
   const r = session()

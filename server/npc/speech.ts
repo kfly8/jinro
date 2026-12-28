@@ -109,7 +109,7 @@ const roleWord =
 const selfClaim = new RegExp(
   '(?:私|わたし|あたし|ぼく|僕|俺|おれ|自分|わし|わがはい|あたしゃ|本官|おいら|わたくし)(?:の役職)?(?:は|が|も|って|、)?(?:実は|本物の)?' +
     roleWord +
-    '(?=$|[。！!、]|だ|です|でした|なの|なんだ|よ|じゃ(?!な[いかく]|あり)|であります|さ(?=$|[。！!.、♪]))',
+    '(?=$|[。！!、.♪]|だ|です|でした|なの|なんだ|よ|じゃ(?!な[いかく]|あり)|であります|さ(?=$|[。！!.、♪]))',
 )
 const bareClaim = new RegExp(
   '(?:^|[、。！!？?.♪])(?:実は|本物の)?' +
@@ -171,6 +171,7 @@ export function check(raw: string, m: Mind, i: Intent) {
     )
   )
     return null
+  if (i.kind === 'hello' && !say.includes(m.view.players.find((p) => p.id === m.view.you.id)!.name)) return null
   if (i.kind !== 'claim' && (selfClaim.test(text) || bareClaim.test(text))) return null
   if (i.kind === 'claim') {
     // Bind the stated result to the intended subject, not another clause.
