@@ -5,7 +5,10 @@ import { workerExports } from './worker-exports'
 export function checkRateAndOrigin(action: 'room' | 'join'): MiddlewareHandler {
   return async (c, next) => {
     const { BudgetGuard } = workerExports(c)
-    const wait = await BudgetGuard.getByName('global').attempt(c.req.header('CF-Connecting-IP') ?? 'local', action)
+    const wait = await BudgetGuard.getByName('global').attempt(
+      c.req.header('CF-Connecting-IP') ?? 'local',
+      action,
+    )
     if (c.req.header('Origin') !== new URL(c.req.url).origin)
       return c.json({ error: 'forbidden', message: 'このページからは入れません' }, 403)
     if (wait) {

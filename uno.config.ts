@@ -6,10 +6,12 @@ import { defineConfig, presetWind4 } from 'unocss'
 // the whole palette without re-running UnoCSS.
 export default defineConfig({
   presets: [presetWind4()],
-  preflights: [{
-    getCSS: () => '*, ::before, ::after { border-color: var(--border); }',
-    layer: 'base',
-  }],
+  preflights: [
+    {
+      getCSS: () => '*, ::before, ::after { border-color: var(--border); }',
+      layer: 'base',
+    },
+  ],
   outputToCssLayers: true,
   layers: {
     preflights: -2,

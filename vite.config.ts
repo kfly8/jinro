@@ -33,8 +33,10 @@ export default defineConfig({
   },
   // Vitest compiles IR directly. Running the dev plugin here overwrites the
   // built worker templates with localhost:5173 script URLs.
-  plugins: process.env.VITEST ? [] : barefoot({
-    components: ['components'],
-    templates: 'dist/components',
-  }),
+  plugins: process.env.VITEST
+    ? []
+    : barefoot({
+        components: ['components'],
+        templates: 'dist/components',
+      }),
 })

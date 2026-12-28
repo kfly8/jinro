@@ -17,7 +17,8 @@ export function profile(value?: Profile): Partial<Profile> {
       name.trim() &&
       [...name].length <= NAME_MAX &&
       !/[\p{Cc}\p{Cf}\p{Cs}]/u.test(name)
-    ) result.name = name.trim()
+    )
+      result.name = name.trim()
     if (isAvatar(saved?.avatar)) result.avatar = saved.avatar
     return result
   } catch {

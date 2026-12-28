@@ -1,4 +1,14 @@
-import { chatText, hint, instruction, verdictText, ballots, lines, mentions, nightStory, tally } from '../presentation'
+import {
+  chatText,
+  hint,
+  instruction,
+  verdictText,
+  ballots,
+  lines,
+  mentions,
+  nightStory,
+  tally,
+} from '../presentation'
 import { expect, it } from 'vitest'
 import { fixture, phases } from '../fixtures'
 import { ROLE_IDS, MAX_SEATS, MIN_SEATS, type Phase } from '../../shared/protocol'

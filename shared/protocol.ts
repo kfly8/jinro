@@ -1,9 +1,29 @@
 // The contract between the server and the UI.
 // The server sends a complete, per-player RoomView after every change; the client keeps no game state of its own.
 
-import type { Choice, Game, GamePlayer, LogChannel, LogEntry, Phase, PublicClaim, RoleCounts, RoleId, VoteResult } from '../domain/game'
+import type {
+  Choice,
+  Game,
+  GamePlayer,
+  LogChannel,
+  LogEntry,
+  Phase,
+  PublicClaim,
+  RoleCounts,
+  RoleId,
+  VoteResult,
+} from '../domain/game'
 import { presetRoles } from '../domain/roles'
-export { ROLE_IDS, type RoleId, type RoleCounts, type Team, type Phase, type LogChannel, type LogEntry, type VoteResult } from '../domain/game'
+export {
+  ROLE_IDS,
+  type RoleId,
+  type RoleCounts,
+  type Team,
+  type Phase,
+  type LogChannel,
+  type LogEntry,
+  type VoteResult,
+} from '../domain/game'
 
 export function preset(seats = 6): RoomSettings {
   return { seats, daySeconds: 180, firstNightSeer: true, roles: presetRoles(seats) }
@@ -30,7 +50,10 @@ export function isAvatar(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < MAX_SEATS
 }
 
-export interface PlayerView extends Pick<GamePlayer, 'id' | 'name' | 'isNpc' | 'alive' | 'left' | 'role' | 'claim'> {
+export interface PlayerView extends Pick<
+  GamePlayer,
+  'id' | 'name' | 'isNpc' | 'alive' | 'left' | 'role' | 'claim'
+> {
   avatar: number
   isHost: boolean
   connected: boolean
@@ -101,7 +124,14 @@ export type ServerMessage =
   | { type: 'error'; code: ErrorCode; message: string }
 
 export type ErrorCode =
-  | 'not_found' | 'invalid' | 'full' | 'in_progress' | 'rate_limited' | 'forbidden' | 'closed' | 'unavailable'
+  | 'not_found'
+  | 'invalid'
+  | 'full'
+  | 'in_progress'
+  | 'rate_limited'
+  | 'forbidden'
+  | 'closed'
+  | 'unavailable'
 
 // HTTP
 // POST /api/rooms        JoinRequest -> JoinResponse | ApiError   create as host with a generated passphrase

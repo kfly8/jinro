@@ -8,12 +8,12 @@ import { check, prompt, fallback, requestBody } from '../application/speech'
 import { apply, begin, complete, mind as buildMind, type Session } from '../application/director'
 import { question } from '../domain/npc/questions'
 import { discussion, opinion } from '../domain/npc/conversation'
-import {evidence,publicReason,suspicion} from '../domain/npc/evidence'
-import {decide} from '../domain/npc/strategy'
-import {credibility} from '../domain/npc/credibility'
-import {freshAccuser} from '../domain/npc/mentions'
-import {intent} from '../domain/npc/intent'
-import type {Intent,Mind} from '../domain/npc/mind'
+import { evidence, publicReason, suspicion } from '../domain/npc/evidence'
+import { decide } from '../domain/npc/strategy'
+import { credibility } from '../domain/npc/credibility'
+import { freshAccuser } from '../domain/npc/mentions'
+import { intent } from '../domain/npc/intent'
+import type { Intent, Mind } from '../domain/npc/mind'
 import { normalize } from '../application/passphrase'
 import { suggest } from '../server/passphrase'
 import { join, parse } from '../application/validate'
@@ -62,7 +62,9 @@ it('occasionally bluffs, avoids known allies, and nudges only eligible suspects'
   for (const suspect of ['ソラ', 'いない'])
     expect(check(JSON.stringify({ say, suspect }), m, greet)?.hint).toBeUndefined()
   m.hint = check(
-    '```json\n' + JSON.stringify({ say: 'ゲンさん、ココさんへの票を見よう', suspect: 'ココ', extra: true }) + '\n```',
+    '```json\n' +
+      JSON.stringify({ say: 'ゲンさん、ココさんへの票を見よう', suspect: 'ココ', extra: true }) +
+      '\n```',
     m,
     { kind: 'react', name: 'ゲン', source: 'ココさんが怪しい', topic: 'ココさんへの票を見よう' },
   )?.hint
@@ -173,7 +175,9 @@ function session(state = setup()): Session {
 }
 it('records human results and changes votes, guard and speech without fixing every vote', () => {
   const s = report(setup('knight'), '1', '3', true)
-  expect(s.claims).toEqual([{ day: 1, from: '1', role: 'seer', result: { playerId: '3', isWolf: true }, line: expect.any(Number) }])
+  expect(s.claims).toEqual([
+    { day: 1, from: '1', role: 'seer', result: { playerId: '3', isWolf: true }, line: expect.any(Number) },
+  ])
   expect(suspicion(mind(s), '3')).toBeGreaterThan(1)
   expect(intent(mind(s), zero, false)).toMatchObject({ kind: 'ask', name: 'あき', topic: 'claim' })
   s.phase = 'vote'
@@ -211,7 +215,11 @@ it('discounts rivals, rejects contradictions and only uses the public timing of 
 })
 it.each(['0', '1'])('wolves counter a truthful accusation of pack member %s', (id) => {
   const s = report(setup('werewolf'), '3', id, true)
-  expect(intent(mind(s), zero, false)).toMatchObject({ kind: 'doubt', name: 'ココ', why: '占い師の結果が気になる' })
+  expect(intent(mind(s), zero, false)).toMatchObject({
+    kind: 'doubt',
+    name: 'ココ',
+    why: '占い師の結果が気になる',
+  })
   s.phase = 'night'
   expect(decide(mind(s), zero)).toBe('3')
   s.phase = 'vote'
@@ -420,7 +428,11 @@ it.each(['villager', 'werewolf', 'madman', 'seer'] as const)(
       expect(i).not.toEqual({ kind: 'support', name: 'ココ' })
     }
     expect(pushes).toBeGreaterThanOrEqual(80)
-    expect(intent(m, zero, true)).toMatchObject({ kind: 'doubt', name: 'ココ', why: '占い師の結果が気になる' })
+    expect(intent(m, zero, true)).toMatchObject({
+      kind: 'doubt',
+      name: 'ココ',
+      why: '占い師の結果が気になる',
+    })
     expect(intent(m, () => 0.6, true)).toEqual({ kind: 'defend' })
     accused.day++
     accused.players[0].results.push({ id: '3', wolf: false, day: 1 })
@@ -429,10 +441,32 @@ it.each(['villager', 'werewolf', 'madman', 'seer'] as const)(
 )
 
 it.each([
-  ...['だぜ', 'だったぞ', 'だったのじゃ', 'じゃ', 'じゃのう', 'だったのだ', 'なのだ', 'さ',
-    'ですわ', 'でしたわ', 'であります', 'ですぅ', 'だなあ', 'だねえ', 'だったよ♪'].map((e) => [e, true] as const),
-  ...['じゃない', 'じゃなかったぞ', 'ではないのじゃ', 'じゃないのだ', 'じゃなかったさ',
-    'ではありませんでしたわ', 'じゃなかったよ♪'].map((e) => [e, false] as const),
+  ...[
+    'だぜ',
+    'だったぞ',
+    'だったのじゃ',
+    'じゃ',
+    'じゃのう',
+    'だったのだ',
+    'なのだ',
+    'さ',
+    'ですわ',
+    'でしたわ',
+    'であります',
+    'ですぅ',
+    'だなあ',
+    'だねえ',
+    'だったよ♪',
+  ].map((e) => [e, true] as const),
+  ...[
+    'じゃない',
+    'じゃなかったぞ',
+    'ではないのじゃ',
+    'じゃないのだ',
+    'じゃなかったさ',
+    'ではありませんでしたわ',
+    'じゃなかったよ♪',
+  ].map((e) => [e, false] as const),
   ['だったりして', null],
   ['じゃろう', null],
   ['じゃないかな', null],
@@ -462,7 +496,9 @@ it.each([
   const m = mind(setup('seer'))
   const raw = JSON.stringify({ say: '占い師です。あきさんは人狼' + ending })
   for (const wolf of [true, false]) {
-    expect(Boolean(check(raw, m, { kind: 'claim', name: 'あき', role: 'seer', wolf }))).toBe(wolf === expected)
+    expect(Boolean(check(raw, m, { kind: 'claim', name: 'あき', role: 'seer', wolf }))).toBe(
+      wolf === expected,
+    )
   }
 })
 
@@ -572,7 +608,11 @@ it('greets once each before discussion, independently of role, without costing a
 it('weights by remaining lines and stops at each persona’s daily allowance', () => {
   const r = session()
   r.state.day = 2
-  for (const [index, avatar] of [[0, 4], [2, 2], [3, 1]]) {
+  for (const [index, avatar] of [
+    [0, 4],
+    [2, 2],
+    [3, 1],
+  ]) {
     Object.assign(r.state.players[index], { avatar, name: npcNames[avatar] })
   }
   const turn = (random: number) => {
@@ -585,7 +625,11 @@ it('weights by remaining lines and stops at each persona’s daily allowance', (
   for (let n = 0; n < 4; n++) turn(0)
   expect(r.counts).toEqual({ 0: 1, 2: 2, 3: 3 })
   expect(r.next).toBeUndefined()
-  apply(r, { type: 'message', id: '1', message: { type: 'chat', channel: 'public', text: 'リクさん？' } }, clock)
+  apply(
+    r,
+    { type: 'message', id: '1', message: { type: 'chat', channel: 'public', text: 'リクさん？' } },
+    clock,
+  )
   expect(r.next).toBeDefined()
   expect(turn(0)).toBe('0')
   expect(r.next).toBeUndefined()
@@ -595,11 +639,26 @@ it('lets a quiet seer answer a new accusation and still report', () => {
   for (const first of ['claim', 'defend']) {
     const r = session()
     r.state.day = 2
-    Object.assign(r.state.players[0], { avatar: 11, name: 'ハナ', results: [{ day: 1, id: '1', wolf: true }] })
+    Object.assign(r.state.players[0], {
+      avatar: 11,
+      name: 'ハナ',
+      results: [{ day: 1, id: '1', wolf: true }],
+    })
     r.counts = { 2: 2, 3: 2 }
-    const accuse = () => apply(r, { type: 'message', id: '1', message: {
-      type: 'claim', role: 'seer', result: { playerId: '0', isWolf: true },
-    } }, clock)
+    const accuse = () =>
+      apply(
+        r,
+        {
+          type: 'message',
+          id: '1',
+          message: {
+            type: 'claim',
+            role: 'seer',
+            result: { playerId: '0', isWolf: true },
+          },
+        },
+        clock,
+      )
     if (first === 'defend') accuse()
     expect(begin(r, clock)!.i.kind).toBe(first === 'claim' ? 'claim' : 'doubt')
     complete(r, clock)
@@ -614,10 +673,26 @@ it('lets a quiet seer answer a new accusation and still report', () => {
 it('omits empty facts and drops oldest conversation first under the combined budget', () => {
   const s = setup()
   expect(Object.keys(JSON.parse(prompt(mind(s), greet)[1].content))).toEqual([
-    '名前', '人物', '一人称', '口調', '例', '長さ', '意図', '日', '生存者',
+    '名前',
+    '人物',
+    '一人称',
+    '口調',
+    '例',
+    '長さ',
+    '意図',
+    '日',
+    '生存者',
   ])
   for (let id = 0; id < 20; id++)
-    s.log.push({ id, day: 1, phase: 'day', kind: 'chat', channel: 'public', from: '1', text: '話'.repeat(75) + id })
+    s.log.push({
+      id,
+      day: 1,
+      phase: 'day',
+      kind: 'chat',
+      channel: 'public',
+      from: '1',
+      text: '話'.repeat(75) + id,
+    })
   const messages = prompt(mind(s), greet)
   expect(messages[0].content.length + messages[1].content.length).toBeLessThan(1300)
   const history = JSON.parse(messages[1].content).引用会話
@@ -645,12 +720,25 @@ it('treats only a claim about this player as a new accusation', () => {
   const claim = (playerId: string) =>
     apply(
       r,
-      { type: 'message', id: '1', message: { type: 'claim', role: 'seer', result: { playerId, isWolf: true } } },
+      {
+        type: 'message',
+        id: '1',
+        message: { type: 'claim', role: 'seer', result: { playerId, isWolf: true } },
+      },
       clock,
     )
   // Private lines shift the ids that a player sees.
   for (const id of ['1', '2', '3'])
-    r.state.log.push({ ...r.state.log[0], id: r.state.log.length + 1, day: 2, phase: 'day', kind: 'chat', text: 'ひみつ', from: id, channel: 'wolves' })
+    r.state.log.push({
+      ...r.state.log[0],
+      id: r.state.log.length + 1,
+      day: 2,
+      phase: 'day',
+      kind: 'chat',
+      text: 'ひみつ',
+      from: id,
+      channel: 'wolves',
+    })
   const fresh = () => freshAccuser(r.state, '0')
   claim('0')
   expect(fresh()).toBe('1')
@@ -676,7 +764,15 @@ it.each([
 it.each(['werewolf', 'madman'] as const)('lets an accused %s bluff on its second turn, once', (role) => {
   const s = report(setup(role), '1', '0', true)
   expect(intent(mind(s), zero, true)).toMatchObject({ kind: 'doubt' })
-  s.log.push({ id: 900, phase: 'day', day: s.day, kind: 'chat', from: '0', text: 'ちがうよ', channel: 'public' })
+  s.log.push({
+    id: 900,
+    phase: 'day',
+    day: s.day,
+    kind: 'chat',
+    from: '0',
+    text: 'ちがうよ',
+    channel: 'public',
+  })
   expect(intent(mind(s), zero, true)).toMatchObject({ kind: 'claim', role: 'seer' })
   s.claims.push({ from: '0', day: s.day, role: 'seer', result: { playerId: '2', isWolf: false } })
   expect(intent(mind(s), zero, true).kind).not.toBe('claim')
@@ -805,7 +901,10 @@ it('asks a human once, waits, reacts to the actual answer, then narrows down', (
   expect(reaction).toMatchObject({ kind: 'react', name: 'あき', source })
   expect(JSON.parse(prompt(m, reaction)[1].content).返す発言).toBe(source)
   for (const suspect of ['ゲン', 'あき', 'ココ']) {
-    const raw = JSON.stringify({ say: reaction.kind === 'react' ? 'あきさん、' + reaction.topic : '', suspect })
+    const raw = JSON.stringify({
+      say: reaction.kind === 'react' ? 'あきさん、' + reaction.topic : '',
+      suspect,
+    })
     expect(check(raw, m, reaction)?.hint).toBe(
       suspect === 'ゲン' ? '2' : suspect === 'あき' ? '1' : undefined,
     )
@@ -1000,7 +1099,9 @@ it('follows the latest public candidate on 85 of 100 rolls until evidence change
   const votes = Array.from({ length: 100 }, (_, n) => decide(m, () => n / 100))
   expect(votes.filter((id) => id === '2')).toHaveLength(85)
   const sure = { ...m, results: [{ id: '2', wolf: true, day: 0 }] }
-  expect(Array.from({ length: 100 }, (_, n) => decide(sure, () => n / 100)).every((id) => id === '2')).toBe(true)
+  expect(Array.from({ length: 100 }, (_, n) => decide(sure, () => n / 100)).every((id) => id === '2')).toBe(
+    true,
+  )
   m.claims.push({ day: 1, from: '1', role: 'seer', result: { playerId: '3', isWolf: true } })
   expect(decide(m, zero)).toBe('3')
 })

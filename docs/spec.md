@@ -19,18 +19,18 @@ A player who reloads or loses the connection gets the same seat back with the to
 
 ## Roles
 
-| id | Name | Team | Seer sees | Ability |
-|---|---|---|---|---|
-| villager | 村人(むらびと) | village | not wolf | none |
-| werewolf | 人狼(じんろう) | wolves | **wolf** | wolves choose one player to attack each night from night 1 on, and share a chat |
-| madman | 狂人(きょうじん) | wolves | not wolf | none; wins with the wolves, does not know who they are |
-| seer | 占い師(うらないし) | village | not wolf | learns whether one player is a wolf each night |
-| medium | 霊媒師(れいばいし) | village | not wolf | learns whether the player exiled that day was a wolf |
-| knight | 騎士(きし) | village | not wolf | guards one other player each night; not the same player twice in a row |
-| jester | てるてる坊主(てるてるぼうず) | jester | not wolf | wins alone, and the game ends, if exiled by vote |
-| fox | 妖狐(ようこ) | fox | not wolf, and the fox leaves (cursed) | cannot be attacked; wins instead of the others if alive at the end |
-| hunter | ハンター | village | not wolf | when exiled or attacked, takes one player along |
-| nekomata | 猫又(ねこまた) | village | not wolf | exiled: takes a random living player along. Attacked: takes a random living wolf along |
+| id       | Name                         | Team    | Seer sees                             | Ability                                                                                |
+| -------- | ---------------------------- | ------- | ------------------------------------- | -------------------------------------------------------------------------------------- |
+| villager | 村人(むらびと)               | village | not wolf                              | none                                                                                   |
+| werewolf | 人狼(じんろう)               | wolves  | **wolf**                              | wolves choose one player to attack each night from night 1 on, and share a chat        |
+| madman   | 狂人(きょうじん)             | wolves  | not wolf                              | none; wins with the wolves, does not know who they are                                 |
+| seer     | 占い師(うらないし)           | village | not wolf                              | learns whether one player is a wolf each night                                         |
+| medium   | 霊媒師(れいばいし)           | village | not wolf                              | learns whether the player exiled that day was a wolf                                   |
+| knight   | 騎士(きし)                   | village | not wolf                              | guards one other player each night; not the same player twice in a row                 |
+| jester   | てるてる坊主(てるてるぼうず) | jester  | not wolf                              | wins alone, and the game ends, if exiled by vote                                       |
+| fox      | 妖狐(ようこ)                 | fox     | not wolf, and the fox leaves (cursed) | cannot be attacked; wins instead of the others if alive at the end                     |
+| hunter   | ハンター                     | village | not wolf                              | when exiled or attacked, takes one player along                                        |
+| nekomata | 猫又(ねこまた)               | village | not wolf                              | exiled: takes a random living player along. Attacked: takes a random living wolf along |
 
 ## Rules
 
@@ -99,16 +99,16 @@ Cloudflare's AI Services Acceptable Use Policy allows this use, and asks for two
 
 One `BudgetGuard` Durable Object (named `global`) keeps the counters. A caller reserves before a model call and settles with the real cost after it; an unsettled reservation counts as spent.
 
-| Limit | Value |
-|---|---|
-| AI per UTC day, all rooms | 20,000 neurons (at most about $0.22, even with no free allocation left) |
-| AI per game | 2,500 neurons |
-| Room creation attempts | 10 per IP address per 10 minutes, including rejected requests. The message says how many minutes are left |
-| Rooms created per UTC day | 50 per IP address, 200 in total |
-| Join attempts | 20 per IP address per minute |
-| Messages per connection | 10 per 5 s. Repeated violations close the connection and block that seat for 10 s |
-| WebSocket upgrades | 10 per seat in any 60 s. A blocked seat or excess upgrade gets HTTP 429 |
-| Humans per room / message size | 12 / 2 KB |
+| Limit                          | Value                                                                                                     |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| AI per UTC day, all rooms      | 20,000 neurons (at most about $0.22, even with no free allocation left)                                   |
+| AI per game                    | 2,500 neurons                                                                                             |
+| Room creation attempts         | 10 per IP address per 10 minutes, including rejected requests. The message says how many minutes are left |
+| Rooms created per UTC day      | 50 per IP address, 200 in total                                                                           |
+| Join attempts                  | 20 per IP address per minute                                                                              |
+| Messages per connection        | 10 per 5 s. Repeated violations close the connection and block that seat for 10 s                         |
+| WebSocket upgrades             | 10 per seat in any 60 s. A blocked seat or excess upgrade gets HTTP 429                                   |
+| Humans per room / message size | 12 / 2 KB                                                                                                 |
 
 Room creation and join POSTs require an Origin matching the request URL's origin. After validation, BudgetGuard reserves both daily slots once per creation request, including up to three attempts to find a free passphrase. It releases the slots if no room is created.
 

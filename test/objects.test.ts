@@ -39,9 +39,15 @@ function context() {
   }
   const setAlarm = vi.fn()
   const sockets: WebSocket[] = []
-  vi.stubGlobal('WebSocketRequestResponsePair', class {
-    constructor(public request: string, public response: string) {}
-  })
+  vi.stubGlobal(
+    'WebSocketRequestResponsePair',
+    class {
+      constructor(
+        public request: string,
+        public response: string,
+      ) {}
+    },
+  )
   const ctx = {
     setWebSocketAutoResponse: vi.fn(),
     getWebSocketAutoResponseTimestamp: vi.fn(() => null),
@@ -120,9 +126,14 @@ it('serves both HTTP routes, normalizes the DO name, restores tokens and expires
   // This stub routes every name to the same occupied room.
   const failed = await post(input)
   expect(failed.status).toBe(503)
-  expect(await failed.json()).toEqual({ error: 'unavailable', message: '部屋をつくれませんでした。もう一度試してね' })
+  expect(await failed.json()).toEqual({
+    error: 'unavailable',
+    message: '部屋をつくれませんでした。もう一度試してね',
+  })
   expect(idFromName).toHaveBeenCalledTimes(4)
-  expect(await (await post({ ...input, avatar: 3, name: 'ふゆ', token: data.token }, '/join')).json()).toEqual(data)
+  expect(
+    await (await post({ ...input, avatar: 3, name: 'ふゆ', token: data.token }, '/join')).json(),
+  ).toEqual(data)
   expect((kv.get('room') as Session).state.players[0]).toMatchObject({ name: input.name, avatar: 11 })
   const guest = { ...input, name: 'まめ太' }
   const stale = await post({ ...guest, token: 'stale' }, '/join')
@@ -160,14 +171,23 @@ it('silently replaces taken or non-generated phrases and charges once per room',
   }
   const budget = new BudgetGuard(state, {})
   const reserve = vi.spyOn(budget, 'reserveRoom')
-  const ctx = { exports: {
-    GameRoom: { idFromName: (name: string) => name, get },
-    BudgetGuard: { getByName: () => budget },
-  } } as unknown as ExecutionContext
+  const ctx = {
+    exports: {
+      GameRoom: { idFromName: (name: string) => name, get },
+      BudgetGuard: { getByName: () => budget },
+    },
+  } as unknown as ExecutionContext
   const create = async (passphrase: string) => {
-    const res = await app.request('/api/rooms', {
-      method: 'POST', headers: { Origin: 'http://localhost' }, body: JSON.stringify({ ...input, passphrase }),
-    }, {}, ctx)
+    const res = await app.request(
+      '/api/rooms',
+      {
+        method: 'POST',
+        headers: { Origin: 'http://localhost' },
+        body: JSON.stringify({ ...input, passphrase }),
+      },
+      {},
+      ctx,
+    )
     expect(res.status).toBe(200)
     return res.json() as Promise<JoinResponse>
   }
@@ -487,7 +507,9 @@ it('uses auto-response times, message times and restored sockets without extendi
   r.state.phase = 'day'
   r.state.endsAt = 180000
   kv.put('room', r)
-  vi.mocked(state.getWebSocketAutoResponseTimestamp).mockImplementation((ws) => ws === host ? new Date(40000) : null)
+  vi.mocked(state.getWebSocketAutoResponseTimestamp).mockImplementation((ws) =>
+    ws === host ? new Date(40000) : null,
+  )
   time.mockReturnValue(20000)
   const room = new GameRoom(state, env)
   await room.webSocketMessage(guest, '{"type":"readyToVote","ready":false}')
@@ -529,7 +551,11 @@ it('hands over a silent host before deciding readiness and polls the lobby once 
 
 function upgrade(token: string) {
   return new Request('https://example.org/api/socket', {
-    headers: { Origin: 'https://example.org', Upgrade: 'websocket', 'Sec-WebSocket-Protocol': 'jinro, ' + token },
+    headers: {
+      Origin: 'https://example.org',
+      Upgrade: 'websocket',
+      'Sec-WebSocket-Protocol': 'jinro, ' + token,
+    },
   })
 }
 
@@ -538,7 +564,8 @@ it('persists a flood block for ten seconds and permits only ten upgrades per sea
   const { state, room, guest, sockets, kv } = connectedRoom(900000)
   for (let i = 0; i < 15; i++) await room.webSocketMessage(guest, 'ping')
   expect(guest.deserializeAttachment().times).toHaveLength(0)
-  for (let i = 0; i < 13; i++) await room.webSocketMessage(guest, '{"type":"chat","channel":"public","text":"やあ"}')
+  for (let i = 0; i < 13; i++)
+    await room.webSocketMessage(guest, '{"type":"chat","channel":"public","text":"やあ"}')
   const req = upgrade('guest')
   time.mockReturnValue(9999)
   expect((await new GameRoom(state, env).fetch(req)).status).toBe(429)
@@ -546,14 +573,22 @@ it('persists a flood block for ten seconds and permits only ten upgrades per sea
     getWebSockets: (id?: string) => sockets.filter((ws) => !id || ws.deserializeAttachment().id === id),
     acceptWebSocket: (ws: WebSocket) => sockets.push(ws),
   })
-  vi.stubGlobal('WebSocketPair', class {
-    0 = {}
-    1 = connection('b')
-  })
-  vi.stubGlobal('Response', class {
-    status: number
-    constructor(_body: null, init: ResponseInit) { this.status = init.status! }
-  })
+  vi.stubGlobal(
+    'WebSocketPair',
+    class {
+      0 = {}
+      1 = connection('b')
+    },
+  )
+  vi.stubGlobal(
+    'Response',
+    class {
+      status: number
+      constructor(_body: null, init: ResponseInit) {
+        this.status = init.status!
+      }
+    },
+  )
   time.mockReturnValue(10000)
   for (let i = 0; i < 10; i++) expect((await new GameRoom(state, env).fetch(req)).status).toBe(101)
   expect((await room.fetch(req)).status).toBe(429)

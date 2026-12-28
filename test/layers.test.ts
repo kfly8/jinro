@@ -38,7 +38,8 @@ it('keeps imports within layer boundaries and both rules and room logic pure', (
       if (layers[layer] && !layers[layer].includes(dependency)) errors.push(file + ' imports ' + fileName)
     }
     if (pure) {
-      const forbidden = /\b(?:Date\s*\.\s*now|performance\s*\.|new\s+Date\s*\(\s*\)|Math\s*\.\s*random|crypto\s*\.|fetch\s*\(|hono\b|cloudflare:)/
+      const forbidden =
+        /\b(?:Date\s*\.\s*now|performance\s*\.|new\s+Date\s*\(\s*\)|Math\s*\.\s*random|crypto\s*\.|fetch\s*\(|hono\b|cloudflare:)/
       const match = source.match(forbidden)
       if (match) errors.push(file + ' uses ' + match[0])
     }
@@ -50,7 +51,9 @@ it('restricts route and Worker imports even in files outside the named layers', 
   for (const file of sources('.')) {
     const { importedFiles } = ts.preProcessFile(readFileSync(file, 'utf8'), true, true)
     for (const { fileName } of importedFiles) {
-      const path = fileName.startsWith('.') ? join(dirname(file), fileName) : normalize(fileName.replace(/^@\//, ''))
+      const path = fileName.startsWith('.')
+        ? join(dirname(file), fileName)
+        : normalize(fileName.replace(/^@\//, ''))
       if (path.startsWith('routes/')) expect(['server.tsx', 'route-table.gen.ts'], file).toContain(file)
       if (/^zero\/server(?:\.|$)/.test(path)) expect(file).toMatch(/^(server\.tsx$|routes\/)/)
     }

@@ -8,7 +8,9 @@
     "deploy": "vite build && unocss && cf deploy",
     "typecheck": "tsc --noEmit",
     "complexity": "cccc .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check ."
   },
   "dependencies": {
     "@barefootjs/client": "^0.47.0",
@@ -30,6 +32,7 @@
     "@unocss/preset-wind4": "^66.15.0",
     "cf": "^1.4.0",
     "fast-check": "^5.0.1",
+    "oxfmt": "0.85.0",
     "typescript": "^5.9.3",
     "unocss": "^66.15.0",
     "vite": "^7.3.8",

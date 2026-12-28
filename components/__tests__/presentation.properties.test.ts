@@ -56,11 +56,18 @@ function withSecrets(room: RoomView, secrets: RoomView, hidden: RoomView['log'])
 it('keeps sound independent of private state and renumbered logs', async () => {
   await fc.assert(
     fc.property(
-      view, view, view, view, hiddenLines, hiddenLines, fc.boolean(),
+      view,
+      view,
+      view,
+      view,
+      hiddenLines,
+      hiddenLines,
+      fc.boolean(),
       (room, next, before, after, oldLines, newLines, samePhase) => {
         const prev = samePhase ? { ...next, now: next.now - 1000, log: next.log.slice(0, -1) } : room
-        expect(soundEvents(withSecrets(prev, before, oldLines), withSecrets(next, after, newLines)))
-          .toEqual(soundEvents(prev, next))
+        expect(soundEvents(withSecrets(prev, before, oldLines), withSecrets(next, after, newLines))).toEqual(
+          soundEvents(prev, next),
+        )
       },
     ),
   )

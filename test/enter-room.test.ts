@@ -16,7 +16,11 @@ it('reserves once and releases after three collisions', async () => {
   const api = rooms()
   expect(await enterRoom(input, true, 'ip', api)).toMatchObject({ error: 'unavailable' })
   expect(api.reserveRoom).toHaveBeenCalledExactlyOnceWith('ip')
-  expect(api.enter.mock.calls.map(([request]) => request.passphrase)).toEqual([input.passphrase, 'second', 'third'])
+  expect(api.enter.mock.calls.map(([request]) => request.passphrase)).toEqual([
+    input.passphrase,
+    'second',
+    'third',
+  ])
   expect(api.releaseRoom).toHaveBeenCalledExactlyOnceWith('ticket')
 })
 

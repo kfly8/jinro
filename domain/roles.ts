@@ -45,5 +45,7 @@ export function deal(s: Game, random: Random) {
     ROLE_IDS.flatMap((r) => Array<RoleId>(s.settings.roles[r]).fill(r)),
     random,
   )
-  s.players.forEach((p, i) => { p.role = roles[i] })
+  s.players.forEach((p, i) => {
+    p.role = roles[i]
+  })
 }
