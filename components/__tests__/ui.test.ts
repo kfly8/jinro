@@ -60,11 +60,10 @@ it('keeps the draft and claim independent of game snapshots', () => {
   expect(claim.find({ tag: 'select' })).toBeNull()
 })
 
-it('shows four promises and a collapsible note for adults', () => {
+it('shows four promises and nothing else to read', () => {
   const guide = compile('guide')
   expect(guide.findAll({ tag: 'li' })).toHaveLength(4)
-  expect(guide.find({ tag: 'details' })).toBeTruthy()
-  expect(guide.find({ tag: 'summary' })).toBeTruthy()
+  expect(guide.find({ tag: 'details' })).toBeNull()
 })
 
 it('keeps the promise through phase changes and reconnects until accepted', () => {
