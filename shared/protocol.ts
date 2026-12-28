@@ -87,7 +87,8 @@ export type ActionPrompt =
 export interface VoteResult {
   day: number
   round: 1 | 2
-  votes: { from: string; to: string }[]
+  /** `random`: a human ran out of time. `reason`: why an AI player voted so, from public facts only. */
+  votes: { from: string; to: string; random?: boolean; reason?: string }[]
   exiled: string | null
 }
 
