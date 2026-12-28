@@ -51,7 +51,9 @@ Code decides, the model only speaks.
 - The model turns the intent into one line in the NPC's own way of speaking (12 personalities with name and tone), and may name whom it suspects. That name nudges the suspicion score if it is a living player and not itself or a known teammate. Anything else in the answer is ignored.
 - Each NPC speaks at most twice a day phase, 4–9 s apart, never two at once, and is preferred as next speaker when a human mentions its name.
 - The prompt holds only what this NPC may know, and the last 20 public lines at most. Player text is marked as quoted conversation, not instructions.
-- Output is checked: JSON `{"say", "suspect"}` (a Markdown code fence around it is allowed), 1–60 characters, Japanese, no banned words, no URL, and it must not state the NPC's own secret role unless the intent is to claim it. If it fails, a built-in line for the same intent is used. No retry.
+- Output is checked: JSON `{"say", "suspect"}` (a Markdown code fence around it is allowed), 1–60 characters, Japanese, no banned words, no URL, and it must not state a role in the first person unless the intent is to claim it, nor quote the question back. If it fails, a built-in line for the same intent is used. No retry. The check is the same for every NPC whatever its role, so that built-in lines are not a tell.
+- NPCs weigh public claims: rival claims, results that contradict what the NPC knows, and whether the claimer was attacked. Plain doubts and support in human chat count a little.
+- AI is not called while no living human is connected.
 
 ### Model
 
@@ -79,12 +81,13 @@ One `BudgetGuard` Durable Object (named `global`) keeps the counters. A caller r
 | Messages per connection | 10 per 5 s; the connection is closed after repeated violations |
 | Humans per room / message size | 12 / 2 KB |
 
-IP addresses are stored only as a salted hash and dropped after an hour. When the AI limit is reached the game goes on with built-in lines and says 「AIはお休み中」. A room deletes all its data 6 hours after the last activity.
+IP addresses are stored only as a salted hash and dropped after an hour. An IPv6 address counts by its /64 prefix. When the AI limit is reached the game goes on with built-in lines until it ends and says 「AIはお休み中」; after three failed calls in a row the AI rests only until the next day phase. A room deletes all its data 6 hours after the last activity.
 
 ## Architecture
 
 - `GameRoom`: one Durable Object per room, `idFromName(normalized passphrase)`. State in SQLite storage, WebSocket hibernation, one alarm for the next deadline (phase end, NPC line, host change, cleanup). It survives eviction at any moment.
 - `BudgetGuard`: described above.
 - Normalizing a passphrase: NFKC, trim, katakana → hiragana, lower case, remove spaces and 「・」.
+- A socket closes with 1000 when the same seat connected elsewhere, 1008 after flooding, and 4001 when the seat or the room is gone.
 - `roomId` is the Durable Object id string. A socket needs a valid token for a seat in that room, and an `Origin` equal to the host.
 - Pages send `X-Robots-Tag: noindex`, a strict CSP, and no third-party requests. Fonts are self-hosted or system fonts.
