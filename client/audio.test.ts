@@ -188,6 +188,8 @@ it('unlocks once, schedules ahead, keeps a shared tune and fades on change', () 
 
 it('tries again at the next gesture after a refused resume and saves up no cues', async () => {
   const { audio, doc, created, resume, cue } = setup()
+  // Every attempt without a gesture is refused.
+  resume.mockRejectedValueOnce(new Error('NotAllowedError'))
   resume.mockRejectedValueOnce(new Error('NotAllowedError'))
   audio.update(fixture('role'), true)
   await Promise.resolve()
@@ -195,7 +197,7 @@ it('tries again at the next gesture after a refused resume and saves up no cues'
   expect(cue).not.toHaveBeenCalled()
   doc.dispatchEvent(new Event('click'))
   expect(created).toHaveBeenCalledTimes(1)
-  expect(resume).toHaveBeenCalledTimes(2)
+  expect(resume).toHaveBeenCalledTimes(3)
   audio.update(fixture('morning'), true)
   expect(cue.mock.calls.map(([name]) => name)).toEqual(['daybreak'])
   audio.dispose()
