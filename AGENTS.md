@@ -21,6 +21,7 @@ A web werewolf ("人狼") game for one family: children aged 10+ and adults, pla
 - Run `npm run build` after route changes and commit `route-table.gen.ts`.
 - Keep domain pure: pass in time, randomness and IDs. Application code reaches storage or the network only through functions passed in, as `enterRoom` does.
 - Extend `Game` and `GamePlayer` in the application. Preserve the stored JSON shape across deployments.
+- Cognitive complexity is at most 15 per function (`npm run complexity`, checked in CI). When a function grows past it, give its rules a structure that can be tested one by one instead of cutting it into pieces.
 - Code comments and docs are in English. Every string a player sees is in Japanese.
 - Never send a player information their role may not know (roles, night actions, wolf chat). All output goes through one projection function, which has tests.
 - Every Workers AI call goes through `BudgetGuard`. The game must stay playable with AI turned off.
