@@ -1,6 +1,9 @@
-import { step } from '../../engine/game'
-import { project } from '../../engine/project'
-import { living, humans, pick, type State, type Player, type Clock } from '../../engine/state'
+import { step } from './room'
+import { project } from './view'
+import { publicDepartures } from '../domain/visibility'
+import { living } from '../domain/game'
+import { pick } from '../domain/random'
+import { humans, type State, type Player, type Clock } from './state'
 import {
   directQuestion,
   evidence,
@@ -15,13 +18,12 @@ import {
   suspects,
   type Intent,
   type Mind,
-} from './strategy'
-import { discussion, opinion, unanswered } from './conversation'
-import { personas } from './personas'
-import { check, requestBody, fallback } from './speech'
-import type { BudgetGuard } from '../budget'
+} from '../domain/npc/strategy'
+import { discussion, opinion, unanswered } from '../domain/npc/conversation'
+import { personas } from '../domain/npc/personas'
+import { check, fallback } from './speech'
 
-type Reply = { kind: 'failure' | 'budget' } | { kind: 'response'; output: ReturnType<typeof check> }
+export type Reply = { kind: 'failure' | 'budget' } | { kind: 'response'; output: ReturnType<typeof check> }
 interface Pending {
   key: string
   speaker: string
@@ -50,12 +52,6 @@ export interface Session {
   pending?: Pending
 }
 export function mind(r: Session, p: Player, now: number): Mind {
-  // Only the time of a night departure is public, never its cause.
-  const departures = r.state.players.flatMap((q) =>
-    q.left
-      ? [{ id: q.id, day: q.left.day, night: q.left.cause === 'attacked' || q.left.cause === 'cursed' }]
-      : [],
-  )
   const view = project(r.state, p.id, now)
   // Match the projected ids even after the bounded chat log drops old lines.
   const publicLog = view.log.filter((e) => e.channel === 'public')
@@ -64,6 +60,7 @@ export function mind(r: Session, p: Player, now: number): Mind {
   )
   return {
     view,
+    get remaining() { return view.endsAt === null ? null : view.endsAt - view.now },
     duration: (view.endsAt ?? now) - r.state.started,
     votes: r.votes,
     history: r.history,
@@ -75,7 +72,7 @@ export function mind(r: Session, p: Player, now: number): Mind {
     turns: r.turns?.map((t) => ({ ...t, line: ids.get(t.line) ?? 0 })),
     results: p.results,
     claims: r.state.claims,
-    departures,
+    departures: publicDepartures(r.state),
     hint: r.hints[p.id],
     accuser: freshAccuser(r.state, p.id),
   }
@@ -160,7 +157,7 @@ export function apply(r: Session, cmd: Parameters<typeof step>[1], c: Clock) {
   }
   r.next = r.publish = r.pending = r.preferred = undefined
   if (s.phase === 'role') {
-    r.game = crypto.randomUUID()
+    r.game = c.id?.() ?? String(s.serial)
     r.hints = {}
     r.history = {}
     r.hunches = {}
@@ -227,7 +224,7 @@ export function begin(r: Session, c: Clock) {
   const committed = i.kind === 'conclude' || i.kind === 'doubt' || (i.kind === 'answer' && i.candidate)
   r.pending = {
     scores: committed ? scores(evidence(m)) : undefined,
-    key: crypto.randomUUID(),
+    key: c.id?.() ?? [r.game, r.state.serial, p.id, c.now].join('-'),
     speaker: p.id,
     intent: i,
     expires: c.now + 8000,
@@ -300,26 +297,4 @@ export function complete(r: Session, c: Clock, reply?: Reply) {
   if (i.kind === 'hello') (r.greeted ??= []).push(id)
   else r.counts[id] = (r.counts[id] ?? 0) + 1
   schedule(r, c)
-}
-export async function speak(
-  job: NonNullable<ReturnType<typeof begin>>,
-  ai: Ai,
-  budget: DurableObjectStub<BudgetGuard>,
-): Promise<Reply> {
-  try {
-    const signal = AbortSignal.timeout(8000)
-    const id = await budget.reserve(job.game)
-    if (!id) return { kind: 'budget' }
-    if (signal.aborted) return { kind: 'failure' }
-    // The published types do not know 4.1 yet; the answer has the shape of 4.
-    const answer = (await ai.run('@cf/deepseek-ai/deepseek-v4.1-flash-1214', requestBody(job.m, job.i), {
-      signal,
-    })) as AiModels['@cf/deepseek-ai/deepseek-v4-flash-0731']['postProcessedOutputs']
-    const usage = answer.usage
-    if (usage && 'neurons' in usage && typeof usage.neurons === 'number')
-      await budget.settle(id, usage.neurons)
-    return { kind: 'response', output: check(answer.choices?.[0]?.message?.content ?? '', job.m, job.i) }
-  } catch {
-    return { kind: 'failure' }
-  }
 }

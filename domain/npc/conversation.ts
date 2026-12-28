@@ -22,8 +22,8 @@ export function late(m: Mind) {
     v.phase === 'vote' ||
     v.phase === 'runoff' ||
     (v.phase === 'day' &&
-      v.endsAt !== null &&
-      v.endsAt - v.now <= (m.duration ?? v.settings.daySeconds * 1000) / 3)
+      m.remaining !== null &&
+      m.remaining <= m.duration / 3)
   )
 }
 

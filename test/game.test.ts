@@ -1,9 +1,11 @@
+import { winner } from '../domain/winner'
+import { npcNames } from '../application/players'
 import { describe, it, expect } from 'vitest'
-import { deadline, npcNames, step, winner, Invalid } from '../engine/game'
-import { lobby, seat, type State } from '../engine/state'
-import { project } from '../engine/project'
+import { deadline, step, Invalid } from '../application/room'
+import { lobby, seat, type State } from '../application/state'
+import { project } from '../application/view'
 import { ROLE_IDS, type RoleId, type ClientMessage } from '../shared/protocol'
-import { apply, type Session } from '../server/npc/director'
+import { apply, type Session } from '../application/director'
 
 function game(...roles: RoleId[]): State {
   const s = lobby('テスト部屋')

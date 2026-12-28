@@ -1,4 +1,4 @@
-import { names } from '../../engine/state'
+import { names } from '../roles'
 import type { Intent, Mind, Turn } from './strategy'
 import type { discussion } from './conversation'
 
@@ -66,7 +66,7 @@ export function question(m: Mind, chat: ReturnType<typeof discussion>) {
   if (seers.size >= 2) offer('', 'rivals', [...seers].join(), '占い師が何人もいるけど、だれを信じる？', 11)
   // Only ask an NPC a question we can answer on an already available turn.
   const npcAsked = asked.some((t) => v.players.some((p) => p.isNpc && p.name === t.name))
-  if (!npcAsked && v.endsAt !== null && v.endsAt - v.now > 26000) {
+  if (!npcAsked && m.remaining !== null && m.remaining > 26000) {
     for (const p of players) {
       if (p.isNpc && m.available?.includes(p.id))
         offer(p.id, 'opinion', String(v.day), 'だれがあやしいと思う？', 4)

@@ -1,26 +1,13 @@
 // The contract between the server and the UI.
 // The server sends a complete, per-player RoomView after every change; the client keeps no game state of its own.
 
-export const ROLE_IDS = [
-  'villager', 'werewolf', 'madman', 'seer', 'medium', 'knight', 'jester', 'fox', 'hunter', 'nekomata',
-] as const
-export type RoleId = (typeof ROLE_IDS)[number]
+import type { Choice, Game, GamePlayer, LogChannel, LogEntry, Phase, PublicClaim, RoleCounts, RoleId, VoteResult } from '../domain/game'
+import { presetRoles } from '../domain/roles'
+export { ROLE_IDS, type RoleId, type RoleCounts, type Team, type Phase, type LogChannel, type LogEntry, type VoteResult } from '../domain/game'
 
-export type Team = 'village' | 'wolves' | 'fox' | 'jester'
-
-export type RoleCounts = Record<RoleId, number>
-
-export type Phase =
-  | 'lobby' // waiting for players, host edits settings
-  | 'role' // everyone checks their own role card
-  | 'night'
-  | 'morning' // result of the night is shown
-  | 'day' // discussion
-  | 'vote'
-  | 'runoff' // second vote between tied players
-  | 'verdict' // result of the vote is shown
-  | 'hunter' // a hunter who just left picks someone
-  | 'ended'
+export function preset(seats = 6): RoomSettings {
+  return { seats, daySeconds: 180, firstNightSeer: true, roles: presetRoles(seats) }
+}
 
 export interface RoomSettings {
   /** Total seats, humans + NPCs. MIN_SEATS..MAX_SEATS. NPCs fill the seats humans leave empty. */
@@ -43,36 +30,11 @@ export function isAvatar(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < MAX_SEATS
 }
 
-export interface PlayerView {
-  id: string
-  name: string
-  /** Index into the UI's avatar set, 0..11. Unique within a room. */
+export interface PlayerView extends Pick<GamePlayer, 'id' | 'name' | 'isNpc' | 'alive' | 'left' | 'role' | 'claim'> {
   avatar: number
-  isNpc: boolean
   isHost: boolean
   connected: boolean
-  alive: boolean
-  /** Day number and cause of leaving the village; null while alive. */
-  left: { day: number; cause: 'exiled' | 'attacked' | 'cursed' | 'shot' | 'taken' } | null
-  /** Set only when the viewer may know it: self, wolf teammates, spectating after leaving, or game ended. */
-  role: RoleId | null
-  /** The human finished what this phase asks for. Never says what they did. */
   ready: boolean
-  /** Public role claim, made with the claim action. */
-  claim: RoleId | null
-}
-
-export type LogChannel = 'public' | 'wolves' | 'ghosts' | 'private'
-
-export interface LogEntry {
-  id: number
-  day: number
-  phase: Phase
-  channel: LogChannel
-  kind: 'system' | 'chat' | 'claim' | 'result' | 'vote'
-  /** Player id of the speaker, or null for the narrator. */
-  from: string | null
-  text: string
 }
 
 /** What the viewer can do now. The UI shows controls only for the entries present here. */
@@ -80,18 +42,9 @@ export type ActionPrompt =
   | { type: 'next' }
   | { type: 'confirmRole' }
   | { type: 'sleep' } // no night ability: tap to say good night (keeps abilities secret)
-  | { type: 'target'; ability: 'attack' | 'divine' | 'guard' | 'shoot'; candidates: string[]; chosen: string | null }
-  | { type: 'vote'; candidates: string[]; chosen: string | null }
+  | Choice
   | { type: 'readyToVote'; ready: boolean }
   | { type: 'claim' }
-
-export interface VoteResult {
-  day: number
-  round: 1 | 2
-  /** `random`: a human ran out of time. `reason`: why an AI player voted so, from public facts only. */
-  votes: { from: string; to: string; random?: boolean; reason?: string }[]
-  exiled: string | null
-}
 
 export interface RoomView {
   passphrase: string
@@ -104,7 +57,7 @@ export interface RoomView {
   now: number
   you: { id: string; isHost: boolean; alive: boolean; role: RoleId | null }
   /** Only the viewer's readings, dated by the night or vote. */
-  results: { id: string; wolf: boolean; day: number }[]
+  results: GamePlayer['results']
   waiting: number | null
   players: PlayerView[]
   settings: RoomSettings
@@ -115,7 +68,7 @@ export interface RoomView {
   /** Channels the viewer may write to now. */
   chat: Exclude<LogChannel, 'private'>[]
   lastVote: VoteResult | null
-  result: { winner: Team; winners: string[]; text: string } | null
+  result: Game['result']
   /** 'resting' = the daily AI budget is used up or AI failed; NPCs speak with built-in lines. */
   ai: 'on' | 'resting'
 }
@@ -134,7 +87,7 @@ export type ClientMessage =
   | { type: 'vote'; playerId: string }
   | { type: 'readyToVote'; ready: boolean }
   /** `result` only for seer / medium claims. */
-  | { type: 'claim'; role: RoleId; result?: { playerId: string; isWolf: boolean } }
+  | ({ type: 'claim' } & Pick<PublicClaim, 'role' | 'result'>)
   | { type: 'rematch' } // host, after the end: back to the lobby with the same people
   | { type: 'leave' }
 

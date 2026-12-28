@@ -1,6 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
 import {
-  MAX_SEATS,
   CLOSE_REPLACED,
   CLOSE_FLOODING,
   CLOSE_SEAT_REMOVED,
@@ -9,11 +8,14 @@ import {
   type JoinResponse,
   type ServerMessage,
 } from '../shared/protocol'
-import { deadline, Invalid } from '../engine/game'
-import { humans, lobby, type Clock } from '../engine/state'
-import { project } from '../engine/project'
-import { apply, begin, complete, speak, type Session } from './npc/director'
-import { parse } from './validate'
+import { dispatch } from '../application/dispatch'
+import { deadline } from '../application/room'
+import { humans, lobby, restore, type Clock } from '../application/state'
+import { project } from '../application/view'
+import { apply, begin, complete, type Session } from '../application/director'
+import { speak } from './ai'
+import { disconnectStale, joinError } from '../application/players'
+import { parse } from '../application/validate'
 
 interface Room extends Session {
   tokens: Record<string, string>
@@ -29,7 +31,7 @@ interface Attachment {
 }
 const minute = 60_000
 const lifetime = 6 * 3600000
-const clock = (): Clock => ({ now: Date.now(), random: Math.random })
+const clock = (): Clock => ({ now: Date.now(), random: Math.random, id: () => crypto.randomUUID() })
 const attachment = (ws: WebSocket): Attachment => ws.deserializeAttachment()
 function seatLimit(r: Room, id: string) {
   r.limits ??= {}
@@ -56,7 +58,7 @@ export class GameRoom extends DurableObject<{ AI: Ai }> {
   private lastSeen(ws: WebSocket, a: Attachment) {
     return Math.max(a.lastMessage, this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0)
   }
-  // Reconcile all seats before the engine evaluates readiness, even after eviction.
+  // Reconcile all seats before the room evaluates readiness, even after eviction.
   private reconcile(r: Room, now: number) {
     const seen = new Map<string, number>()
     for (const ws of this.ctx.getWebSockets()) {
@@ -71,16 +73,7 @@ export class GameRoom extends DurableObject<{ AI: Ai }> {
       seen.set(a.id, Math.max(last, seen.get(a.id) ?? 0))
       if (last + minute <= now) close(ws, 4000)
     }
-    let changed = false
-    for (const p of humans(r.state)) {
-      const last = seen.get(p.id)
-      if (!p.connected || (last !== undefined && last + minute > now)) continue
-      p.connected = false
-      // A silent host has already been absent for the handover period.
-      p.offline = last ?? now
-      changed = true
-    }
-    return changed
+    return disconnectStale(r.state, seen, now, minute)
   }
   private remove() {
     for (const ws of this.ctx.getWebSockets()) close(ws, CLOSE_SEAT_REMOVED)
@@ -89,15 +82,7 @@ export class GameRoom extends DurableObject<{ AI: Ai }> {
   }
   private load(now: number) {
     const r = this.ctx.storage.kv.get<Room>('room')
-    if (r) {
-      r.state.claims ??= []
-      for (const p of r.state.players) {
-        p.results ??= []
-        // Before selectable first readings, a seer could already have pressed sleep.
-        if (r.state.phase === 'night' && !r.state.day && r.state.settings.firstNightSeer &&
-          p.role === 'seer' && !p.choice) p.ready = false
-      }
-    }
+    if (r) restore(r.state)
     if (r && r.expires <= now) {
       void this.remove()
       return
@@ -134,11 +119,8 @@ export class GameRoom extends DurableObject<{ AI: Ai }> {
     if (!r) return { error: 'not_found', message: '部屋が見つかりません' }
     let id = Object.keys(r.tokens).find((k) => r.tokens[k] === input.token)
     if (!id) {
-      if (!create && input.token !== undefined) return { error: 'forbidden', message: 'この席には戻れません' }
-      if (r.state.phase !== 'lobby') return { error: 'in_progress', message: 'ゲームは始まっています' }
-      if (humans(r.state).length >= MAX_SEATS) return { error: 'full', message: '部屋がいっぱいです' }
-      if (r.state.players.some((p) => p.name === input.name))
-        return { error: 'invalid', message: '別の名前にしてね' }
+      const error = joinError(r.state, input, create)
+      if (error) return error
       id = crypto.randomUUID()
       this.reconcile(r, c.now)
       apply(r, { type: 'join', name: input.name, avatar: input.avatar, id }, c)
@@ -209,44 +191,29 @@ export class GameRoom extends DurableObject<{ AI: Ai }> {
     }
     a.times.push(c.now)
     ws.serializeAttachment(a)
+    return this.receive(ws, a.id, data, c)
+  }
+  private async receive(ws: WebSocket, id: string, data: string | ArrayBuffer, c: Clock) {
     const m =
       typeof data === 'string' && data.length <= 2048 && new TextEncoder().encode(data).length <= 2048
         ? parse(data)
         : null
     if (!m) return send(ws, { type: 'error', code: 'invalid', message: '送れない内容です' })
     const r = this.load(c.now)
-    const id = a.id
     if (!r?.tokens[id]) return close(ws, CLOSE_SEAT_REMOVED)
     const changed = this.reconcile(r, c.now)
-    const old = r.state.serial
-    const due = deadline(r.state) <= c.now
-    if (due) {
-      apply(r, { type: 'tick' }, c)
-      // A late action belongs to the phase that has just ended, but leaving always counts.
-      if (old !== r.state.serial && m.type !== 'leave') return this.save(r, c.now)
+    const result = dispatch(r, id, m, c)
+    if (result.kind === 'late') return this.save(r, c.now)
+    if (result.kind === 'forbidden') {
+      if (result.due || changed) await this.save(r, c.now)
+      return send(ws, { type: 'error', code: 'forbidden', message: result.message })
     }
-    try {
-      apply(r, { type: 'message', id, message: m }, c)
-    } catch (e) {
-      if (!(e instanceof Invalid)) throw e
-      if (due || changed) await this.save(r, c.now)
-      return send(ws, { type: 'error', code: 'forbidden', message: e.message })
-    }
-    if (m.type === 'leave' || m.type === 'kick') {
-      const removed = m.type === 'leave' ? id : m.playerId
-      delete r.tokens[removed]
-      delete r.limits?.[removed]
+    if (result.removed !== undefined) {
+      delete r.tokens[result.removed]
+      delete r.limits?.[result.removed]
     }
     r.expires = c.now + lifetime
-    const audience = (viewer: string) => {
-      if (changed || due || viewer === id || old !== r.state.serial) return true
-      const p = r.state.players.find((q) => q.id === viewer)!
-      if (!p.alive) return true
-      if (m.type === 'chat')
-        return m.channel === 'public' || (m.channel === 'wolves' && p.role === 'werewolf')
-      return !['target', 'sleep'].includes(m.type)
-    }
-    await this.save(r, c.now, audience)
+    await this.save(r, c.now, changed ? undefined : result.audience)
   }
   async webSocketClose(ws: WebSocket) {
     const a = attachment(ws)

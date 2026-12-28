@@ -57,6 +57,27 @@ function settings(v: unknown): v is RoomSettings {
     Object.keys(v).length === 4
   )
 }
+function chat(v: Record<string, unknown>): ClientMessage | null {
+  const channel = v.channel
+  if (channel !== 'public' && channel !== 'ghosts' && channel !== 'wolves') return null
+  return short(v.text, CHAT_MAX) ? { type: 'chat', channel, text: v.text.trim() } : null
+}
+
+function claim(v: Record<string, unknown>): ClientMessage | null {
+  const { result } = v
+  const type = 'claim'
+  if (!role(v.role)) return null
+  if (result === undefined) return { type, role: v.role }
+  if (
+    (v.role === 'seer' || v.role === 'medium') &&
+    record(result) &&
+    short(result.playerId, 64) &&
+    typeof result.isWolf === 'boolean'
+  )
+    return { type, role: v.role, result: { playerId: result.playerId, isWolf: result.isWolf } }
+  return null
+}
+
 export function parse(text: string): ClientMessage | null {
   let v: unknown
   try {
@@ -65,7 +86,7 @@ export function parse(text: string): ClientMessage | null {
     return null
   }
   if (!record(v)) return null
-  const { type, playerId, channel, result } = v
+  const { type, playerId } = v
   switch (type) {
     case 'settings':
       return settings(v.settings) ? { type, settings: v.settings } : null
@@ -76,20 +97,9 @@ export function parse(text: string): ClientMessage | null {
     case 'readyToVote':
       return typeof v.ready === 'boolean' ? { type, ready: v.ready } : null
     case 'chat':
-      return (channel === 'public' || channel === 'ghosts' || channel === 'wolves') && short(v.text, CHAT_MAX)
-        ? { type, channel, text: v.text.trim() }
-        : null
+      return chat(v)
     case 'claim':
-      if (!role(v.role)) return null
-      if (result === undefined) return { type, role: v.role }
-      if (
-        (v.role === 'seer' || v.role === 'medium') &&
-        record(result) &&
-        short(result.playerId, 64) &&
-        typeof result.isWolf === 'boolean'
-      )
-        return { type, role: v.role, result: { playerId: result.playerId, isWolf: result.isWolf } }
-      return null
+      return claim(v)
     case 'hurry':
       return typeof v.phase === 'string' && Object.keys(v).length === 2
         ? { type, phase: v.phase as Phase }

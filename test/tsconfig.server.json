@@ -1,7 +1,8 @@
 {
   "extends": "../tsconfig.json",
   "include": [
-    "../engine/**/*.ts",
+    "../domain/**/*.ts",
+    "../application/**/*.ts",
     "../server/**/*.ts",
     "../server.tsx",
     "../pages.tsx",

@@ -1,8 +1,9 @@
-import { personas } from './personas'
-import { names, pick, type Random } from '../../engine/state'
-import { record } from '../validate'
-import { spoke } from './conversation'
-import { gut, latestMention, suspects, type Intent, type Mind } from './strategy'
+import { personas } from '../domain/npc/personas'
+import { names } from '../domain/roles'
+import { pick, type Random } from '../domain/random'
+import { record } from './validate'
+import { spoke } from '../domain/npc/conversation'
+import { gut, latestMention, suspects, type Intent, type Mind } from '../domain/npc/strategy'
 
 export function fallback(i: Intent, self: { name: string; avatar: number }, random: Random) {
   const built = personas[self.avatar].built
