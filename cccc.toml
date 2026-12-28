@@ -2,4 +2,5 @@ languages = ["es"]
 # cccc 1.8.2 uses table = true for table output.
 table = true
 exclude = ["dist/**", "public/**", "test/**", "**/__tests__/**", "*.test.ts", "*.test.tsx"]
+# The remaining peak is fixture in components/fixtures.ts.
 max-cognitive = 116
