@@ -27,10 +27,12 @@ const status = {
   rate_limited: 429,
 } as const satisfies Record<ErrorCode, number>
 app.use('*', async (c, next) => {
+  const url = new URL(c.req.url)
+  const socketOrigin = (url.protocol === 'https:' ? 'wss://' : 'ws://') + url.host
   c.header('X-Robots-Tag', 'noindex')
   c.header(
     'Content-Security-Policy',
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+    `default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' ${socketOrigin}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`,
   )
   c.header('Referrer-Policy', 'no-referrer')
   c.header('X-Content-Type-Options', 'nosniff')

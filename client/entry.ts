@@ -1,5 +1,5 @@
 import type { JoinRequest, JoinResponse, ApiError } from '../shared/protocol'
-import { error } from './dom'
+
 import { key } from './connection'
 
 export async function suggest() {
@@ -8,7 +8,7 @@ export async function suggest() {
     if (!res.ok) throw Error()
     return ((await res.json()) as { passphrase: string }).passphrase
   } catch {
-    error('合言葉の候補を用意できませんでした。自分で入れてね。')
+    return ''
   }
 }
 
@@ -26,14 +26,14 @@ export async function joinRoom(creating: boolean, passphrase: string, name: stri
     })
     const result = (await res.json()) as JoinResponse | ApiError
     if ('message' in result) {
-      error(result.message)
-      return
+      return result.message
     }
     const id = key(result.passphrase)
-    localStorage.setItem(id, JSON.stringify(result))
+    localStorage.setItem(id, JSON.stringify({ ...result, name }))
     sessionStorage.setItem('jinro:current', id)
     location.assign('/r')
+    return ''
   } catch {
-    error('入れませんでした。通信とブラウザの保存設定を確認してね。')
+    return '入れませんでした。通信とブラウザの保存設定を確認してね。'
   }
 }

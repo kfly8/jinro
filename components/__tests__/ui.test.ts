@@ -11,9 +11,11 @@ function compile(name: string) {
 }
 it('binds the reading preference and announces the current phase', () => {
   const ir = compile('village')
-  expect(ir.signals).toEqual(expect.arrayContaining(['ruby', 'phase']))
-  expect(ir.find({ tag: 'h1' })).toBeTruthy()
-  expect(ir.find({ tag: 'button' })?.events).toContain('click')
+  expect(ir.signals).toContain('view')
+  const toolbar = compile('toolbar')
+  expect(toolbar.signals).toContain('ruby')
+  expect(compile('room-header').find({ tag: 'h1' })).toBeTruthy()
+  expect(toolbar.find({ tag: 'button' })?.events).toContain('click')
 })
 it('binds both fields, mode and pending submit', () => {
   const ir = compile('entry-form')
@@ -22,4 +24,35 @@ it('binds both fields, mode and pending submit', () => {
   const fields = ir.findAll({ tag: 'input' })
   expect(fields).toHaveLength(2)
   for (const field of fields) expect(field.events).toContain('input')
+})
+
+it.each([
+  'roster',
+  'chat-log',
+  'composer',
+  'claim-dialog',
+  'lobby',
+  'role-card',
+  'actions',
+  'instruction',
+  'choices',
+  'verdict',
+  'morning',
+  'ending',
+  'celebration',
+  'guide',
+  'avatar',
+  'role-art',
+  'marked-text',
+])('compiles %s as a Barefoot component', (name) => {
+  expect(compile(name).root).toBeTruthy()
+})
+it('keeps the draft and claim independent of game snapshots', () => {
+  const composer = compile('composer')
+  expect(composer.signals).toContain('text')
+  expect(composer.find({ tag: 'input' })?.events).toContain('input')
+  expect(compile('chat-log').find({ tag: 'section' })?.events).toContain('scroll')
+  const claim = compile('claim-dialog')
+  expect(claim.signals).toEqual(expect.arrayContaining(['role', 'target', 'wolf']))
+  expect(claim.find({ tag: 'select' })).toBeNull()
 })

@@ -23,10 +23,11 @@ export function backoff(attempt: number) {
   return Math.min(15000, 500 * 2 ** attempt)
 }
 export function connect(
-  seat: JoinResponse,
+  seat: JoinResponse & { name?: string },
   show: (v: RoomView) => void,
   status: (s: string) => void,
   error: (s: string) => void,
+  takeover: (resume: () => void) => void = () => {},
 ) {
   let socket: WebSocket | undefined,
     attempt = 0,
@@ -34,8 +35,41 @@ export function connect(
     stopped = false,
     synced = false
   let away = false
+  let checking = false
+  let verified = false
+  async function verify() {
+    checking = true
+    try {
+      const res = await fetch('/api/rooms/join', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: seat.name || '村人', passphrase: seat.passphrase, token: seat.token }),
+      })
+      const reply = (await res.json()) as JoinResponse | { message: string }
+      if ('message' in reply) {
+        stopped = true
+        status(reply.message + '。ホームから入り直してね。')
+        return
+      }
+      // A lobby may issue a new seat when the original token has expired.
+      if (reply.token !== seat.token || reply.playerId !== seat.playerId || reply.roomId !== seat.roomId) {
+        stopped = true
+        status('この席には戻れません。ホームから入り直してね。')
+        return
+      }
+      attempt = 0
+      verified = true
+    } catch {
+      stopped = true
+      status('部屋を確認できません。通信を確認してホームから入り直してね。')
+      return
+    } finally {
+      checking = false
+    }
+    open()
+  }
   function open() {
-    if (away || stopped || (socket && socket.readyState < 2)) return
+    if (checking || away || stopped || (socket && socket.readyState < 2)) return
     window.clearTimeout(retry)
     status(attempt ? 'つなぎ直しています…' : '村につないでいます…')
     const url = new URL('/api/socket', location.href)
@@ -55,24 +89,44 @@ export function connect(
         }
         return
       }
+      verified = false
       synced = true
       attempt = 0
       status('')
       show(msg.view)
     }
-    ws.onclose = () => {
+    ws.onclose = (event) => {
       if (ws !== socket) return
+      socket = undefined
+      const hadView = synced
       synced = false
+      if (away) return
+      if (!stopped && event?.code === 1000) {
+        stopped = true
+        status('別の画面で開いています')
+        takeover(() => {
+          stopped = false
+          attempt = 0
+          open()
+        })
+        return
+      }
+      if (!stopped && !hadView && verified) {
+        stopped = true
+        status('部屋につながりません。ホームから入り直してね。')
+        return
+      }
+      if (!stopped && !hadView && attempt >= 2) {
+        void verify()
+        return
+      }
       if (stopped) {
         status('部屋から出ました')
         return
       }
-      status(
-        attempt > 3
-          ? 'つながりません。合言葉を確認して入り直すか、そのまま待ってね。'
-          : 'つなぎ直しています…',
-      )
-      retry = window.setTimeout(open, backoff(attempt++))
+      status('つなぎ直しています…')
+      retry = window.setTimeout(open, backoff(attempt))
+      if (!hadView) attempt++
     }
   }
   document.addEventListener('visibilitychange', () => {
@@ -82,7 +136,9 @@ export function connect(
   window.addEventListener('pagehide', () => {
     away = true
     window.clearTimeout(retry)
-    socket?.close()
+    const leaving = socket
+    socket = undefined
+    leaving?.close()
   })
   window.addEventListener('pageshow', () => {
     away = false

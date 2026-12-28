@@ -45,7 +45,7 @@ export function fixture(phase: Phase, role: RoleId = 'seer', ghost = false, now 
         isNpc: i > 2,
         connected: true,
         alive: !out,
-        left: out ? { day: 1, cause: exiled ? 'exiled' : 'attacked' } : null,
+        left: out && (left || ended || exiled) ? { day: 1, cause: exiled ? 'exiled' : 'attacked' } : null,
         role:
           !before && (left || ended || !i || (role === 'werewolf' && cast[i] === 'werewolf'))
             ? cast[i]
@@ -91,7 +91,7 @@ export function fixture(phase: Phase, role: RoleId = 'seer', ghost = false, now 
     chat:
       left && playing
         ? ['ghosts']
-        : phase === 'day'
+        : phase === 'day' || before || ended
           ? ['public']
           : phase === 'night' && role === 'werewolf'
             ? ['wolves']
@@ -140,15 +140,24 @@ export function fixture(phase: Phase, role: RoleId = 'seer', ghost = false, now 
       ['3', 'ソラはどう思う？'],
     ])
       v.log.push({ id: v.log.length + 1, day: 2, phase, channel: 'public', kind: 'chat', from, text })
-  if (ended && role === 'fox' && !left)
-    v.result = { winner: 'fox', winners: ['0'], text: '妖狐が最後まで村に残りました。' }
+  if (ended && (role === 'werewolf' || role === 'madman' || role === 'jester')) {
+    const jester = role === 'jester'
+    v.result = {
+      winner: jester ? 'jester' : 'wolves',
+      winners: jester
+        ? ['0']
+        : players.filter((p) => p.role === 'werewolf' || p.role === 'madman').map((p) => p.id),
+      text: jester ? 'てるてる坊主の勝ち！' : '人狼チームの勝ち！',
+    }
+  } else if (ended && role === 'fox' && !left)
+    v.result = { winner: 'fox', winners: ['0'], text: '妖狐の勝ち！' }
   else if (ended)
     v.result = {
       winner: 'village',
       winners: players
         .filter((p) => p.role && !['werewolf', 'madman', 'jester', 'fox'].includes(p.role))
         .map((p) => p.id),
-      text: '村から人狼がいなくなりました。',
+      text: '村人チームの勝ち！',
     }
   return v
 }

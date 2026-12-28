@@ -309,7 +309,6 @@ time {
   padding: 0 16px;
 }
 .game #stage {
-  margin-top: calc(clamp(268px, 26vw, 380px) - 139px);
   display: grid;
   grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr);
   gap: 18px;
@@ -370,7 +369,7 @@ footer button {
   background: linear-gradient(#091f32, var(--sky) 21%, var(--horizon) 85%);
 }
 .home .scene svg {
-  width: max(100%, 1210px);
+  width: max(109%, 1210px);
   height: 79%;
   left: 46%;
 }
@@ -450,10 +449,11 @@ footer button {
   border-bottom: 1px dashed var(--line);
   margin-bottom: 12px;
 }
-.invite canvas {
+.invite > svg {
   width: clamp(105px, 12vw, 150px);
   background: white;
-  image-rendering: pixelated;
+  shape-rendering: crispEdges;
+  fill: #153333;
 }
 .invite h2 {
   font-size: clamp(21px, 2vw, 28px);
@@ -609,14 +609,6 @@ summary {
   animation: flip 0.32s ease-out;
   width: min(350px, 92vw);
 }
-.secret .roleInfo {
-  display: block;
-  text-align: center;
-}
-.secret svg {
-  width: 160px;
-  margin: 16px auto;
-}
 @keyframes flip {
   from {
     transform: perspective(800px) rotateY(88deg);
@@ -629,9 +621,6 @@ summary {
   padding: 7px;
   border-bottom: 1px dashed var(--line);
   animation: ink 0.22s both;
-}
-.ballot span {
-  text-align: right;
 }
 @keyframes ink {
   from {
@@ -717,20 +706,13 @@ dialog .line select {
   padding: 4px;
   font-size: 14px;
 }
-.game:has(#switches:not(:empty)) .scene {
-  top: 70px;
-}
-.game:has(#switches:not(:empty)) {
-  background: linear-gradient(var(--sky) 82px, transparent 82px);
-  z-index: 0;
-}
 @media (max-width: 960px) {
   .home .brand {
     left: 26%;
   }
   .home .scene svg {
     left: 43%;
-    width: 1090px;
+    width: max(115%, 1090px);
     height: 68%;
   }
   .entry {
@@ -766,7 +748,7 @@ dialog .line select {
   }
   .home .scene svg {
     height: 265px;
-    width: 665px;
+    width: max(calc(100% + 136px), 665px);
     left: calc(50% + 68px);
   }
   .home main {
@@ -813,7 +795,7 @@ dialog .line select {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    margin-top: 96px;
+
     gap: 10px;
   }
   .intro {
@@ -862,7 +844,7 @@ dialog .line select {
   .actions .card {
     font-size: 24px;
   }
-  .invite canvas {
+  .invite > svg {
     width: 102px;
   }
   .invite h2 {
@@ -884,28 +866,6 @@ dialog .line select {
   }
   .log {
     max-height: clamp(150px, 29dvh, 270px);
-  }
-  .discussion:focus-within .compose {
-    scroll-margin-bottom: calc(var(--keyboard, 0px) + 20px);
-  }
-  .game:has(#switches:not(:empty)) .scene {
-    top: 121px;
-  }
-  .game:has(#switches:not(:empty)) {
-    background: linear-gradient(var(--sky) 128px, transparent 128px);
-  }
-  #switches {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    margin-top: 14px;
-    gap: 3px;
-    width: 100%;
-  }
-  #switches label {
-    justify-content: center;
-  }
-  #switches select {
-    width: 100%;
   }
   .roleInfo {
     gap: 10px;
@@ -952,31 +912,9 @@ dialog .line select {
     transform: translateY(170px);
   }
 }
-.game header {
-  width: fit-content;
-  max-width: 100%;
-  padding: 2px 12px;
-  border-radius: 20px;
-  background: var(--sky);
-}
-[data-light='night'] header,
-[data-light='dusk'] header {
-  background: #112f39;
-  color: var(--paper);
-}
-
 .cardBack svg {
   width: 134px;
   margin: auto;
-}
-.controls:has(.actions:empty) {
-  display: none;
-}
-[data-phase='role'] .controls,
-[data-phase='vote'] .controls,
-[data-phase='hunter'] .controls,
-[data-phase='night'] .controls {
-  order: -1;
 }
 [data-phase='role'] .play,
 [data-phase='night'] .play {
@@ -1007,18 +945,710 @@ dialog .line select {
   vertical-align: middle;
   margin: 0 12px;
 }
-[data-phase='morning'] .message:last-child > div > div {
-  font: 700 1.3rem/1.6 var(--display);
-  background: #ffedbf;
-}
-[data-phase='morning'] .log {
-  max-height: 42dvh;
-}
-
 #status a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   margin-left: 12px;
   color: #175950;
+}
+
+/* The cover and the lobby show the whole valley. Play uses a panoramic crop. */
+#book.game {
+  --band: 160px;
+}
+[data-phase='lobby'] #book.game {
+  --band: clamp(268px, 26vw, 380px);
+}
+.game .shell {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: calc(var(--band) - 11px);
+}
+.game .scene {
+  height: calc(var(--band) + env(safe-area-inset-top));
+}
+.game nav {
+  position: absolute;
+  top: env(safe-area-inset-top);
+  right: max(14px, (100% - 1048px)/2);
+}
+.game header {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 17px);
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+.game header h1 {
+  color: #fffbe6;
+  text-shadow:
+    0 2px 4px #102e32,
+    0 1px 13px #102e32;
+}
+.game .scene:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(ellipse 39% 65% at 50% 22%, #102e32b0, transparent);
+}
+body:not([data-phase='lobby']) .game .scene svg {
+  height: clamp(202px, 22vw, 336px);
+  bottom: -36%;
+}
+body:not([data-phase='lobby']) .game .orb {
+  scale: 0.5 1;
+}
+body:not([data-light='night']) .game .howl {
+  display: none;
+}
+#switches {
+  margin: 0 auto;
+  max-width: 100%;
+  align-items: center;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  justify-content: start;
+  padding: 3px;
+  flex: none;
+}
+#switches label {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  font-size: 14px;
+}
+#switches select {
+  min-width: 74px;
+}
+.issue:empty,
+.choices:empty,
+.reveal:not(:has(.card, dialog[open])),
+.log:empty,
+.members {
+  display: none;
+}
+.link {
+  display: inline-block;
+  padding: 0 4px;
+  border: 0;
+  color: #185950;
+  text-decoration: underline;
+  background: none;
+}
+.home .issue {
+  margin: 0;
+}
+.choices,
+.play,
+.log,
+.compose,
+.chips,
+.composer,
+.roster {
+  min-width: 0;
+}
+.choices button,
+.role-label,
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.identity {
+  min-width: 0;
+  line-height: 1.42;
+  text-align: left;
+}
+.identity b {
+  min-width: 0;
+}
+.badge {
+  display: inline-block;
+  padding: 1px 5px;
+  background: #245453;
+  color: #fff7d2;
+  border-radius: 5px;
+  vertical-align: middle;
+  font: bold 0.72rem/1.45 sans-serif;
+  margin-inline: 4px;
+}
+.person {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
+  row-gap: 1px;
+  align-content: center;
+}
+.person .identity {
+  display: contents;
+}
+.person svg {
+  grid-column: 1;
+  grid-row: 1/5;
+}
+.person small,
+.person ruby,
+.person b {
+  grid-column: 2;
+}
+.person small:empty {
+  display: none;
+}
+.person button {
+  grid-column: 3;
+  grid-row: 1/4;
+}
+.person:has(button) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.people {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 141px), 1fr));
+}
+.message {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 0 8px;
+}
+.message .identity {
+  display: contents;
+}
+.message .identity svg {
+  grid-row: 1/3;
+}
+.message .identity b {
+  grid-column: 2;
+}
+.message > div {
+  grid-column: 2;
+}
+.message:not(:has(.identity)) > div {
+  grid-column: 1/-1;
+  text-align: center;
+}
+.message > div > div {
+  width: fit-content;
+  max-width: 100%;
+  text-align: left;
+}
+.message:not(:has(.identity)) > div > div {
+  margin-inline: auto;
+  border-radius: 12px;
+}
+.log {
+  overflow-anchor: none;
+}
+.chips {
+  padding: 3px;
+  scroll-padding-inline: 6px;
+}
+.chips button {
+  flex: 0 0 auto;
+  max-width: none;
+  padding: 8px 16px;
+}
+.compose {
+  position: static;
+}
+#claim section {
+  margin-block: 12px;
+}
+#claim .primary,
+#claim .line {
+  margin-top: 12px;
+}
+#claim .primary {
+  position: sticky;
+  bottom: 0;
+}
+#claim .role-label {
+  font-size: 0.94rem;
+}
+#claim .role-label svg {
+  width: 32px;
+}
+[data-phase='lobby'] .composer,
+[data-phase='lobby'] .log:not(:empty) {
+  background: var(--paper);
+  border-radius: 16px;
+  padding: 12px;
+}
+[data-phase='lobby'] .log:empty {
+  display: none;
+}
+[data-phase='role'] .reveal {
+  text-align: center;
+}
+[data-phase='role'] .actions {
+  order: -1;
+}
+[data-phase='role'] .reveal {
+  order: -2;
+}
+.secret {
+  background: #fff2cf;
+  border: 5px solid #163f40;
+  box-shadow:
+    0 12px 42px #081e2e80,
+    inset 0 0 0 3px #c4853e;
+  padding: 10px;
+  text-align: center;
+  max-height: 94dvh;
+  border-radius: 24px;
+}
+.secret svg {
+  width: 100%;
+  max-height: 52dvh;
+  border-radius: 12px;
+}
+.secret h2 {
+  font-size: 1.65rem;
+  margin: 8px 0 0;
+}
+.secret strong {
+  color: var(--red);
+}
+.secret p {
+  margin: 6px 10px;
+  text-align: left;
+}
+.secret button {
+  width: 92%;
+}
+.morning {
+  padding: 32px 14px;
+  background: radial-gradient(ellipse at bottom, #ffd77b, transparent 73%);
+  text-align: center;
+  border-bottom: 2px solid #c88c48;
+}
+.morning h2 {
+  font-size: clamp(22px, 3vw, 32px);
+}
+.votes {
+  margin: 0;
+}
+.votes h3 {
+  margin-block: 14px 6px;
+}
+.pile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px dashed var(--line);
+  padding: 8px 4px;
+}
+.pile strong,
+.pile > b {
+  flex: none;
+}
+.pile.exiled {
+  background: #f4dab8;
+  border-radius: 12px;
+  color: #713724;
+}
+.tickets {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 26px;
+  flex: 1;
+  padding-right: 3px;
+}
+.tickets i {
+  display: block;
+  width: 19px;
+  height: 26px;
+  margin-left: -9px;
+  transform: rotate(9deg);
+  background: #fff6d7;
+  border: 1px solid #88663c;
+  box-shadow: 1px 1px #916341;
+  border-radius: 3px;
+}
+.tickets i:after {
+  content: '';
+  display: block;
+  width: 7px;
+  height: 7px;
+  margin: 4px auto;
+  background: var(--red);
+  border-radius: 50%;
+}
+.ballot {
+  align-items: center;
+}
+.ballot svg {
+  width: 32px;
+}
+.celebration,
+.ending {
+  grid-column: 1/-1;
+}
+.celebration {
+  position: relative;
+  background: #173945;
+  border-radius: 22px;
+  overflow: hidden;
+  min-width: 0;
+  color: #ffedbd;
+}
+.celebration svg {
+  width: 100%;
+  height: clamp(190px, 24vw, 300px);
+}
+.celebration h2 {
+  position: absolute;
+  bottom: 0;
+  text-align: center;
+  width: 100%;
+  padding: 22px 4px 14px;
+  font-size: clamp(22px, 3vw, 40px);
+  text-shadow: 0 2px 5px #0c272e;
+  background: linear-gradient(transparent, #112931ea);
+}
+[data-phase='ended'] .roster {
+  grid-column: 1/-1;
+  order: 2;
+}
+[data-phase='ended'] .ending {
+  order: 3;
+}
+[data-phase='ended'] .play {
+  grid-column: 1/-1;
+  order: 4;
+}
+[data-phase='ended'] footer {
+  order: 5;
+}
+[data-phase='ended'] .people {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+}
+[data-phase='day'] #book.game {
+  height: calc(100dvh - var(--keyboard, 0px));
+  min-height: 0;
+}
+[data-phase='day'] .game .shell {
+  height: 100%;
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
+}
+[data-phase='day'] .game #stage {
+  min-height: 0;
+  flex: 1;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: stretch;
+}
+[data-phase='day'] .play,
+[data-phase='day'] .roster {
+  min-height: 0;
+  overflow: auto;
+  padding: 16px;
+}
+[data-phase='day'] .play {
+  gap: 8px;
+}
+[data-phase='day'] .log {
+  display: block;
+  min-height: 0;
+  flex: 1;
+  max-height: none;
+}
+[data-phase='day'] .composer,
+[data-phase='day'] .actions {
+  flex: none;
+}
+[data-phase='day'] .compose {
+  padding: 0;
+}
+[data-phase='day'] footer button {
+  padding: 4px 12px;
+  font-size: 0.89rem;
+}
+@media (max-width: 960px) {
+  .game header h1 {
+    font-size: 24px;
+  }
+  .game .brand {
+    width: 108px;
+  }
+  .game nav button {
+    font-size: 14px;
+    padding-inline: 9px;
+  }
+  .game header {
+    top: calc(52px + env(safe-area-inset-top));
+  }
+}
+@media (max-width: 720px) {
+  #book.game {
+    --band: 120px;
+  }
+  [data-phase='lobby'] #book.game {
+    --band: 237px;
+  }
+  .game .shell {
+    padding-inline: 9px;
+    gap: 6px;
+  }
+  .game .scene svg {
+    width: max(655px, calc(100% + 114px));
+  }
+  .game nav {
+    right: 10px;
+  }
+  .game header {
+    top: calc(54px + env(safe-area-inset-top));
+    gap: 10px;
+  }
+  .game header h1 {
+    font-size: 21px;
+  }
+  .game .scene:before {
+    background: radial-gradient(ellipse 64% 40% at 50% 61%, #102e32b5, transparent);
+  }
+  body:not([data-phase='lobby']) .game .scene svg {
+    height: 144px;
+    bottom: -20%;
+  }
+  .intro {
+    padding: 10px 13px;
+  }
+  #switches {
+    width: 100%;
+  }
+  #switches select {
+    font-size: 13px;
+    min-width: 63px;
+  }
+  #switches label {
+    font-size: 13px;
+  }
+  #switches input {
+    margin: 0;
+  }
+  #claim {
+    padding: 14px;
+  }
+  #claim .role-label {
+    font-size: 14px;
+    gap: 3px;
+  }
+  #claim .role-label svg {
+    width: 25px;
+  }
+  #claim .choices button {
+    padding: 4px;
+  }
+  .settings .role-label {
+    gap: 4px;
+  }
+  .settings .role-label svg {
+    width: 28px;
+  }
+  .settings .role-label ruby {
+    font-size: 15px;
+  }
+  .pile {
+    gap: 4px;
+    font-size: 15px;
+  }
+  .pile svg,
+  .identity svg {
+    width: 36px;
+  }
+  .tickets i {
+    margin-left: -13px;
+  }
+  .ballot {
+    gap: 3px;
+    grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr);
+    padding-inline: 0;
+    font-size: 14px;
+  }
+  .ballot svg {
+    width: 27px;
+  }
+  [data-phase='day'] .game #stage {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  [data-phase='day'] .play,
+  [data-phase='day'] .roster {
+    grid-area: 2/1;
+    padding: 13px;
+    gap: 5px;
+  }
+  [data-phase='day'] .intro {
+    grid-area: 1/1;
+    padding-right: 72px;
+    flex-wrap: nowrap;
+  }
+  [data-phase='day'] .intro strong {
+    min-width: 0;
+  }
+  [data-phase='day'] .intro button {
+    flex: none;
+  }
+  [data-phase='day'] .members {
+    display: block;
+    grid-area: 1/1;
+    align-self: center;
+    justify-self: end;
+    z-index: 1;
+    margin-right: 10px;
+    padding: 5px 9px;
+    font-size: 14px;
+  }
+  [data-phase='day'] [data-members='closed'] :is(.roster, footer),
+  [data-phase='day'] [data-members='open'] .play {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  [data-phase='day'] [data-members='closed'] footer {
+    display: none;
+  }
+  [data-phase='day'] [data-members='open'] .members {
+    font-size: 0;
+  }
+  [data-phase='day'] [data-members='open'] .members:after {
+    content: '会話';
+    font-size: 14px;
+  }
+  [data-phase='day'] .actions .primary {
+    font-size: 1rem;
+    min-width: 0;
+    padding-inline: 8px;
+  }
+  [data-phase='day'] .actions button {
+    padding-inline: 10px;
+  }
+}
+@media (max-height: 540px) {
+  [data-phase='day'] .game nav,
+  [data-phase='day'] .game .brand,
+  [data-phase='day'] .game .scene,
+  [data-phase='day'] #switches,
+  [data-phase='day'] .intro,
+  [data-phase='day'] .members,
+  [data-phase='day'] footer {
+    display: none;
+  }
+  [data-phase='day'] .game .shell {
+    padding-top: 0;
+  }
+  [data-phase='day'] .game header {
+    position: static;
+    margin: auto;
+    background: none;
+  }
+  [data-phase='day'] .game header h1 {
+    color: var(--ink);
+    text-shadow: none;
+  }
+  [data-phase='day'] .chips {
+    display: none;
+  }
+}
+body.typing[data-phase='day'] .game .shell {
+  padding-top: 0;
+}
+body.typing[data-phase='day'] .game :is(nav, .brand, .scene, #switches, .intro, .members, footer, header) {
+  display: none;
+}
+body.typing[data-phase='day'] .chips {
+  display: none;
+}
+.ballot:nth-child(2) {
+  animation-delay: 110ms;
+}
+.ballot:nth-child(3) {
+  animation-delay: 220ms;
+}
+.ballot:nth-child(4) {
+  animation-delay: 330ms;
+}
+.ballot:nth-child(5) {
+  animation-delay: 440ms;
+}
+.ballot:nth-child(6) {
+  animation-delay: 550ms;
+}
+.ballot:nth-child(7) {
+  animation-delay: 660ms;
+}
+.ballot:nth-child(8) {
+  animation-delay: 770ms;
+}
+.ballot:nth-child(9) {
+  animation-delay: 880ms;
+}
+.ballot:nth-child(10) {
+  animation-delay: 990ms;
+}
+.ballot:nth-child(11) {
+  animation-delay: 1100ms;
+}
+.ballot:nth-child(12) {
+  animation-delay: 1210ms;
+}
+.plates {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+.celebration svg {
+  width: max(100%, 690px);
+  position: relative;
+  left: 50%;
+  transform: translateX(-50%);
+}
+@media (max-width: 720px) {
+  .celebration svg {
+    width: 660px;
+  }
+}
+.guide {
+  display: contents;
+}
+/* Reserve room for readings without shifting the action row. */
+.intro ruby {
+  ruby-position: over;
+}
+#status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#status a {
+  flex: none;
+}
+@media (max-width: 720px) {
+  .game .scene:before {
+    background: radial-gradient(ellipse 75% 50% at 50% 65%, #102e32cd, transparent);
+  }
+  .game header {
+    max-width: 100%;
+  }
+  .intro strong {
+    line-height: 1.55;
+  }
+  .game .shell .message .identity svg {
+    width: 40px;
+  }
+  .game .choices .identity svg {
+    width: 36px;
+  }
+  [data-phase='day'] .game .intro strong {
+    font-size: 1rem;
+  }
+}
+@media (max-width: 720px) {
+  .game .settings .role-label {
+    min-width: 0;
+  }
 }

@@ -1,3 +1,4 @@
+import { ballots, lines, mentions, nightStory, tally } from '../presentation'
 import { expect, it } from 'vitest'
 import { fixture, phases } from '../fixtures'
 import { ROLE_IDS, MAX_SEATS, MIN_SEATS, type Phase } from '../../shared/protocol'
@@ -39,4 +40,24 @@ it('shows a genuine tie with no self votes for players and ghosts', () => {
     for (const vote of votes) expect(vote.to).not.toBe(vote.from)
     expect(votes.filter((v) => v.to === '1')).toHaveLength(votes.filter((v) => v.to === '2').length)
   }
+})
+
+it('marks AI names and shows a ghost even when the cause is withheld', () => {
+  const v = fixture('day')
+  const p = v.players[4]
+  expect(p.left).toBeNull()
+  expect(p.alive).toBe(false)
+  expect(mentions(v.log[0].text, v.players)[0]).toMatchObject({ ai: true, text: p.name })
+  expect(lines(v).at(-1)?.speaker?.isNpc).toBe(true)
+})
+it('counts all ballots, puts the exile first and preserves each voter', () => {
+  const v = fixture('verdict')
+  expect(tally(v)[0].person.id).toBe(v.lastVote?.exiled)
+  expect(tally(v).flatMap((p) => p.marks)).toHaveLength(ballots(v).length)
+})
+it('prefers the final recap from the server over incomplete morning reports', () => {
+  const v = fixture('ended')
+  const line = { ...v.log[0], id: 100, phase: 'ended' as const, text: '1日目の夜：静かな夜でした' }
+  v.log.push(line, { ...line, id: 101, text: v.result!.text })
+  expect(nightStory(v)).toEqual([line])
 })

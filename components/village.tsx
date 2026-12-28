@@ -1,31 +1,192 @@
 'use client'
+import { createSignal, createEffect, onMount } from '@barefootjs/client'
+import type { RoomView, ClientMessage, Phase, RoleId } from '../shared/protocol'
+import { ROLE_IDS } from '../shared/protocol'
+import { connect } from '../client/connection'
+import { storedSeat } from '../client/storage'
+import { fixture, phases } from '@/components/fixtures'
+import { roles } from '@/components/roles'
+import { Toolbar } from './toolbar'
+import { closeDialog, openDialog } from '@/components/dialogs'
+import { RoomHeader } from './room-header'
+import { Instruction } from './instruction'
+import { Choices } from './choices'
+import { Actions } from './actions'
+import { RoleCard } from './role-card'
+import { Composer } from './composer'
+import { ChatLog } from './chat-log'
+import { ClaimDialog } from './claim-dialog'
+import { Lobby } from './lobby'
+import { Morning } from './morning'
+import { Verdict } from './verdict'
+import { Ending } from './ending'
+import { Celebration } from './celebration'
+import { Roster } from './roster'
 
-import { createSignal, onMount } from '@barefootjs/client'
-import { boot, guide, reading } from '../client/main'
-
-export function Village(props: { home: boolean; preview: boolean }) {
-  const [ruby, setRuby] = createSignal(true)
-  const [phase, setPhase] = createSignal('')
+export function Village(props: { preview: boolean }) {
+  const [view, setView] = createSignal<RoomView | null>(null)
+  const [members, setMembers] = createSignal(false)
+  const [issue, setIssue] = createSignal('')
+  const [status, setStatus] = createSignal('')
+  const [other, setOther] = createSignal(false)
+  const [phase, setPhase] = createSignal<Phase>('lobby')
+  const [role, setRole] = createSignal<RoleId>('seer')
+  const [ghost, setGhost] = createSignal(false)
+  let resume = () => {}
+  let dispatch = (_message: ClientMessage) => {
+    setStatus('見本のため操作は保存されません。')
+    window.setTimeout(() => setStatus(''), 1800)
+  }
+  const send = (m: ClientMessage) => dispatch(m)
   onMount(() => {
-    setRuby(reading())
-    boot(props.home, props.preview, setPhase)
+    const adjust = () => {
+      const viewport = window.visualViewport
+      if (!viewport) return
+      const keyboard = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)
+      document.documentElement.style.setProperty('--keyboard', keyboard + 'px')
+      document.body.classList.toggle('typing', keyboard > 80)
+    }
+    window.visualViewport?.addEventListener('resize', adjust)
+    window.visualViewport?.addEventListener('scroll', adjust)
+    if (props.preview) {
+      const q = new URLSearchParams(location.search)
+      const p = q.get('phase') ?? 'lobby'
+      if (Object.hasOwn(phases, p)) setPhase(p as Phase)
+      setRole(ROLE_IDS.find((r) => r === q.get('role')) ?? (p === 'hunter' ? 'hunter' : 'seer'))
+      setGhost(q.has('ghost'))
+      return
+    }
+    try {
+      dispatch = connect(storedSeat(), setView, setStatus, setIssue, (retry) => {
+        closeDialog('secret')
+        resume = retry
+        setOther(true)
+      })
+    } catch {
+      setStatus('ホームから部屋に入り直してね。')
+    }
+  })
+  let scene = ''
+  createEffect(() => {
+    const next = view()?.phase
+    if (!next || scene === next) return
+    scene = next
+    setMembers(false)
+    setIssue('')
+    closeDialog('secret')
+    closeDialog('kick')
+    document.body.dataset.phase = next
+    document.body.dataset.light =
+      next === 'role' || next === 'night'
+        ? 'night'
+        : next === 'morning'
+          ? 'morning'
+          : ['vote', 'runoff', 'hunter', 'verdict'].includes(next)
+            ? 'dusk'
+            : 'day'
+    window.scrollTo(0, 0)
+  })
+  createEffect(() => {
+    if (props.preview) setView(fixture(phase(), role(), ghost()))
   })
   return (
     <div className="shell">
-      <nav aria-label="おたすけ">
-        <button aria-pressed={ruby()} onClick={() => setRuby(reading(!ruby()))}>
-          ふりがな<span>{ruby() ? '入' : '切'}</span>
+      <Toolbar />
+      {props.preview && (
+        <div id="switches">
+          <select
+            id="phase"
+            aria-label="場面"
+            value={phase()}
+            onChange={(e) => {
+              setPhase(e.target.value as Phase)
+              if (e.target.value === 'hunter') setRole('hunter')
+              setStatus('')
+            }}
+          >
+            {Object.entries(phases).map((item) => (
+              <option key={item[0]} value={item[0]}>
+                {item[1]}
+              </option>
+            ))}
+          </select>
+          <select aria-label="役" value={role()} onChange={(e) => setRole(e.target.value as RoleId)}>
+            {ROLE_IDS.map((r) => (
+              <option key={r} value={r}>
+                {roles[r][0]}
+              </option>
+            ))}
+          </select>
+          <label>
+            <input type="checkbox" checked={ghost()} onChange={(e) => setGhost(e.target.checked)} />
+            おばけ
+          </label>
+          <select
+            aria-label="通信"
+            onChange={(e) => {
+              setStatus(e.target.value === 'offline' ? 'つなぎ直しています…' : '')
+              setIssue(e.target.value === 'error' ? '部屋が見つかりませんでした。' : '')
+            }}
+          >
+            <option value="">通常</option>
+            <option value="offline">再接続</option>
+            <option value="error">エラー</option>
+          </select>
+        </div>
+      )}
+      <RoomHeader view={view()} />
+      {status() && (
+        <div id="status" role="status">
+          {status()}
+          {other() && (
+            <button
+              onClick={() => {
+                setOther(false)
+                resume()
+              }}
+            >
+              この画面で続ける
+            </button>
+          )}
+          <a href="/">ホームへ</a>
+        </div>
+      )}
+      <main id="stage" hidden={!view()} data-members={members() ? 'open' : 'closed'}>
+        <button className="members" aria-expanded={members()} onClick={() => setMembers(!members())}>
+          {members() ? '会話へ戻る' : '名簿'}
         </button>
-        <button onClick={() => guide()}>遊び方</button>
-      </nav>
-      <div id="switches" />
-      <header>
-        <h1 aria-live="polite">{phase()}</h1>
-        <time id="clock" />
-      </header>
-      <div id="status" role="status" />
-      <div id="stage" role={props.home ? 'presentation' : 'main'} />
-      <div id="error" role="alert" />
+        <Celebration view={view()} />
+        <Instruction view={view()} />
+        <div className="play">
+          <Lobby view={view()} send={send} />
+          <Morning view={view()} />
+          <RoleCard view={view()} />
+          <Choices view={view()} send={send} />
+          <Verdict view={view()} />
+          <ChatLog view={view()} />
+          <Composer view={view()} send={send} />
+          <ClaimDialog view={view()} send={send} />
+          <Actions view={view()} send={send} />
+        </div>
+        <Roster view={view()} send={send} />
+        <Ending view={view()} send={send} />
+        <footer>
+          <button onClick={() => openDialog('leave')}>部屋を出る</button>
+        </footer>
+        <dialog id="leave" aria-label="部屋を出ますか？">
+          <h2>部屋を出ますか？</h2>
+          <form method="dialog">
+            <button onClick={() => send({ type: 'leave' })}>部屋を出る</button>
+            <button>やめる</button>
+          </form>
+        </dialog>
+      </main>
+      {issue() && (
+        <div id="error" role="alert">
+          {issue()}
+          <button onClick={() => setIssue('')}>閉じる</button>
+        </div>
+      )}
     </div>
   )
 }

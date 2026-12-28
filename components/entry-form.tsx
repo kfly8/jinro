@@ -2,6 +2,7 @@
 
 import { createSignal, onMount } from '@barefootjs/client'
 import { NAME_MAX, PASSPHRASE_MAX, PASSPHRASE_MIN } from '../shared/protocol'
+import { openDialog } from '@/components/dialogs'
 import { joinRoom, suggest } from '../client/entry'
 
 export function EntryForm() {
@@ -10,15 +11,18 @@ export function EntryForm() {
   const [phrase, setPhrase] = createSignal('')
   const [proposal, setProposal] = createSignal('')
   const [name, setName] = createSignal('')
+  const [issue, setIssue] = createSignal('')
   const refresh = async () => {
     const old = phrase()
     const value = await suggest()
+    if (!value && creating()) setIssue('合言葉の候補を用意できませんでした。自分で入れてね。')
     if (value && creating() && old === phrase()) {
       setProposal(value)
       setPhrase(value)
     }
   }
   const choose = (mode: boolean) => {
+    setIssue('')
     setCreating(mode)
     if (!mode && phrase() === proposal()) setPhrase('')
     if (mode && !phrase()) {
@@ -39,7 +43,7 @@ export function EntryForm() {
     e.preventDefault()
     if (busy()) return
     setBusy(true)
-    await joinRoom(creating(), phrase().trim(), name().trim())
+    setIssue(await joinRoom(creating(), phrase().trim(), name().trim()))
     setBusy(false)
   }
   return (
@@ -82,10 +86,18 @@ export function EntryForm() {
           </button>
         </div>
       </label>
+      <p className="issue" role="alert">
+        {issue()}
+      </p>
       <button className="primary" type="submit" disabled={busy()}>
         {creating() ? '部屋をつくる　→' : '部屋に入る　→'}
       </button>
-      <p className="note">名前と会話をAIに送ることがあります。本名は使わないでね。</p>
+      <p className="note">
+        AIの村人はAIモデルが演じます。名前と会話をAIに送ることがあるので、本名は使わないでね。
+        <button type="button" className="link" onClick={() => openDialog('promise')}>
+          おやくそく
+        </button>
+      </p>
     </form>
   )
 }
