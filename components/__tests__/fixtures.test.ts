@@ -61,3 +61,19 @@ it('prefers the final recap from the server over incomplete morning reports', ()
   v.log.push(line, { ...line, id: 101, text: v.result!.text })
   expect(nightStory(v)).toEqual([line])
 })
+
+it('separates days and labels only wolf and ghost messages', () => {
+  const v = fixture('day')
+  const text = 'ツキの言う通り'
+  v.log = (['public', 'private', 'wolves', 'ghosts'] as const).map((channel, i) => ({
+    ...v.log[0],
+    id: i,
+    day: i < 2 ? 1 : 2,
+    channel,
+    text,
+  }))
+  const entries = lines(v)
+  expect(entries.map((e) => e.divider)).toEqual(['1日目', '', '2日目', ''])
+  expect(entries.map((e) => e.label)).toEqual(['', '', '人狼', 'おばけ'])
+  expect(entries.every((e) => e.text === text)).toBe(true)
+})

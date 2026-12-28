@@ -1,5 +1,6 @@
 import { it, expect, vi, afterEach } from 'vitest'
 import { remaining, invite, key, connect, backoff } from './connection'
+import { CLOSE_REPLACED, CLOSE_FLOODING, CLOSE_SEAT_REMOVED } from '../shared/protocol'
 import { fixture } from '../components/fixtures'
 
 it('uses server time with local elapsed time and stops at zero', () => {
@@ -95,9 +96,9 @@ function network() {
   connect(seat, vi.fn(), status, vi.fn(), takeover)
   return { sockets, status, takeover, doc }
 }
-it('pauses on a normal server close until takeover is requested', () => {
+it('pauses on a replacement close until takeover is requested', () => {
   const { sockets, status, takeover, doc } = network()
-  sockets[0].close(1000)
+  sockets[0].close(CLOSE_REPLACED)
   expect(status).toHaveBeenLastCalledWith('別の画面で開いています')
   doc.dispatchEvent(new Event('visibilitychange'))
   window.dispatchEvent(new Event('online'))
@@ -135,3 +136,36 @@ it.each([{ message: '期限切れ' }, { ...seat, playerId: 'replacement' }, seat
     expect(status).toHaveBeenLastCalledWith(expect.stringContaining('ホーム'))
   },
 )
+
+it('waits ten seconds after flooding, including visibility and network changes', () => {
+  const { sockets, doc, status } = network()
+  sockets[0].close(CLOSE_FLOODING)
+  expect(status).toHaveBeenLastCalledWith(expect.stringContaining('ゆっくり'))
+  vi.advanceTimersByTime(4000)
+  doc.dispatchEvent(new Event('visibilitychange'))
+  window.dispatchEvent(new Event('online'))
+  vi.advanceTimersByTime(5999)
+  expect(sockets).toHaveLength(1)
+  vi.advanceTimersByTime(1)
+  expect(sockets).toHaveLength(2)
+})
+it.each([seat.token, 'new-token'])('stops retrying and only forgets the removed seat (%s)', (token) => {
+  const { sockets, doc, status, takeover } = network()
+  const id = key(seat.passphrase)
+  const local = new Map([[id, JSON.stringify({ ...seat, token })]])
+  const session = new Map([['jinro:current', id]])
+  vi.stubGlobal('localStorage', { getItem: local.get.bind(local), removeItem: local.delete.bind(local) })
+  vi.stubGlobal('sessionStorage', {
+    getItem: session.get.bind(session),
+    removeItem: session.delete.bind(session),
+  })
+  sockets[0].close(CLOSE_SEAT_REMOVED)
+  expect(status).toHaveBeenLastCalledWith(expect.stringContaining('席がなくなった'))
+  expect(local.has(id)).toBe(token !== seat.token)
+  expect(session.has('jinro:current')).toBe(false)
+  expect(takeover).not.toHaveBeenCalled()
+  window.dispatchEvent(new Event('online'))
+  doc.dispatchEvent(new Event('visibilitychange'))
+  vi.advanceTimersByTime(60000)
+  expect(sockets).toHaveLength(1)
+})

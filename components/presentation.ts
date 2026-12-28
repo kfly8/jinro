@@ -1,4 +1,4 @@
-import type { Phase, RoomView, ClientMessage, PlayerView } from '../shared/protocol'
+import type { Phase, RoomView, ClientMessage, PlayerView, LogEntry } from '../shared/protocol'
 export type Controls = { view: RoomView | null; send: (message: ClientMessage) => void }
 const directions: Record<Phase, string> = {
   lobby: '人数と役を決めて、みんなを招待しよう。',
@@ -25,14 +25,21 @@ export function instruction(v: RoomView) {
 }
 
 export const channels = { public: 'みんな', wolves: '人狼', private: '自分だけ', ghosts: 'おばけ' }
+function dayLabel(entry?: LogEntry) {
+  if (!entry) return ''
+  if (entry.phase === 'lobby') return '村の広場'
+  return entry.day ? entry.day + '日目' : '最初の夜'
+}
+
 // A change in visibility can renumber previously visible log entries.
 export function lines(view: RoomView | null) {
   return (
-    view?.log.map((entry) => ({
+    view?.log.map((entry, index) => ({
       ...entry,
       key: JSON.stringify([entry.id, entry.phase, entry.channel, entry.day, entry.from, entry.text]),
       speaker: view.players.find((p) => p.id === entry.from),
-      label: (entry.day ? entry.day + '日目' : '最初の夜') + ' ・ ' + channels[entry.channel],
+      divider: dayLabel(view.log[index - 1]) === dayLabel(entry) ? '' : dayLabel(entry),
+      label: entry.channel === 'wolves' || entry.channel === 'ghosts' ? channels[entry.channel] : '',
     })) ?? []
   )
 }

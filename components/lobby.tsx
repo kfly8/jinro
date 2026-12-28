@@ -5,7 +5,7 @@ import type { Controls } from '@/components/presentation'
 import { roles } from '@/components/roles'
 import { qrPath } from '@/components/qr'
 import { invite } from '../client/connection'
-import { preset } from '../client/settings'
+import { preset, resizeRoles } from '../client/settings'
 import { RoleArt } from './role-art'
 export function Lobby(props: Controls) {
   const [origin, setOrigin] = createSignal('')
@@ -30,7 +30,10 @@ export function Lobby(props: Controls) {
     const s = settings()
     if (s) change({ roles: { ...s.roles, [id]: n } })
   }
-  const resize = (n: number) => change({ seats: n, roles: preset(n) })
+  const resize = (n: number) => {
+    const current = settings()
+    if (current) change({ seats: n, roles: resizeRoles(current, n) })
+  }
   createEffect(() => {
     url()
     setCopied('')

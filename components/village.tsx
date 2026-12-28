@@ -1,5 +1,5 @@
 'use client'
-import { createSignal, createEffect, onMount } from '@barefootjs/client'
+import { createSignal, createMemo, createEffect, onMount } from '@barefootjs/client'
 import type { RoomView, ClientMessage, Phase, RoleId } from '../shared/protocol'
 import { ROLE_IDS } from '../shared/protocol'
 import { connect } from '../client/connection'
@@ -26,6 +26,11 @@ import { Roster } from './roster'
 export function Village(props: { preview: boolean }) {
   const [view, setView] = createSignal<RoomView | null>(null)
   const [members, setMembers] = createSignal(false)
+  const rosterMode = createMemo(() => {
+    const current = view()?.phase
+    if (!current || !['day', 'night', 'vote', 'runoff', 'hunter'].includes(current)) return 'inline'
+    return members() ? 'open' : 'closed'
+  })
   const [issue, setIssue] = createSignal('')
   const [status, setStatus] = createSignal('')
   const [other, setOther] = createSignal(false)
@@ -57,11 +62,22 @@ export function Village(props: { preview: boolean }) {
       return
     }
     try {
-      dispatch = connect(storedSeat(), setView, setStatus, setIssue, (retry) => {
-        closeDialog('secret')
-        resume = retry
-        setOther(true)
-      })
+      dispatch = connect(
+        storedSeat(),
+        setView,
+        setStatus,
+        setIssue,
+        (retry) => {
+          closeDialog('secret')
+          resume = retry
+          setOther(true)
+        },
+        () => {
+          document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((dialog) => dialog.close())
+          setView(null)
+          setIssue('')
+        },
+      )
     } catch {
       setStatus('ホームから部屋に入り直してね。')
     }
@@ -151,9 +167,9 @@ export function Village(props: { preview: boolean }) {
           <a href="/">ホームへ</a>
         </div>
       )}
-      <main id="stage" hidden={!view()} data-members={members() ? 'open' : 'closed'}>
+      <main id="stage" hidden={!view()} data-members={rosterMode()}>
         <button className="members" aria-expanded={members()} onClick={() => setMembers(!members())}>
-          {members() ? '会話へ戻る' : '名簿'}
+          {members() ? '戻る' : '名簿'}
         </button>
         <Celebration view={view()} />
         <Instruction view={view()} />

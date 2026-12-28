@@ -3,7 +3,6 @@ import { createMemo, createEffect } from '@barefootjs/client'
 import type { RoomView } from '../shared/protocol'
 import { lines } from '@/components/presentation'
 import { Avatar } from './avatar'
-import { MarkedText } from './marked-text'
 export function ChatLog(props: { view: RoomView | null }) {
   const entries = createMemo(() => lines(props.view))
   let pinned = true
@@ -29,15 +28,16 @@ export function ChatLog(props: { view: RoomView | null }) {
       onScroll={remember}
     >
       {entries().map((entry) => (
-        <article key={entry.key} className={'message ' + entry.channel}>
-          {entry.speaker && <Avatar person={entry.speaker} />}
-          <div>
-            <small>{entry.label}</small>
+        <div key={entry.key}>
+          {entry.divider && <h3 className="day-divider">{entry.divider}</h3>}
+          <article className={'message ' + entry.channel}>
+            {entry.speaker && <Avatar person={entry.speaker} />}
             <div>
-              <MarkedText text={entry.text} players={props.view?.players ?? []} />
+              {entry.label && <small>{entry.label}</small>}
+              <div>{entry.text}</div>
             </div>
-          </div>
-        </article>
+          </article>
+        </div>
       ))}
     </section>
   )
