@@ -394,7 +394,7 @@ function message(s: State, p: Player, m: ClientMessage, c: Clock) {
       log(s, m.text, 'chat', p.id, m.channel)
       return
     case 'claim': {
-      requireValid(s.phase === 'day' && p.alive)
+      requireValid(prompts(s, p).some((a) => a.type === 'claim'))
       let text = names[m.role] + 'です'
       if (m.result) {
         requireValid(m.role === 'seer' || m.role === 'medium')

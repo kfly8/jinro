@@ -1,6 +1,6 @@
 import * as fc from 'fast-check'
 import { expect, it } from 'vitest'
-import { deadline, Invalid, npcNames, step, winner } from '../engine/game'
+import { deadline, Invalid, npcNames, step } from '../engine/game'
 import { project } from '../engine/project'
 import { humans, lobby, living, seat, settingsErrors, type State } from '../engine/state'
 import {
@@ -123,11 +123,14 @@ it('asks nothing of a player who has not seen their role card, and then leaves t
           if (seen.has(id)) continue
           expect(view.prompts.filter((a) => a.type !== 'confirmRole')).toEqual([])
           expect(view.chat.filter((c) => c !== 'ghosts')).toEqual([])
+          expect(() =>
+            step(s, { type: 'message', id, message: { type: 'claim', role: 'seer' } }, { now, random: () => 0 }),
+          ).toThrow(Invalid)
         }
         if (!before || before.phase !== s.phase || before.serial !== s.serial) return
         for (const [id, view] of views(s, now)) {
           const late = project(before, id, now).prompts.some((a) => a.type === 'confirmRole')
-          if (late && view.prompts.some((a) => a.type === 'target' || a.type === 'vote'))
+          if (late && view.prompts.some((a) => ['target', 'vote', 'sleep'].includes(a.type)))
             expect(s.endsAt! - now).toBeGreaterThanOrEqual(30000)
         }
       })
@@ -204,8 +207,16 @@ it('only moves forward and always reaches an end with the right winner', async (
         order(s, now, null, before)
       }
       expect(s.phase).toBe('ended')
-      const jester = s.players.find((p) => p.role === 'jester' && p.left?.cause === 'exiled')
-      expect(s.result!.winner).toBe(jester && s.lastVote?.exiled === jester.id ? 'jester' : winner(s))
+      const exiled = s.players.find((p) => p.id === s.lastVote?.exiled)
+      const alive = (role: RoleId) => living(s).filter((p) => p.role === role).length
+      const wolves = alive('werewolf')
+      const won = s.result!.winner
+      if (won === 'jester') expect(exiled?.role).toBe('jester')
+      else {
+        expect(won).toBe(alive('fox') ? 'fox' : wolves ? 'wolves' : 'village')
+        // Nobody wins while the village still outnumbers the wolves.
+        if (wolves) expect(wolves).toBeGreaterThanOrEqual(living(s).length - alive('fox') - wolves)
+      }
       expect(s.players).toHaveLength(s.settings.seats)
       expect(new Set(s.players.map((p) => p.name)).size).toBe(s.settings.seats)
       expect(living(s).length).toBeLessThanOrEqual(s.settings.seats)
