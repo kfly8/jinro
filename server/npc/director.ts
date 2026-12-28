@@ -114,7 +114,7 @@ export function begin(r: Session, c: Clock) {
   const preferred = pool.find((p) => p.id === r.preferred)
   const greeted = r.greeted ?? []
   const greeters = !preferred && r.state.day === 1 && greeted.length < 2
-    ? pool.filter((p) => personas[p.avatar].greets && !greeted.includes(p.id))
+    ? pool.filter((p) => personas[p.avatar].greets && !greeted.includes(p.id) && !r.counts[p.id])
     : []
   const p = preferred ?? pick(greeters.length ? greeters : pool, c.random)
   r.preferred = undefined

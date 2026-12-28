@@ -613,10 +613,25 @@ it.each([
   ['……村人だ……', false],
   ['……占い師だ…', false],
   ['わしは占い師じゃな。', false],
+  ['……村人だなあ。', false],
   ['人狼さがしを始めよう！', true],
   ['わしは人狼じゃ。', false],
   ['わしは人狼じゃないぞ。', true],
   ['わしは人狼じゃありませんぞ。', true],
 ])('tells a role claim from a denial: %s', (say, allowed) => {
   expect(!!check(JSON.stringify({ say, suspect: '' }), mind(setup()), { kind: 'defend' })).toBe(allowed)
+})
+it.each(['werewolf', 'madman'] as const)('lets an accused %s bluff on its second turn, once', (role) => {
+  const s = report(setup(role), '1', '0', true)
+  expect(intent(mind(s), zero, true)).toMatchObject({ kind: 'doubt' })
+  s.log.push({ id: 900, phase: 'day', day: s.day, kind: 'chat', from: '0', text: 'ちがうよ', channel: 'public' })
+  expect(intent(mind(s), zero, true)).toMatchObject({ kind: 'claim', role: 'seer' })
+  s.claims.push({ from: '0', day: s.day, role: 'seer', result: { playerId: '2', isWolf: false } })
+  expect(intent(mind(s), zero, true).kind).not.toBe('claim')
+})
+it('does not introduce an NPC that has already spoken', () => {
+  const r = session()
+  r.state.players.forEach((p) => (p.avatar = p.id === '0' ? 1 : 2))
+  r.counts = { 0: 1 }
+  expect(begin(r, clock)!.i.kind).not.toBe('hello')
 })

@@ -114,7 +114,7 @@ const selfClaim = new RegExp(
 const bareClaim = new RegExp(
   '(?:^|[、。！!？?.♪])(?:実は|本物の)?' +
     roleWord +
-    '(?:です|でした|だよ|だぞ|だぜ|なの|なんだ|じゃ(?!な[いかく]|あり)|であります|さ(?=$|[。！!.、♪])|だ(?=$|[。！!.♪]))(?!か|よね|と思|としたら)',
+    '(?:です|でした|だよ|だぞ|だぜ|だな|だねえ|なの|なんだ|じゃ(?!な[いかく]|あり)|であります|さ(?=$|[。！!.、♪])|だ(?=$|[。！!.♪]))(?!か|よね|と思|としたら)',
 )
 // Keep じゃ (affirmative) separate from じゃない and other negatives.
 const affirmative = new Set([

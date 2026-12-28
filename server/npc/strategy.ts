@@ -173,7 +173,11 @@ export function intent(m: Mind, random: Random, second: boolean): Intent {
   if (!others.length) return { kind: 'greet' }
   const accuser = others.find((p) => m.claims.some((c) => c.from === p.id && exposesPack(m, c)))
   if (accuser && !second) return { kind: 'doubt', name: accuser.name }
-  if (!second && (role === 'werewolf' || role === 'madman') && (self.claim === 'seer' || random() < 0.22)) {
+  // An accused seer reports after defending itself, so an accused bluffer must be able to as well.
+  const mayBluff =
+    !second ||
+    (accusations.some((c) => c.day === v.day) && !m.claims.some((c) => c.day === v.day && c.from === self.id))
+  if (mayBluff && (role === 'werewolf' || role === 'madman') && (self.claim === 'seer' || random() < 0.22)) {
     const reports = m.claims.filter((c) => c.from === self.id && c.result)
     const fresh = others.filter((p) => !reports.some((c) => c.result?.playerId === p.id))
     if (fresh.length) {
