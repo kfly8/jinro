@@ -107,7 +107,7 @@ class Mixer {
     this.track = undefined
   }
 
-  play(view: RoomView, events: ReturnType<typeof soundEvents>) {
+  play(view: RoomView | null, events: ReturnType<typeof soundEvents>) {
     const now = this.ctx.currentTime
     let duck = 0
     // A stopped clock would save the cues up and play them all at once later.
@@ -119,9 +119,10 @@ class Mixer {
       this.player.cue(cue, this.effects, now)
       duck = Math.max(duck, duration[cue] ?? 0)
     }
-    const delay = view.phase === 'ended' ? duck : 0
+    const delay = view?.phase === 'ended' ? duck : 0
     if (events.tune !== (this.track?.name ?? null)) {
-      this.stop(1)
+      // A stopped clock would keep the old tune for a fade during the next one.
+      this.stop(this.ctx.state === 'running' ? 1 : 0)
       if (events.tune) {
         const bus = this.player.bus(0.6, 0.25)
         const start = now + delay
@@ -140,7 +141,14 @@ class Mixer {
   }
 }
 
-export function createAudio() {
+// On an iPhone, Web Audio follows the silent switch unless the page asks for playback.
+function ignoreSilentSwitch(on: boolean) {
+  const session = (navigator as { audioSession?: { type: string } }).audioSession
+  if (session) session.type = on ? 'playback' : 'auto'
+}
+
+// `idle` is the tune of a page without a room.
+export function createAudio(idle: Tune | null = null) {
   let ctx: AudioContext | undefined
   let mixer: Mixer | undefined
   let view: RoomView | null = null
@@ -171,9 +179,9 @@ export function createAudio() {
   }
 
   function advance() {
-    if (!view || !mixer || document.hidden) return
+    if (!mixer || document.hidden) return
     mixer.loop()
-    if (view.endsAt === null) return
+    if (!view || view.endsAt === null) return
     const next = { ...view, now: performance.now() + clockOffset }
     if (seconds(next) < seconds(view)) {
       const events = soundEvents(view, next)
@@ -183,17 +191,21 @@ export function createAudio() {
   }
 
   function sync(previous: RoomView | null) {
-    if (!ctx) return
-    if (!enabled || !view || document.hidden) {
+    if (!enabled || !(view || idle) || document.hidden) {
       clearInterval(timer)
       timer = undefined
       // Also when hidden: the paused clock would keep the rest of a cue for a later phase.
       mixer?.stop()
+      if (ctx && !enabled) ignoreSilentSwitch(false)
       return
     }
-    if (!previous) view = { ...view, now: performance.now() + clockOffset }
+    // Try without waiting for a gesture: browsers may allow it after the tap that led here.
+    ctx ??= new AudioContext()
+    resume()
+    ignoreSilentSwitch(true)
+    if (!previous && view) view = { ...view, now: performance.now() + clockOffset }
     mixer ??= new Mixer(ctx)
-    mixer.play(view, soundEvents(previous, view))
+    mixer.play(view, view ? soundEvents(previous, view) : { tune: idle, cues: [] })
     timer ??= setInterval(() => safely(advance), 200)
   }
 
@@ -203,21 +215,13 @@ export function createAudio() {
   }
 
   function gesture() {
-    if (document.hidden) return
-    safely(() => {
-      if (ctx) return resume()
-      ctx = new AudioContext()
-      resume()
-      sync(null)
-    })
+    if (enabled && !document.hidden) safely(resume)
   }
 
   function visibility() {
     safely(() => {
-      if (!ctx) return
-      if (!document.hidden) resume()
       sync(null)
-      if (document.hidden) void ctx.suspend().catch(() => {})
+      if (document.hidden) void ctx?.suspend().catch(() => {})
     })
   }
 
@@ -234,7 +238,6 @@ export function createAudio() {
       document.removeEventListener('visibilitychange', visibility)
       close()
     },
-    gesture,
     update(next: RoomView | null, on: boolean) {
       const previous = enabled ? view : null
       enabled = on

@@ -50,7 +50,7 @@ role 30 s, night 60 s, morning 8 s, day as set, vote 45 s, runoff 30 s, verdict 
 
 ## Sound
 
-Web Audio synthesizes music and effects locally without audio files. Sound starts after a gesture and defaults to the host only. The 「音」 toggle saves a device preference that overrides host changes.
+Web Audio synthesizes music and effects locally without audio files. Sound starts as soon as the browser allows it, at the latest at the first tap, and defaults to the host only. When on, it also plays on the top page and while an iPhone's silent switch is on. The 「音」 toggle saves a device preference that overrides host changes.
 
 Phones may share a table. Only public events can make a sound, and the sender hears no notification for their own message. Roles, private results, night actions, wolf and ghost chat, choices and readiness must never affect sound. The first view after loading or reconnecting starts music without replaying cues.
 
