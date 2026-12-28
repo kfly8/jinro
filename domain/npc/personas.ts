@@ -1,4 +1,4 @@
-import type { Intent } from './strategy'
+import type { Intent } from './mind'
 
 // One entry per avatar, in avatar order. The way of speaking follows the picture in components/woodcuts.ts.
 export interface Persona {
