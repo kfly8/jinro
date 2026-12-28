@@ -23,7 +23,7 @@ export function ChatLog(props: { view: RoomView | null }) {
           e.kind === 'system' &&
           (e.phase === 'hunter' || (v.phase === 'verdict' && e.phase === 'verdict'))
         )
-      return e.channel !== 'wolves' || !v.you.alive
+      return e.channel !== 'wolves' || !v.you.alive || v.phase === 'ended'
     })
     return lines({ ...v, log })
   })
