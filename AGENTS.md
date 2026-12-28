@@ -12,10 +12,13 @@ A web werewolf ("人狼") game for one family: children aged 10+ and adults, pla
 - `shared/protocol.ts` — browser contract composed from domain types.
 - `server/` — Durable Objects, storage, sockets, alarms, Workers AI and budget.
 - `components/`, `client/` — browser UI. Use shared and domain code only for game data. `public/` holds static files.
+- `routes/` — HTTP handlers. `zero/server.ts` supplies the Worker factory and `zero/shared.ts` supplies typed client paths.
 - `server.tsx` — Worker entrypoint (Hono). `cloudflare.config.ts` — Worker config, used through the `cf` CLI.
 
 ## Rules
 
+- Default-export `defineHandler(...middleware, handler)` in each route. Keep shared middleware outside `routes/`. Use `routeOf` for client API calls.
+- Run `npm run build` after route changes and commit `route-table.gen.ts`.
 - Keep domain and application pure. Pass in time, randomness and IDs.
 - Extend `Game` and `GamePlayer` in the application. Preserve the stored JSON shape across deployments.
 - Code comments and docs are in English. Every string a player sees is in Japanese.

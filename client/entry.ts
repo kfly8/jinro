@@ -1,3 +1,4 @@
+import { routeOf } from '../zero/shared'
 import { MAX_SEATS, type JoinRequest, type JoinResponse, type ApiError } from '../shared/protocol'
 
 import { profile, rememberChoice } from './storage'
@@ -5,7 +6,7 @@ import { key } from './connection'
 
 export async function suggest() {
   try {
-    const res = await fetch('/api/passphrase')
+    const res = await fetch(routeOf('GET /api/passphrase'))
     if (!res.ok) throw Error()
     return ((await res.json()) as { passphrase: string }).passphrase
   } catch {
@@ -32,7 +33,7 @@ export async function joinRoom(creating: boolean, passphrase: string, name: stri
       ? null
       : JSON.parse(localStorage.getItem(key(passphrase)) || 'null')
     async function submit(body: JoinRequest) {
-      const res = await fetch(creating ? '/api/rooms' : '/api/rooms/join', {
+      const res = await fetch(creating ? routeOf('POST /api/rooms') : routeOf('POST /api/rooms/join'), {
         method: 'POST',
         // Keep Origin on same-origin POSTs despite the page's no-referrer policy.
         referrerPolicy: 'strict-origin',

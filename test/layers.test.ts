@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { sources } from './sources'
+import { readFileSync } from 'node:fs'
 import { dirname, join, normalize } from 'node:path'
 import ts from 'typescript'
 import { expect, it } from 'vitest'
@@ -8,20 +9,13 @@ const layers: Record<string, string[]> = {
   shared: ['shared', 'domain'],
   application: ['application', 'domain', 'shared'],
   server: ['server', 'application', 'shared'],
-  'server.tsx': ['server', 'application', 'shared', 'pages'],
+  'server.tsx': ['server', 'routes', 'route-table.gen', 'zero'],
+  'route-table.gen.ts': ['routes'],
+  routes: ['zero', 'server', 'application', 'shared', 'pages', 'renderer'],
+  zero: ['route-table.gen'],
   'pages.tsx': ['components', 'renderer', 'shared', 'domain'],
-  client: ['client', 'components', 'shared', 'domain'],
+  client: ['zero', 'client', 'components', 'shared', 'domain'],
   components: ['components', 'client', 'shared', 'domain'],
-}
-
-function* sources(dir: string): Generator<string> {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const path = join(dir, entry.name)
-    if (entry.isDirectory()) {
-      if (!['node_modules', 'dist', 'public', 'test', '__tests__'].includes(entry.name) && !entry.name.startsWith('.'))
-        yield* sources(path)
-    } else if (/\.[cm]?[jt]sx?$/.test(path) && !/\.(test|spec)\./.test(path)) yield path
-  }
 }
 
 function target(file: string, specifier: string) {
@@ -50,4 +44,15 @@ it('keeps imports within layer boundaries and both rules and room logic pure', (
     }
   }
   expect(errors).toEqual([])
+})
+
+it('restricts route and Worker imports even in files outside the named layers', () => {
+  for (const file of sources('.')) {
+    const { importedFiles } = ts.preProcessFile(readFileSync(file, 'utf8'), true, true)
+    for (const { fileName } of importedFiles) {
+      const path = fileName.startsWith('.') ? join(dirname(file), fileName) : normalize(fileName.replace(/^@\//, ''))
+      if (path.startsWith('routes/')) expect(['server.tsx', 'route-table.gen.ts'], file).toContain(file)
+      if (/^zero\/server(?:\.|$)/.test(path)) expect(file).toMatch(/^(server\.tsx$|routes\/)/)
+    }
+  }
 })

@@ -120,6 +120,8 @@ When the AI limit is reached the game goes on with built-in lines until it ends 
 
 ## Architecture
 
+Hono mounts the generated table from `routes/`. The filename gives the method and path (`api/rooms/index.post.ts` → `POST /api/rooms`, `[name]` → `:name`). The browser imports only the key type through `routeOf`. Room creation reserves one budget slot for up to three attempts and releases it only on definite failure.
+
 - `domain/` owns game rules, visibility and NPC reasoning. NPCs reason from a minimal view that `RoomView` satisfies.
 - `application/` manages rooms, projects each player's view, directs NPCs and checks speech. Both layers are pure. The server supplies time, randomness and IDs.
 - Room state extends `Game` and `GamePlayer` in place so a running room keeps the same JSON keys and nesting across deployments.
