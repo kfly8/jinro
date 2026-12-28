@@ -15,7 +15,7 @@ const missing = '候補を読みこめませんでした。合言葉は部屋を
 export function EntryForm() {
   const [creating, setCreating] = createSignal(true)
   const [busy, setBusy] = createSignal(false)
-  const [words, setWords] = createSignal(['', '', ''])
+  const [words, setWords] = createSignal<string[]>(['', '', ''])
   const [proposal, setProposal] = createSignal('')
   const [name, setName] = createSignal('')
   const [avatar, setAvatar] = createSignal(0)
@@ -57,6 +57,8 @@ export function EntryForm() {
     const saved = initialProfile()
     setName(saved.name)
     setAvatar(saved.avatar)
+    // The JSX types lack this attribute. It labels the phone's Enter key 「次へ」.
+    for (const i of [0, 1]) document.getElementById('word-' + i)?.setAttribute('enterkeyhint', 'next')
     window.addEventListener('hashchange', fill)
     fill()
   })
@@ -149,8 +151,6 @@ export function EntryForm() {
               required
               maxlength={PASSPHRASE_MAX}
               autocomplete="off"
-              autocapitalize="off"
-              enterkeyhint={i < 2 ? 'next' : 'go'}
               value={words()[i]}
               onInput={(e) => {
                 // Splitting in the middle of a conversion would break the keyboard's own text.
