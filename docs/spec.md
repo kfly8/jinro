@@ -59,6 +59,13 @@ Code decides, the model only speaks.
 
 Chosen on 2026-12-28 because it was the most natural of the cheap models in a comparison with this game's prompt (about 4 neurons per line), costs $0.10 / $0.30 per million tokens, and is under Apache 2.0, which does not forbid use by minors.
 
+### Notices to players
+
+Cloudflare's AI Services Acceptable Use Policy allows this use, and asks for two things that the UI must have:
+
+- AI players carry a visible 「AI」 mark wherever their name appears, in addition to a note on the top page that they are played by an AI model.
+- The top page links to 「おやくそく」: be kind, do not write real names, addresses or other personal information, do not try to make the AI say harmful things, AI players can be wrong, and what is sent where and when it is deleted.
+
 ## Limits
 
 One `BudgetGuard` Durable Object (named `global`) keeps the counters. A caller reserves before a model call and settles with the real cost after it; an unsettled reservation counts as spent.
