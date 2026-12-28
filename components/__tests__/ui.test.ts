@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { renderToTest } from '@barefootjs/test'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
+import { promiseDialog } from '../dialogs'
 
 function compile(name: string) {
   const file = resolve(__dirname, '..', name + '.tsx')
@@ -55,4 +56,53 @@ it('keeps the draft and claim independent of game snapshots', () => {
   const claim = compile('claim-dialog')
   expect(claim.signals).toEqual(expect.arrayContaining(['role', 'target', 'wolf']))
   expect(claim.find({ tag: 'select' })).toBeNull()
+})
+
+it('shows four promises and a collapsible note for adults', () => {
+  const guide = compile('guide')
+  expect(guide.findAll({ tag: 'li' })).toHaveLength(4)
+  expect(guide.find({ tag: 'details' })).toBeTruthy()
+  expect(guide.find({ tag: 'summary' })).toBeTruthy()
+})
+
+it('keeps the promise through phase changes and reconnects until accepted', () => {
+  const button = { focus: vi.fn(), onclick: () => {} }
+  const dialog = {
+    open: false,
+    querySelector: () => button,
+    showModal() { this.open = true },
+    close() { this.open = false },
+    oncancel: (_event: Event) => {},
+    onclose: () => {},
+  }
+  vi.stubGlobal('document', { querySelector: () => dialog })
+  try {
+    const sync = promiseDialog()
+    sync('lobby')
+    expect(dialog.open).toBe(false)
+    sync('role')
+    expect(dialog.open).toBe(true)
+    expect(button.focus).toHaveBeenCalledOnce()
+    const cancel = new Event('cancel', { cancelable: true })
+    dialog.oncancel(cancel)
+    expect(cancel.defaultPrevented).toBe(true)
+    sync('night')
+    expect(dialog.open).toBe(true)
+    dialog.close()
+    dialog.onclose()
+    expect(dialog.open).toBe(true)
+    dialog.close()
+    sync('night')
+    expect(dialog.open).toBe(true)
+    sync('ended')
+    expect(dialog.open).toBe(false)
+    sync('day')
+    expect(dialog.open).toBe(true)
+    button.onclick()
+    expect(dialog.open).toBe(false)
+    sync('role')
+    expect(dialog.open).toBe(false)
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

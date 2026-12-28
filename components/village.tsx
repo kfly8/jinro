@@ -7,7 +7,7 @@ import { storedSeat } from '../client/storage'
 import { fixture, phases } from '@/components/fixtures'
 import { roles } from '@/components/roles'
 import { Toolbar } from './toolbar'
-import { closeDialog, openDialog } from '@/components/dialogs'
+import { closeDialog, openDialog, promiseDialog } from '@/components/dialogs'
 import { RoomHeader } from './room-header'
 import { Instruction } from './instruction'
 import { Choices } from './choices'
@@ -37,6 +37,7 @@ export function Village(props: { preview: boolean }) {
   const [phase, setPhase] = createSignal<Phase>('lobby')
   const [role, setRole] = createSignal<RoleId>('seer')
   const [ghost, setGhost] = createSignal(false)
+  let syncPromise = (_phase: Phase) => {}
   let resume = () => {}
   let dispatch = (_message: ClientMessage) => {
     setStatus('見本のため操作は保存されません。')
@@ -55,6 +56,7 @@ export function Village(props: { preview: boolean }) {
     window.visualViewport?.addEventListener('scroll', adjust)
     if (props.preview) {
       const q = new URLSearchParams(location.search)
+      if (q.has('promise')) syncPromise = promiseDialog()
       const p = q.get('phase') ?? 'lobby'
       if (Object.hasOwn(phases, p)) setPhase(p as Phase)
       setRole(ROLE_IDS.find((r) => r === q.get('role')) ?? (p === 'hunter' ? 'hunter' : 'seer'))
@@ -62,8 +64,10 @@ export function Village(props: { preview: boolean }) {
       return
     }
     try {
+      const seat = storedSeat()
+      syncPromise = promiseDialog(seat.roomId)
       dispatch = connect(
-        storedSeat(),
+        seat,
         setView,
         setStatus,
         setIssue,
@@ -85,7 +89,9 @@ export function Village(props: { preview: boolean }) {
   let scene = ''
   createEffect(() => {
     const next = view()?.phase
-    if (!next || scene === next) return
+    if (!next) return
+    syncPromise(next)
+    if (scene === next) return
     scene = next
     setMembers(false)
     setIssue('')
