@@ -136,14 +136,15 @@ export type ServerMessage =
   | { type: 'error'; code: ErrorCode; message: string }
 
 export type ErrorCode =
-  | 'not_found' | 'already_exists' | 'invalid' | 'full' | 'in_progress' | 'rate_limited' | 'forbidden' | 'closed'
+  | 'not_found' | 'invalid' | 'full' | 'in_progress' | 'rate_limited' | 'forbidden' | 'closed' | 'unavailable'
 
 // HTTP
-// POST /api/rooms        JoinRequest -> JoinResponse | ApiError   create a room (you become the host)
+// POST /api/rooms        JoinRequest -> JoinResponse | ApiError   create as host with a generated passphrase
 // POST /api/rooms/join   JoinRequest -> JoinResponse | ApiError   join; with a valid token, take the same seat again
-// GET  /api/passphrase   -> { passphrase: string }                a fresh suggestion, e.g. "あおい・きつね・いど"
+// GET  /api/passphrase   -> { passphrase: string }                a fresh suggestion, e.g. "あさひ・きつね・うみ"
 // GET  /api/socket?room=<roomId>   WebSocket; the token goes in Sec-WebSocket-Protocol: "jinro", "<token>"
 export interface JoinRequest {
+  /** On creation, send the suggestion or an empty string. Only an unused, exact suggestion is kept. */
   passphrase: string
   name: string
   /** From an earlier JoinResponse for the same passphrase (kept in localStorage). */
@@ -153,6 +154,7 @@ export interface JoinResponse {
   roomId: string
   playerId: string
   token: string
+  /** The actual room passphrase, which may differ from the suggestion. */
   passphrase: string
 }
 export interface ApiError {

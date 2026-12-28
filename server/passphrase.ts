@@ -33,6 +33,13 @@ const words = `
 `
   .trim()
   .split(/\s+/)
+
+export function isSuggestion(value: unknown) {
+  if (typeof value !== 'string') return false
+  const parts = value.split('・')
+  return parts.length === 3 && parts.every((word) => words.includes(word))
+}
+
 export function suggest() {
   return Array.from(crypto.getRandomValues(new Uint32Array(3)), (n) => words[n % words.length]).join('・')
 }

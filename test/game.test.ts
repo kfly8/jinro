@@ -115,6 +115,19 @@ describe('votes and resolution', () => {
     expect(tick(s, 60000).players[1].isHost).toBe(true)
   })
 })
+it('refuses lobby chat and allows public chat during the day and after the game', () => {
+  const s = game('villager', 'werewolf', 'villager')
+  const chat = { type: 'chat', channel: 'public', text: 'やあ' } as const
+  s.phase = 'lobby'
+  expect(project(s, '0', 0).chat).toEqual([])
+  expect(() => act(s, 0, chat)).toThrow(Invalid)
+  for (const phase of ['day', 'ended'] as const) {
+    s.phase = phase
+    expect(project(s, '0', 0).chat).toEqual(['public'])
+    expect(act(s, 0, chat).log.at(-1)?.text).toBe(chat.text)
+  }
+})
+
 it('makes a secret action or chat invisible, even in log ids and readiness', () => {
   const s = game('werewolf', 'werewolf', 'madman', 'seer', 'villager', 'villager', 'villager')
   s.players[6].alive = false

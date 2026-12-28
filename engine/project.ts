@@ -46,7 +46,8 @@ export function prompts(s: State, p: Player): ActionPrompt[] {
   }
 }
 export function channels(s: State, p: Player): RoomView['chat'] {
-  if (s.phase === 'ended' || s.phase === 'lobby') return ['public']
+  if (s.phase === 'lobby') return []
+  if (s.phase === 'ended') return ['public']
   if (!p.alive) return ['ghosts']
   if (s.phase === 'night' && p.role === 'werewolf') return ['wolves']
   return s.phase === 'day' ? ['public'] : []

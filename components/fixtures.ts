@@ -91,7 +91,7 @@ export function fixture(phase: Phase, role: RoleId = 'seer', ghost = false, now 
     chat:
       left && playing
         ? ['ghosts']
-        : phase === 'day' || before || ended
+        : phase === 'day' || ended
           ? ['public']
           : phase === 'night' && role === 'werewolf'
             ? ['wolves']

@@ -116,11 +116,11 @@ export class GameRoom extends DurableObject<{ AI: Ai }> {
       Math.min(check, r.expires, deadline(r.state), r.next ?? Infinity, r.pending?.expires ?? Infinity),
     )
   }
-  async enter(input: JoinRequest, create: boolean): Promise<JoinResponse | ApiError> {
+  async enter(input: JoinRequest, create: boolean): Promise<JoinResponse | ApiError | null> {
     const c = clock()
     let r = this.load(c.now)
     if (create) {
-      if (r) return { error: 'already_exists', message: 'この合言葉は使われています' }
+      if (r) return null
       r = { tokens: {}, state: lobby(input.passphrase), expires: 0, game: '', counts: {}, hints: {} }
     }
     if (!r) return { error: 'not_found', message: '部屋が見つかりません' }
