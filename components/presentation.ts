@@ -1,5 +1,5 @@
 import { roles } from './roles'
-import type { Phase, RoomView, ClientMessage, PlayerView, LogEntry } from '../shared/protocol'
+import type { Phase, RoleId, RoomView, ClientMessage, PlayerView, LogEntry } from '../shared/protocol'
 export type Controls = { view: RoomView | null; send: (message: ClientMessage) => void }
 const directions: Record<Phase, string> = {
   lobby: '人数と役を決めて、みんなを招待しよう。',
@@ -38,13 +38,22 @@ export function focused(v: RoomView | null) {
       v.prompts.some((p) => p.type === 'target'))
   )
 }
-export function instruction(v: RoomView) {
-  if (
+const firstNight: Partial<Record<RoleId, string>> = {
+  werewolf: '最初の夜は、まだおそえないよ',
+  seer: '占いは明日の夜からだよ',
+  knight: '守れるのは明日の夜からだよ',
+}
+
+function waitingForOthers(v: RoomView) {
+  return (
     v.you.alive &&
     ['role', 'morning', 'verdict', 'day'].includes(v.phase) &&
     v.players.find((p) => p.id === v.you.id)?.ready
   )
-    return 'みんなを待っているよ'
+}
+
+export function instruction(v: RoomView) {
+  if (waitingForOthers(v)) return 'みんなを待っているよ'
   if (stage(v) === 'role') return directions.role
   const p = v.prompts.find((p) => p.type === 'target')
   const role = v.you.role
@@ -54,10 +63,8 @@ export function instruction(v: RoomView) {
   if (v.phase === 'hunter') return directions.hunter
   if (v.phase !== 'ended' && !v.you.alive) return 'おばけになって、村を見守ろう。'
   if (v.phase === 'night') {
-    if (!v.day && role === 'werewolf') return prefix + '最初の夜は、まだおそえないよ'
-    if (!v.day && role === 'seer') return prefix + '占いは明日の夜からだよ'
-    if (!v.day && role === 'knight') return prefix + '守れるのは明日の夜からだよ'
-    return prefix + '今夜はおやすみ'
+    const message = !v.day && role ? firstNight[role] : undefined
+    return prefix + (message ?? '今夜はおやすみ')
   }
   return directions[v.phase]
 }

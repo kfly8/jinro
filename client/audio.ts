@@ -46,22 +46,32 @@ function hasMessage(prev: RoomView, next: RoomView) {
     )
 }
 
-export function soundEvents(prev: RoomView | null, next: RoomView) {
+function countdownTick(prev: RoomView, next: RoomView) {
+  if (!['day', 'vote', 'runoff'].includes(next.phase)) return false
+  const left = seconds(next)
+  return left > 0 && left <= 10 && left < seconds(prev)
+}
+
+function humans(view: RoomView) {
+  return view.players.filter((p) => !p.isNpc).length
+}
+
+function publicCues(prev: RoomView | null, next: RoomView): Cue[] {
+  if (!prev) return []
   const phase = next.phase
-  const play: Cue[] = []
-  if (prev && prev.phase !== phase) {
+  if (prev.phase !== phase) {
     const cue = phase === 'ended' ? next.result?.winner : cues[phase]
-    if (cue) play.push(cue)
-  } else if (prev) {
-    const humans = (v: RoomView) => v.players.filter((p) => !p.isNpc).length
-    if (phase === 'lobby' && humans(next) > humans(prev)) play.push('knock')
-    if (phase === 'day' && prev.log !== next.log && hasMessage(prev, next)) play.push('message')
-    const left = seconds(next)
-    if (['day', 'vote', 'runoff'].includes(phase) && left > 0 && left <= 10 && left < seconds(prev)) {
-      play.push('tick')
-    }
+    return cue ? [cue] : []
   }
-  return { tune: tunes[phase], cues: play }
+  const play: Cue[] = []
+  if (phase === 'lobby' && humans(next) > humans(prev)) play.push('knock')
+  if (phase === 'day' && prev.log !== next.log && hasMessage(prev, next)) play.push('message')
+  if (countdownTick(prev, next)) play.push('tick')
+  return play
+}
+
+export function soundEvents(prev: RoomView | null, next: RoomView) {
+  return { tune: tunes[next.phase], cues: publicCues(prev, next) }
 }
 
 const duration: Partial<Record<Cue, number>> = {
@@ -107,11 +117,11 @@ class Mixer {
     this.track = undefined
   }
 
-  play(view: RoomView | null, events: ReturnType<typeof soundEvents>) {
-    const now = this.ctx.currentTime
+  private playCues(cues: Cue[], now: number) {
     let duck = 0
     // A stopped clock would save the cues up and play them all at once later.
-    for (const cue of this.ctx.state === 'running' ? events.cues : []) {
+    if (this.ctx.state !== 'running') return 0
+    for (const cue of cues) {
       if (cue === 'message') {
         if (now - this.lastMessage < 1) continue
         this.lastMessage = now
@@ -119,6 +129,12 @@ class Mixer {
       this.player.cue(cue, this.effects, now)
       duck = Math.max(duck, duration[cue] ?? 0)
     }
+    return duck
+  }
+
+  play(view: RoomView | null, events: ReturnType<typeof soundEvents>) {
+    const now = this.ctx.currentTime
+    const duck = this.playCues(events.cues, now)
     const delay = view?.phase === 'ended' ? duck : 0
     if (events.tune !== (this.track?.name ?? null)) {
       // A stopped clock would keep the old tune for a fade during the next one.
