@@ -1,8 +1,8 @@
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { registerPages } from './pages'
-import { normalize, suggest } from './server/passphrase'
-import { join } from './server/validate'
+import { isSuggestion, normalize, suggest } from './server/passphrase'
+import { join, record } from './server/validate'
 import type { ErrorCode } from './shared/protocol'
 export { GameRoom } from './server/room'
 export { BudgetGuard } from './server/budget'
@@ -24,10 +24,10 @@ const status = {
   invalid: 400,
   forbidden: 403,
   not_found: 404,
-  already_exists: 409,
   in_progress: 409,
   full: 409,
   closed: 410,
+  unavailable: 503,
   rate_limited: 429,
 } as const satisfies Record<ErrorCode, number>
 app.use('*', async (c, next) => {
@@ -66,16 +66,29 @@ app.on(
 app.on('POST', roomRoutes, async (c) => {
   const create = c.req.path === '/api/rooms'
   const { BudgetGuard, GameRoom } = c.executionCtx.exports as Cloudflare.Exports
-  const input = join(await c.req.json<unknown>().catch(() => null))
+  const body = await c.req.json<unknown>().catch(() => null)
+  if (create && record(body) && !isSuggestion(body.passphrase)) body.passphrase = suggest()
+  const input = join(body)
   if (!input) return c.json({ error: 'invalid', message: '名前と合言葉を確認してね' }, 400)
-  const room = GameRoom.get(GameRoom.idFromName(normalize(input.passphrase)))
   const budget = BudgetGuard.getByName('global')
   const ticket = create ? await budget.reserveRoom(c.req.header('CF-Connecting-IP') ?? 'local') : null
   if (create && !ticket) return c.json({ error: 'rate_limited', message: '少し待ってから試してね' }, 429)
-  const result = await room.enter(input, create)
-  if (ticket && 'error' in result) await budget.releaseRoom(ticket)
   c.header('Cache-Control', 'no-store')
-  return 'error' in result ? c.json(result, status[result.error]) : c.json(result)
+  // A call that throws may still have created the room, so only a definite refusal gives the slot back.
+  const release = () => (ticket ? budget.releaseRoom(ticket) : undefined)
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) input.passphrase = suggest()
+    const room = GameRoom.get(GameRoom.idFromName(normalize(input.passphrase)))
+    const result = await room.enter(input, create)
+    if (!result) continue
+    if ('error' in result) {
+      await release()
+      return c.json(result, status[result.error])
+    }
+    return c.json(result)
+  }
+  await release()
+  return c.json({ error: 'unavailable', message: '部屋をつくれませんでした。もう一度試してね' }, 503)
 })
 app.get('/api/socket', (c) => {
   const { GameRoom } = c.executionCtx.exports as Cloudflare.Exports

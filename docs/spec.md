@@ -6,8 +6,8 @@ A family plays werewolf on their own phones, tablets or PCs, in the same room or
 
 ## Flow
 
-1. Top page: 「部屋をつくる」 or 「合言葉で入る」. The player enters a nickname. A note asks not to use a real name, because names and chat are sent to an AI model.
-2. Creating suggests a passphrase of three easy words, which can be replaced by one's own. The lobby shows the passphrase large, and a QR code / link that fills it in.
+1. Top page: 「部屋をつくる」 or 「合言葉で入る」. The player enters a nickname and, when joining, the shared passphrase. A note asks not to use a real name, because names and chat are sent to an AI model.
+2. Creating shows a read-only suggestion of three words separated by 「・」. 「別の候補」 requests another. The server silently generates a replacement if the suggestion is missing, malformed or taken. The lobby shows the assigned passphrase in large type and a QR code / link that fills it in. Chat is disabled in the lobby. Public chat is available during the day and after the game.
 3. The host picks the seats and roles. A preset is filled in for each seat count. NPCs fill the empty seats.
 4. Role card → night → morning → day → vote → … → result with all roles revealed and a summary of what happened each night → rematch.
 
@@ -85,7 +85,7 @@ One `BudgetGuard` Durable Object (named `global`) keeps the counters. A caller r
 | WebSocket upgrades | 10 per seat in any 60 s. A blocked seat or excess upgrade gets HTTP 429 |
 | Humans per room / message size | 12 / 2 KB |
 
-Room creation and join POSTs require an Origin matching the request URL's origin. After validation, BudgetGuard reserves both daily slots before creating a room and releases them if GameRoom.enter returns an error.
+Room creation and join POSTs require an Origin matching the request URL's origin. After validation, BudgetGuard reserves both daily slots once per creation request, including up to three attempts to find a free passphrase. It releases the slots if no room is created.
 
 Workers error logging is enabled and invocation logs are disabled. The HTTP error handler logs a fixed failure message. The application does not log names, chat, passphrases or tokens.
 

@@ -415,6 +415,12 @@ footer button {
   display: grid;
   gap: 5px;
 }
+.entry .proposal {
+  flex: 1;
+  font-weight: bold;
+  -webkit-user-select: all;
+  user-select: all;
+}
 .entry input {
   font-weight: 400;
 }
@@ -1187,13 +1193,7 @@ body:not([data-light='night']) .game .howl {
 #claim .role-label svg {
   width: 32px;
 }
-[data-phase='lobby'] .composer,
-[data-phase='lobby'] .log:not(:empty) {
-  background: var(--paper);
-  border-radius: 16px;
-  padding: 12px;
-}
-[data-phase='lobby'] .log:empty {
+[data-phase='lobby'] .log {
   display: none;
 }
 [data-phase='role'] .reveal {

@@ -5,6 +5,7 @@ import { NAME_MAX, PASSPHRASE_MAX, PASSPHRASE_MIN } from '../shared/protocol'
 import { openDialog } from '@/components/dialogs'
 import { joinRoom, suggest } from '../client/entry'
 
+const missing = '候補を読みこめませんでした。合言葉は部屋をつくるときに決まります。'
 export function EntryForm() {
   const [creating, setCreating] = createSignal(true)
   const [busy, setBusy] = createSignal(false)
@@ -13,22 +14,15 @@ export function EntryForm() {
   const [name, setName] = createSignal('')
   const [issue, setIssue] = createSignal('')
   const refresh = async () => {
-    const old = phrase()
     const value = await suggest()
-    if (!value && creating()) setIssue('合言葉の候補を用意できませんでした。自分で入れてね。')
-    if (value && creating() && old === phrase()) {
-      setProposal(value)
-      setPhrase(value)
-    }
+    setProposal(value)
+    // Leave a message about creating the room alone.
+    if (creating() && (!issue() || issue() === missing)) setIssue(value ? '' : missing)
   }
   const choose = (mode: boolean) => {
     setIssue('')
     setCreating(mode)
-    if (!mode && phrase() === proposal()) setPhrase('')
-    if (mode && !phrase()) {
-      if (proposal()) setPhrase(proposal())
-      else void refresh()
-    }
+    if (mode && !proposal()) void refresh()
   }
   const fill = () => {
     const p = new URLSearchParams(location.hash.slice(1)).get('p')
@@ -43,7 +37,7 @@ export function EntryForm() {
     e.preventDefault()
     if (busy()) return
     setBusy(true)
-    setIssue(await joinRoom(creating(), phrase().trim(), name().trim()))
+    setIssue(await joinRoom(creating(), creating() ? proposal() : phrase().trim(), name().trim()))
     setBusy(false)
   }
   return (
@@ -73,7 +67,10 @@ export function EntryForm() {
           </ruby>
         </span>
         <div className="line">
+          <span className="proposal" hidden={!creating()}>{proposal()}</span>
           <input
+            hidden={creating()}
+            disabled={creating()}
             required
             minlength={PASSPHRASE_MIN}
             maxlength={PASSPHRASE_MAX}

@@ -3,6 +3,7 @@ import { afterEach, it, expect, vi } from 'vitest'
 import { BudgetGuard, reservation } from '../server/budget'
 import { GameRoom } from '../server/room'
 import app from '../server'
+import * as phrases from '../server/passphrase'
 import config from '../cloudflare.config'
 import type { Session } from '../server/npc/director'
 import { lobby, seat } from '../engine/state'
@@ -88,7 +89,7 @@ it('limits attempts, stores only salted hashes and expires them on alarm', async
   expect(db.prepare('SELECT * FROM attempts').all()).toHaveLength(0)
 })
 const env = { AI: {} as Ai }
-const input = { passphrase: 'あおい・うみ', name: 'あき' }
+const input = { passphrase: 'あさひ・うみ・ねこ', name: 'あき' }
 it('serves both HTTP routes, normalizes the DO name, restores tokens and expires after six hours', async () => {
   const { state, kv, setAlarm, db } = context()
   const time = vi.spyOn(Date, 'now').mockReturnValue(10)
@@ -108,16 +109,21 @@ it('serves both HTTP routes, normalizes the DO name, restores tokens and expires
   }
   const res = await post(input)
   expect(res.status).toBe(200)
-  expect(idFromName).toHaveBeenCalledWith('あおいうみ')
+  expect(idFromName).toHaveBeenCalledWith('あさひうみねこ')
   const data = (await res.json()) as JoinResponse
-  expect((await post(input)).status).toBe(409)
+  expect(data.passphrase).toBe(input.passphrase)
+  // This stub routes every name to the same occupied room.
+  const failed = await post(input)
+  expect(failed.status).toBe(503)
+  expect(await failed.json()).toEqual({ error: 'unavailable', message: '部屋をつくれませんでした。もう一度試してね' })
+  expect(idFromName).toHaveBeenCalledTimes(4)
   expect(await (await post({ ...input, token: data.token }, '/join')).json()).toEqual(data)
   const guest = { ...input, name: 'まめ太' }
   const stale = await post({ ...guest, token: 'stale' }, '/join')
   expect(stale.status).toBe(403)
   expect(await stale.json()).toMatchObject({ error: 'forbidden' })
   expect((await post(guest, '/join')).status).toBe(200)
-  expect((await post({ name: 'a' })).status).toBe(400)
+  expect((await post({ ...input, name: '' })).status).toBe(400)
   expect((await post({ ...input, name: 'あ'.repeat(800) })).status).toBe(413)
   expect(db.prepare('SELECT * FROM creations').all()).toHaveLength(1)
   expect(db.prepare("SELECT * FROM attempts WHERE action='create'").all()).toHaveLength(6)
@@ -139,6 +145,41 @@ it('serves both HTTP routes, normalizes the DO name, restores tokens and expires
   await room.alarm()
   expect(kv.get('room')).toBeUndefined()
 })
+it('silently replaces taken or non-generated phrases and charges once per room', async () => {
+  const { state, db } = context()
+  const rooms = new Map<string, GameRoom>()
+  const get = (id: string) => {
+    if (!rooms.has(id)) rooms.set(id, new GameRoom(context().state, env))
+    return rooms.get(id)
+  }
+  const budget = new BudgetGuard(state, {})
+  const reserve = vi.spyOn(budget, 'reserveRoom')
+  const ctx = { exports: {
+    GameRoom: { idFromName: (name: string) => name, get },
+    BudgetGuard: { getByName: () => budget },
+  } } as unknown as ExecutionContext
+  const create = async (passphrase: string) => {
+    const res = await app.request('/api/rooms', {
+      method: 'POST', headers: { Origin: 'http://localhost' }, body: JSON.stringify({ ...input, passphrase }),
+    }, {}, ctx)
+    expect(res.status).toBe(200)
+    return res.json() as Promise<JoinResponse>
+  }
+  const suggest = vi.spyOn(phrases, 'suggest')
+  await create(input.passphrase)
+  for (const [submitted, replacement] of [
+    [input.passphrase, 'ねこ・ねこ・ねこ'],
+    ['ひみつ・うみ・ねこ', 'そら・うみ・ねこ'],
+    [' あさひ・ねこ・うみ ', 'うみ・ねこ・そら'],
+    ['', 'あさひ・そら・ねこ'],
+  ]) {
+    suggest.mockReturnValueOnce(replacement)
+    expect((await create(submitted)).passphrase).toBe(replacement)
+  }
+  expect(reserve).toHaveBeenCalledTimes(5)
+  expect(db.prepare('SELECT * FROM creations').all()).toHaveLength(5)
+})
+
 it('recovers a pending line once after eviction and ignores duplicate alarms', async () => {
   const { state, kv } = context()
   vi.spyOn(Date, 'now').mockReturnValue(20000)
@@ -227,6 +268,7 @@ it('persists the frame limiter on the socket and closes repeat violators', async
   sockets.push(ws)
   const s = lobby('あいことば')
   s.players = [{ ...seat('a', 'あ', 0), connected: true }]
+  s.phase = 'ended'
   kv.put('room', {
     state: s,
     tokens: { a: 'token' },
@@ -290,7 +332,7 @@ it('shares limits within a canonical IPv6 /64 but not across prefixes or IPv4 ho
   expect(await b.allow('192.0.2.2', 'join')).toBe(true)
 })
 
-function connectedRoom() {
+function connectedRoom(lifetime = 10000) {
   const { state, kv, sockets } = context()
   const s = lobby('あいことば')
   s.players = [
@@ -304,7 +346,7 @@ function connectedRoom() {
   kv.put('room', {
     state: s,
     tokens: { a: 'host', b: 'guest' },
-    expires: Date.now() + 10000,
+    expires: Date.now() + lifetime,
     game: '',
     counts: {},
     hints: {},
@@ -445,8 +487,10 @@ it('uses auto-response times, message times and restored sockets without extendi
 
 it('hands over a silent host before deciding readiness and polls the lobby once per minute', async () => {
   const time = vi.spyOn(Date, 'now').mockReturnValue(0)
-  const { state, room, kv, host, guest } = connectedRoom()
+  const { state, room, kv, host, guest } = connectedRoom(900000)
   await room.webSocketMessage(guest, '{"type":"chat","channel":"public","text":"やあ"}')
+  expect(guest.send).toHaveBeenCalledWith(expect.stringContaining('"forbidden"'))
+  await room.alarm()
   expect(state.storage.setAlarm).toHaveBeenLastCalledWith(60000)
   const r = kv.get('room') as Session
   r.state.phase = 'day'
@@ -469,7 +513,7 @@ function upgrade(token: string) {
 
 it('persists a flood block for ten seconds and permits only ten upgrades per seat in a rolling minute', async () => {
   const time = vi.spyOn(Date, 'now').mockReturnValue(0)
-  const { state, room, guest, sockets, kv } = connectedRoom()
+  const { state, room, guest, sockets, kv } = connectedRoom(900000)
   for (let i = 0; i < 15; i++) await room.webSocketMessage(guest, 'ping')
   expect(guest.deserializeAttachment().times).toHaveLength(0)
   for (let i = 0; i < 13; i++) await room.webSocketMessage(guest, '{"type":"chat","channel":"public","text":"やあ"}')
