@@ -16,6 +16,8 @@ export type Player = PlayerView & {
   guard: string | null
   offline: number | null
   gone?: boolean
+  /** Has not confirmed the role card of this game yet. */
+  unseen?: boolean
   results: RoomView['results']
 }
 export interface PublicClaim {

@@ -5,7 +5,7 @@ import { ROLE_IDS } from '../shared/protocol'
 import { connect } from '../client/connection'
 import { storedSeat } from '../client/storage'
 import { fixture, phases } from '@/components/fixtures'
-import { focused } from '@/components/presentation'
+import { focused, stage } from '@/components/presentation'
 import { roles } from '@/components/roles'
 import { Toolbar } from './toolbar'
 import { closeDialog, openDialog, promiseDialog } from '@/components/dialogs'
@@ -98,7 +98,8 @@ export function Village(props: { preview: boolean }) {
   })
   let scene = ''
   createEffect(() => {
-    const next = view()?.phase
+    const current = view()
+    const next = current ? stage(current) : undefined
     // Without a view the room is gone or reconnecting, and its message must stay reachable.
     syncPromise(next ?? 'lobby')
     if (!next) return

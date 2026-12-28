@@ -26,10 +26,15 @@ export const verbs = {
   shoot: 'と村を去る',
   vote: 'に投票する',
 }
+/** The step this player is at. The role card comes first, even when the village has moved on. */
+export function stage(v: RoomView): Phase {
+  return v.prompts.some((p) => p.type === 'confirmRole') ? 'role' : v.phase
+}
 export function focused(v: RoomView | null) {
   return (
     !!v &&
-    ((v.you.alive && ['role', 'night', 'vote', 'runoff'].includes(v.phase)) ||
+    (stage(v) === 'role' ||
+      (v.you.alive && ['night', 'vote', 'runoff'].includes(v.phase)) ||
       v.prompts.some((p) => p.type === 'target'))
   )
 }
@@ -40,6 +45,7 @@ export function instruction(v: RoomView) {
     v.players.find((p) => p.id === v.you.id)?.ready
   )
     return 'みんなを待っているよ'
+  if (stage(v) === 'role') return directions.role
   const p = v.prompts.find((p) => p.type === 'target')
   const role = v.you.role
   const prefix = role ? roles[role][0] + 'のあなたへ　' : ''
