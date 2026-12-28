@@ -1,5 +1,5 @@
 import type { RoomView } from '../../shared/protocol'
-import { pick, type Player, type Random, type PublicClaim } from '../../engine/state'
+import { pick, type Player, type Random, type PublicClaim, type State } from '../../engine/state'
 
 export type Mind = {
   view: RoomView
@@ -7,6 +7,8 @@ export type Mind = {
   claims: PublicClaim[]
   departures: { id: string; day: number; night: boolean }[]
   hint?: string
+  // Who has just called this NPC a wolf, until it answers.
+  accuser?: string
 }
 export type Intent =
   | { kind: 'hello' | 'greet' | 'defend' }
@@ -134,14 +136,15 @@ export function latestMention({ view: v }: Mind) {
   )
 }
 
-export function freshAccuser(v: Pick<RoomView, 'day' | 'log'>, claims: PublicClaim[], id: string) {
-  const latest = claims.findLast((c) => c.day === v.day && c.result?.playerId === id && c.result.isWolf)
+// Needs the full state: a projected log is renumbered per viewer, so its ids do not match `line`.
+export function freshAccuser(s: Pick<State, 'day' | 'log' | 'claims'>, id: string) {
+  const latest = s.claims.findLast((c) => c.day === s.day && c.result?.playerId === id && c.result.isWolf)
   if (!latest) return
-  const lastLine = v.log.findLast((e) => e.day === v.day && e.from === id && e.channel === 'public')
+  const lastLine = s.log.findLast((e) => e.day === s.day && e.from === id && e.channel === 'public')
   if (!lastLine || (latest.line ?? 0) > lastLine.id) return latest.from
 }
 
-export function owesResult(day: number, claims: PublicClaim[], p: Pick<Player, 'id' | 'role' | 'results'>) {
+function owesResult(day: number, claims: PublicClaim[], p: Pick<Player, 'id' | 'role' | 'results'>) {
   const last = p.results.at(-1)
   return (
     last &&
@@ -156,11 +159,10 @@ export function intent(m: Mind, random: Random, second: boolean): Intent {
   const role = self.role
   const accusations = m.claims.filter((c) => c.result?.playerId === self.id && c.result.isWolf)
   const accusedBy = new Set(accusations.map((c) => c.from))
-  const accuserId = freshAccuser(v, m.claims, self.id)
   const last = m.results.at(-1)
   const due = owesResult(v.day, m.claims, { id: self.id, role, results: m.results })
-  if (accuserId && !(second && due) && random() < 0.85) {
-    const speaker = v.players.find((p) => p.id === accuserId && p.alive)
+  if (m.accuser && !(second && due) && random() < 0.85) {
+    const speaker = v.players.find((p) => p.id === m.accuser && p.alive)
     return speaker && random() < 0.5 ? { kind: 'doubt', name: speaker.name } : { kind: 'defend' }
   }
   if (due && last && (role === 'medium' || role === 'seer')) {

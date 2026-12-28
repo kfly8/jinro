@@ -597,17 +597,23 @@ it('treats only a claim about this player as a new accusation', () => {
       { type: 'message', id: '1', message: { type: 'claim', role: 'seer', result: { playerId, isWolf: true } } },
       clock,
     )
-  const fresh = () => freshAccuser(r.state, r.state.claims, '0')
+  // Private lines shift the ids that a player sees.
+  for (const id of ['1', '2', '3'])
+    r.state.log.push({ ...r.state.log[0], id: r.state.log.length + 1, day: 2, phase: 'day', kind: 'chat', text: 'ひみつ', from: id, channel: 'wolves' })
+  const fresh = () => freshAccuser(r.state, '0')
   claim('0')
   expect(fresh()).toBe('1')
   apply(r, { type: 'line', id: '0', text: 'ちがうよ' }, clock)
   expect(fresh()).toBeUndefined()
+  expect(buildMind(r, r.state.players[0], 1).accuser).toBeUndefined()
   claim('2')
   expect(fresh()).toBeUndefined()
 })
 it.each([
   ['……村人だ……', false],
   ['……占い師だ…', false],
+  ['わしは占い師じゃな。', false],
+  ['人狼さがしを始めよう！', true],
   ['わしは人狼じゃ。', false],
   ['わしは人狼じゃないぞ。', true],
   ['わしは人狼じゃありませんぞ。', true],

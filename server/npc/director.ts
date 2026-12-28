@@ -1,7 +1,7 @@
 import { step } from '../../engine/game'
 import { project } from '../../engine/project'
 import { living, humans, pick, type State, type Player, type Clock } from '../../engine/state'
-import { decide, freshAccuser, intent, owesResult, suspects, type Intent, type Mind } from './strategy'
+import { decide, freshAccuser, intent, suspects, type Intent, type Mind } from './strategy'
 import { personas } from './personas'
 import { check, requestBody, fallback } from './speech'
 import type { BudgetGuard } from '../budget'
@@ -40,6 +40,7 @@ export function mind(r: Session, p: Player, now: number): Mind {
     claims: r.state.claims,
     departures,
     hint: r.hints[p.id],
+    accuser: freshAccuser(r.state, p.id),
   }
 }
 function speakers(r: Session) {
@@ -51,7 +52,9 @@ function speakers(r: Session) {
     const lines = personas[p.avatar].lines
     if (used < lines) return Array<Player>(lines - used).fill(p)
     if (lines !== 1 || used !== 1) return []
-    const extra = r.preferred === p.id || freshAccuser(s, s.claims, p.id) || owesResult(s.day, s.claims, p)
+    // The same for every role, so that a second turn does not prove a real seer.
+    const accused = s.claims.some((c) => c.day === s.day && c.result?.playerId === p.id && c.result.isWolf)
+    const extra = r.preferred === p.id || accused
     return extra ? [p] : []
   })
 }
