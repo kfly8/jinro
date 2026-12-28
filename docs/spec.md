@@ -93,7 +93,7 @@ Chosen by the owner on 2026-12-28 after comparing six models with this game's pr
 Cloudflare's AI Services Acceptable Use Policy allows this use, and asks for two things that the UI must have:
 
 - AI players carry a visible 「AI」 mark wherever their name labels them (roster, speaker of a line, choices, votes, the morning announcement). Names inside a sentence have no mark, because it makes the sentence hard to read.
-- 「おやくそく」 asks children to speak kindly, keep lies inside the game, protect their own and friends' personal information, recognize that AI players can make mistakes and tell an adult at home about hurtful words. The collapsed 「おうちの人へ」 explains server storage of nicknames and chat, sharing with Cloudflare AI, room deletion after six hours of inactivity and seat recovery data kept in the browser.
+- 「おやくそく」 asks children to speak kindly, keep lies inside the game, protect their own and friends' personal information, recognize that AI players can make mistakes and tell an adult at home about hurtful words. How data is handled is not explained in the game: terms of use and a privacy policy are planned for that. They must cover server storage of nicknames and chat, sharing them with Cloudflare AI, room deletion after six hours of inactivity, and what the browser keeps (seat recovery, nickname and face).
 
 ## Limits
 
