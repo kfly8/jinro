@@ -1,5 +1,5 @@
 import type { Topic } from './questions'
-import type { Intent, Mind, Participant, Turn } from './mind'
+import type { Mind, Participant, Turn } from './mind'
 
 export function today(m: Mind) {
   return m.view.log.filter(
