@@ -51,6 +51,14 @@ function triad(chord: string) {
   return [low, low * 2 ** ((minor ? 3 : 4) / 12), low * 2 ** (7 / 12)]
 }
 
+function* melodyNotes({ melody, beat }: Score, at: number) {
+  for (const token of melody.trim().split(/\s+/)) {
+    const [note, length] = token.split(':')
+    if (note !== '-') yield { at, hz: hertz(note) }
+    at += Number(length) * beat
+  }
+}
+
 export class Player {
   private ctx: BaseAudioContext
   private dry: GainNode
@@ -201,49 +209,56 @@ export class Player {
       osc.frequency.exponentialRampToValueAtTime(hz * (i % 2 ? 0.75 : 1.3), at + i * 0.11 + 0.07)
     }
   }
+  private villageBar(out: AudioNode, start: number, chord: string) {
+    const { beat } = scores.village
+    const [root, third, fifth] = triad(chord)
+    this.tone(out, start, root / 2, 0.55, 0.2, 'triangle')
+    this.tone(out, start + 3 * beat, fifth / 2, 0.45, 0.14, 'triangle')
+    for (const step of [2, 5]) for (const hz of [root, third, fifth]) this.lute(out, start + step * beat, hz, 0.045)
+    this.drum(out, start, 0.16)
+    this.drum(out, start + 3 * beat, 0.08, 130)
+    for (const step of [1, 2, 4, 5]) this.hiss(out, start + step * beat, 0.04, 0.02, 6000)
+  }
+  private nightBar(out: AudioNode, start: number, chord: string, i: number) {
+    const { beat } = scores.night
+    const [root, third, fifth] = triad(chord)
+    this.tone(out, start, root / 2, 2.4, 0.13, 'sine', 0.2)
+    this.lute(out, start + beat, third, 0.035)
+    this.lute(out, start + 2 * beat, fifth, 0.035)
+    if (i % 4 === 0) {
+      const wind = this.hiss(out, start, 5, 0.035, 320, 1.5, 3)
+      wind.frequency.linearRampToValueAtTime(620, start + 3)
+      wind.frequency.linearRampToValueAtTime(280, start + 8)
+    }
+    if (i === 7) this.owl(out, start + beat, 0.06)
+  }
+  private trialBar(out: AudioNode, start: number, chord: string) {
+    const { beat, bar } = scores.trial
+    const [root, , fifth] = triad(chord)
+    this.tone(out, start, root / 2, 2.6, 0.14, 'triangle', 0.3)
+    this.tone(out, start, fifth / 2, 2.6, 0.07, 'triangle', 0.5)
+    for (const step of [0, 2]) {
+      this.drum(out, start + step * beat, 0.3, 70)
+      this.drum(out, start + (step + 0.35) * beat, 0.18, 62)
+    }
+    for (let step = 0; step < bar; step++) this.wood(out, start + step * beat, 0.03, step % 2 ? 900 : 1100)
+  }
   // Schedules one pass of a tune and returns its length in seconds.
   tune(name: Tune, out: AudioNode, at: number) {
-    const { beat, bar, melody, chords } = scores[name]
-    let t = at
-    for (const token of melody.trim().split(/\s+/)) {
-      const [note, length] = token.split(':')
-      if (note !== '-') {
-        if (name === 'village') this.lute(out, t, hertz(note), 0.2)
-        else this.box(out, t, hertz(note) / (name === 'trial' ? 2 : 1), name === 'trial' ? 0.09 : 0.13)
-      }
-      t += Number(length) * beat
+    const score = scores[name]
+    for (const note of melodyNotes(score, at)) {
+      if (name === 'village') this.lute(out, note.at, note.hz, 0.2)
+      else if (name === 'trial') this.box(out, note.at, note.hz / 2, 0.09)
+      else this.box(out, note.at, note.hz, 0.13)
     }
-    chords.split(' ').forEach((chord, i) => {
-      const start = at + i * bar * beat
-      const [root, third, fifth] = triad(chord)
-      if (name === 'village') {
-        this.tone(out, start, root / 2, 0.55, 0.2, 'triangle')
-        this.tone(out, start + 3 * beat, fifth / 2, 0.45, 0.14, 'triangle')
-        for (const step of [2, 5]) for (const hz of [root, third, fifth]) this.lute(out, start + step * beat, hz, 0.045)
-        this.drum(out, start, 0.16)
-        this.drum(out, start + 3 * beat, 0.08, 130)
-        for (const step of [1, 2, 4, 5]) this.hiss(out, start + step * beat, 0.04, 0.02, 6000)
-      } else if (name === 'night') {
-        this.tone(out, start, root / 2, 2.4, 0.13, 'sine', 0.2)
-        this.lute(out, start + beat, third, 0.035)
-        this.lute(out, start + 2 * beat, fifth, 0.035)
-        if (i % 4 === 0) {
-          const wind = this.hiss(out, start, 5, 0.035, 320, 1.5, 3)
-          wind.frequency.linearRampToValueAtTime(620, start + 3)
-          wind.frequency.linearRampToValueAtTime(280, start + 8)
-        }
-        if (i === 7) this.owl(out, start + beat, 0.06)
-      } else {
-        this.tone(out, start, root / 2, 2.6, 0.14, 'triangle', 0.3)
-        this.tone(out, start, fifth / 2, 2.6, 0.07, 'triangle', 0.5)
-        for (const step of [0, 2]) {
-          this.drum(out, start + step * beat, 0.3, 70)
-          this.drum(out, start + (step + 0.35) * beat, 0.18, 62)
-        }
-        for (let step = 0; step < bar; step++) this.wood(out, start + step * beat, 0.03, step % 2 ? 900 : 1100)
-      }
-    })
-    return chords.split(' ').length * bar * beat
+    const chords = score.chords.split(' ')
+    for (const [i, chord] of chords.entries()) {
+      const start = at + i * score.bar * score.beat
+      if (name === 'village') this.villageBar(out, start, chord)
+      else if (name === 'night') this.nightBar(out, start, chord, i)
+      else this.trialBar(out, start, chord)
+    }
+    return chords.length * score.bar * score.beat
   }
   cue(name: Cue, out: AudioNode, at: number) {
     const run = (notes: string, gap: number, play: 'lute' | 'box', level: number) =>
