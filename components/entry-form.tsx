@@ -90,7 +90,7 @@ export function EntryForm() {
         {creating() ? '部屋をつくる　→' : '部屋に入る　→'}
       </button>
       <p className="note">
-        AIの村人はAIモデルが演じます。名前と会話をAIに送ることがあるので、本名は使わないでね。
+        AIの村人もいっしょに遊びます。
         <button type="button" className="link" onClick={() => openDialog('promise')}>
           おやくそく
         </button>

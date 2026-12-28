@@ -6,10 +6,12 @@ A family plays werewolf on their own phones, tablets or PCs, in the same room or
 
 ## Flow
 
-1. Top page: 「部屋をつくる」 or 「合言葉で入る」. The player enters a nickname and, when joining, the shared passphrase. A note asks not to use a real name, because names and chat are sent to an AI model.
+1. Top page: 「部屋をつくる」 or 「合言葉で入る」. The player enters a nickname and, when joining, the shared passphrase. A note says 「AIの村人もいっしょに遊びます。」 and links to 「おやくそく」.
 2. Creating shows a read-only suggestion of three words separated by 「・」. 「別の候補」 requests another. The server silently generates a replacement if the suggestion is missing, malformed or taken. The lobby shows the assigned passphrase in large type and a QR code / link that fills it in. Chat is disabled in the lobby. Public chat is available during the day and after the game.
 3. The host picks the seats and roles. A preset is filled in for each seat count. NPCs fill the empty seats.
 4. Role card → night → morning → day → vote → … → result with all roles revealed and a summary of what happened each night → rematch.
+
+At the role card or on joining a game in progress, 「おやくそく」 opens over the game. The timer keeps running. Until the player taps 「わかった」, it stays open across phases and reopens on reconnect. It never appears automatically in the lobby or after the game. The browser remembers acknowledgement by roomId across reloads and rematches (for this page load only if storage fails). Preview requires `?promise` to enable it.
 
 A player who reloads or loses the connection gets the same seat back with the token in localStorage. If the host is gone for 60 s, another connected human becomes host.
 
@@ -67,8 +69,8 @@ Chosen by the owner on 2026-12-28 after comparing six models with this game's pr
 
 Cloudflare's AI Services Acceptable Use Policy allows this use, and asks for two things that the UI must have:
 
-- AI players carry a visible 「AI」 mark wherever their name labels them (roster, speaker of a line, choices, votes, the morning announcement). Names inside a sentence have no mark, because it makes the sentence hard to read. This is in addition to a note on the top page that they are played by an AI model.
-- The top page links to 「おやくそく」: be kind, do not write real names, addresses or other personal information, do not try to make the AI say harmful things, AI players can be wrong, and what is sent where and when it is deleted.
+- AI players carry a visible 「AI」 mark wherever their name labels them (roster, speaker of a line, choices, votes, the morning announcement). Names inside a sentence have no mark, because it makes the sentence hard to read.
+- 「おやくそく」 asks children to speak kindly, keep lies inside the game, protect their own and friends' personal information, recognize that AI players can make mistakes and tell an adult at home about hurtful words. The collapsed 「おうちの人へ」 explains server storage of nicknames and chat, sharing with Cloudflare AI, room deletion after six hours of inactivity and seat recovery data kept in the browser.
 
 ## Limits
 

@@ -659,6 +659,24 @@ dialog {
   color: var(--ink);
   padding: 24px;
 }
+.home #promise .primary,
+.game #promise form button {
+  display: none;
+}
+#promise {
+  padding: min(24px, 4.5vw);
+  line-height: 1.5;
+}
+#promise ul {
+  padding-left: 1.3em;
+  margin: 0.5em 0;
+}
+#promise li + li {
+  margin-top: 0.4em;
+}
+#promise .primary {
+  margin: 6px 0 0;
+}
 dialog::backdrop {
   background: #081d29c9;
 }

@@ -19,3 +19,24 @@ export function reading(value?: boolean) {
 
   return enabled
 }
+
+export function roomPromise(roomId?: string) {
+  const key = 'jinro:promise:' + roomId
+  let acknowledged = false
+  try {
+    if (roomId) acknowledged = localStorage.getItem(key) === 'yes'
+  } catch {
+    // Keep the acknowledgement in memory for this page.
+  }
+  return {
+    acknowledged: () => acknowledged,
+    accept() {
+      acknowledged = true
+      try {
+        if (roomId) localStorage.setItem(key, 'yes')
+      } catch {
+        // Storage may be read-only.
+      }
+    },
+  }
+}
