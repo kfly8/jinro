@@ -15,7 +15,7 @@ export const renderer = jsxRenderer(({ children, title }) => (
         name="viewport"
         content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
       />
-      <title>{title ?? '人狼 ｜ わが家の村'}</title>
+      <title>{title ?? '人狼 ｜ 霧と鐘の村'}</title>
       <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
       <link rel="stylesheet" href="/tokens.css" />
       <link rel="stylesheet" href="/styles.css" />

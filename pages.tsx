@@ -23,7 +23,7 @@ export function registerPages(app: Hono) {
           <div className="scene" aria-hidden="true">
             {raw(landscape)}
           </div>
-          <a className="brand" href="/" aria-label="人狼 わが家の村 ホーム">
+          <a className="brand" href="/" aria-label="人狼 霧と鐘の村 ホーム">
             {raw(logo)}
           </a>
           {raw(woodcuts)}

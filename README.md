@@ -1,4 +1,4 @@
-# 人狼 わが家の村
+# 人狼 霧と鐘の村
 
 A web werewolf game for a family, with AI players: https://jinro.kobaken.co
 
