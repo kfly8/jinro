@@ -19,7 +19,7 @@ A web werewolf ("人狼") game for one family: children aged 10+ and adults, pla
 
 - Default-export `defineHandler(...middleware, handler)` in each route. Keep shared middleware outside `routes/`. Use `routeOf` for client API calls.
 - Run `npm run build` after route changes and commit `route-table.gen.ts`.
-- Keep domain and application pure. Pass in time, randomness and IDs.
+- Keep domain pure: pass in time, randomness and IDs. Application code reaches storage or the network only through functions passed in, as `enterRoom` does.
 - Extend `Game` and `GamePlayer` in the application. Preserve the stored JSON shape across deployments.
 - Code comments and docs are in English. Every string a player sees is in Japanese.
 - Never send a player information their role may not know (roles, night actions, wolf chat). All output goes through one projection function, which has tests.
