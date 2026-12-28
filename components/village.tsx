@@ -89,8 +89,9 @@ export function Village(props: { preview: boolean }) {
   let scene = ''
   createEffect(() => {
     const next = view()?.phase
+    // Without a view the room is gone or reconnecting, and its message must stay reachable.
+    syncPromise(next ?? 'lobby')
     if (!next) return
-    syncPromise(next)
     if (scene === next) return
     scene = next
     setMembers(false)
