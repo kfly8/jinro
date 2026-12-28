@@ -44,6 +44,7 @@ export class GameRoom extends DurableObject<{ AI: Ai }> {
   }
   private load(now: number) {
     const r = this.ctx.storage.kv.get<Room>('room')
+    if (r) r.state.claims ??= []
     if (r && r.expires <= now) {
       void this.remove()
       return
@@ -190,7 +191,7 @@ export class GameRoom extends DurableObject<{ AI: Ai }> {
     apply(r, { type: 'tick' }, c)
     if (r.pending && r.pending.expires <= c.now) {
       const ready = r.pending.ready
-      complete(r, c, ready?.output, ready?.rest ?? true)
+      complete(r, c, ready ?? { kind: 'failure' })
     }
     const job = r.next !== undefined && r.next <= c.now ? begin(r, c) : undefined
     await this.save(r, c.now, job ? () => false : undefined)
@@ -198,18 +199,18 @@ export class GameRoom extends DurableObject<{ AI: Ai }> {
   }
   private async respond(job: NonNullable<ReturnType<typeof begin>>) {
     const budget = this.ctx.exports.BudgetGuard.getByName('global')
-    const output = await speak(job, this.env.AI, budget).catch(() => undefined)
+    const reply = await speak(job, this.env.AI, budget)
     // Never write a snapshot from before the asynchronous call.
     const c = clock()
     const r = this.load(c.now)
     if (!r || r.pending?.key !== job.key || deadline(r.state) <= c.now || r.pending.expires <= c.now) return
     if (r.publish && c.now < r.publish) {
-      r.pending.ready = { output: output ?? null, rest: output === undefined }
+      r.pending.ready = reply
       r.pending.expires = r.publish
       await this.save(r, c.now, () => false)
       return
     }
-    complete(r, c, output, output === undefined)
+    complete(r, c, reply)
     await this.save(r, c.now)
   }
 }

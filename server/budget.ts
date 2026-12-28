@@ -5,6 +5,16 @@ const hour = 3600000
 const day = 24 * hour
 // Reserve conservatively for the bounded prompt and completion, even on timeout.
 export const reservation = 64
+// URL canonicalizes embedded IPv4 and alternate spellings before prefix extraction.
+function rateKey(ip: string) {
+  if (!ip.includes(':')) return ip
+  const address = new URL('http://[' + ip + ']/').hostname.slice(1, -1)
+  const [left, right] = address.split('::')
+  const head = left ? left.split(':') : []
+  const tail = right ? right.split(':') : []
+  const groups = [...head, ...Array<string>(8 - head.length - tail.length).fill('0'), ...tail]
+  return groups.slice(0, 4).join(':') + '::/64'
+}
 export class BudgetGuard extends DurableObject {
   private get db() {
     return this.ctx.storage.sql
@@ -40,7 +50,7 @@ export class BudgetGuard extends DurableObject {
     const salt = kv.get<string>('salt') ?? crypto.randomUUID()
     kv.put('salt', salt)
     const key = createHash('sha256')
-      .update(salt + ip)
+      .update(salt + rateKey(ip))
       .digest('hex')
     const now = Date.now()
     const today = Math.floor(now / day)

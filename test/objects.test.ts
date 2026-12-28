@@ -125,7 +125,7 @@ it('recovers a pending line once after eviction and ignores duplicate alarms', a
   const s = lobby('てすと')
   s.phase = 'day'
   s.endsAt = 50000
-  s.players = [seat('a', 'あ', 0), seat('b', 'い', 1, true)]
+  s.players = [{ ...seat('a', 'あ', 0), connected: true }, seat('b', 'い', 1, true)]
   kv.put('room', {
     state: s,
     tokens: { a: 'token' },
@@ -139,7 +139,8 @@ it('recovers a pending line once after eviction and ignores duplicate alarms', a
   await new GameRoom(state, env).alarm()
   const r = kv.get('room') as Session
   expect(r.state.log.filter((e) => e.kind === 'chat')).toHaveLength(1)
-  expect(r.state.ai).toBe('resting')
+  expect(r.state.ai).toBe('on')
+  expect(r.failures).toBe(1)
 })
 
 function connection(id: string) {
@@ -234,7 +235,7 @@ it('holds a fast answer until its speaking time even across eviction', async () 
   const s = lobby('てすと')
   s.phase = 'day'
   s.endsAt = 50000
-  s.players = [seat('a', 'あ', 0), seat('b', 'い', 1, true)]
+  s.players = [{ ...seat('a', 'あ', 0), connected: true }, seat('b', 'い', 1, true)]
   kv.put('room', {
     state: s,
     tokens: { a: 'token' },
@@ -252,4 +253,16 @@ it('holds a fast answer until its speaking time even across eviction', async () 
   time.mockReturnValue(6000)
   await new GameRoom(state, env).alarm()
   expect((kv.get('room') as Session).state.log.at(-1)?.text).toBe('こんにちは')
+})
+it('shares limits within a canonical IPv6 /64 but not across prefixes or IPv4 hosts', async () => {
+  const { state } = context()
+  const b = new BudgetGuard(state, {})
+  for (let i = 0; i < 10; i++) expect(await b.allow('2001:0db8:0:0001::' + i, 'create')).toBe(true)
+  expect(await b.allow('2001:db8:0:1:ffff:ffff:ffff:ffff', 'create')).toBe(false)
+  expect(await b.allow('2001:db8:0:2::1', 'create')).toBe(true)
+  for (let i = 1; i <= 20; i++) expect(await b.allow('2001:db8::' + i, 'join')).toBe(true)
+  expect(await b.allow('2001:db8:0:0:1234::1', 'join')).toBe(false)
+  expect(await b.allow('2001:db8:0:1::1', 'join')).toBe(true)
+  for (let i = 0; i < 20; i++) await b.allow('192.0.2.1', 'join')
+  expect(await b.allow('192.0.2.2', 'join')).toBe(true)
 })

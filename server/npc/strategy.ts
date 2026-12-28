@@ -1,9 +1,11 @@
 import type { RoomView } from '../../shared/protocol'
-import { pick, type Player, type Random } from '../../engine/state'
+import { pick, type Player, type Random, type PublicClaim } from '../../engine/state'
 
 export type Mind = {
   view: RoomView
   results: Player['results']
+  claims: PublicClaim[]
+  departures: { id: string; day: number; night: boolean }[]
   hint?: string
 }
 export type Intent =
@@ -16,16 +18,82 @@ export function suspects({ view }: Mind) {
     (p) => p.alive && p.id !== view.you.id && !(view.you.role === 'werewolf' && p.role === 'werewolf'),
   )
 }
+function known(m: Mind, id: string) {
+  const { you, players } = m.view
+  if (you.role === 'werewolf') return players.find((p) => p.id === id)?.role === 'werewolf'
+  if (you.id === id) return false
+  return m.results.find((r) => r.id === id)?.wolf
+}
+function exposesPack(m: Mind, c: PublicClaim) {
+  return m.view.you.role === 'werewolf' && c.result?.isWolf && known(m, c.result.playerId)
+}
+export function credibility(m: Mind, claim: PublicClaim) {
+  const { from, role } = claim
+  const { you } = m.view
+  if (from === you.id) return 1
+  if (role === you.role && role !== 'villager' && role !== 'werewolf') return 0
+  const reports = new Map<string, boolean>()
+  for (const c of m.claims) {
+    if (c.from !== from || !c.result) continue
+    const { playerId, isWolf } = c.result
+    const truth = known(m, playerId) ?? reports.get(playerId)
+    if (truth !== undefined && truth !== isWolf) return 0
+    reports.set(playerId, isWolf)
+  }
+  const rival = m.claims.some((c) => c.from !== from && c.role === role)
+  const night = m.departures.some((d) => d.id === from && d.night)
+  return (rival ? 0.5 : 1) * (night ? 1.5 : 1)
+}
+function chatBias(m: Mind, id: string) {
+  const v = m.view
+  const target = v.players.find((p) => p.id === id)
+  if (!target?.alive) return 0
+  const opinions = new Map<string, number>()
+  for (const e of v.log) {
+    if (
+      e.day !== v.day ||
+      e.phase !== 'day' ||
+      e.channel !== 'public' ||
+      e.kind !== 'chat' ||
+      !e.from ||
+      !v.players.some((p) => p.id === e.from && !p.isNpc)
+    )
+      continue
+    if (!e.text.startsWith(target.name)) continue
+    const tail = e.text.slice(target.name.length).replace(/\s/g, '')
+    if (/^(?:さん)?(?:が|は)(?:あやしい|怪しい)(?:よ|な|と思う)?[！!。]*$/.test(tail)) opinions.set(e.from, 1)
+    if (/^(?:さん)?を(?:信じる|しんじる)(?:よ)?[！!。]*$/.test(tail)) opinions.set(e.from, -1)
+  }
+  return Math.max(-0.6, Math.min(0.6, [...opinions.values()].reduce((a, b) => a + b, 0) * 0.35))
+}
 export function suspicion(m: Mind, id: string) {
   const result = m.results.find((r) => r.id === id)
   if (result) return result.wolf ? 10 : -10
   const { view: v } = m
-  const q = v.players.find((p) => p.id === id)
-  let n = m.hint === id ? 1 : 0
+  let n = (m.hint === id ? 1 : 0) + chatBias(m, id)
   if (v.lastVote?.votes.some((vote) => vote.from === id && vote.to === v.you.id)) n += 0.8
-  if (q?.claim && q.claim === v.you.role) n += 1.5
-  if (q?.claim === 'seer' && v.you.role !== 'werewolf') n -= 0.4
-  return n
+  const own = m.claims.findLast((c) => c.from === id)
+  if (own) {
+    const trust = credibility(m, own)
+    if (m.claims.some((c) => c.from === id && exposesPack(m, c))) n += 2.5
+    else if (!trust) n += 2
+    else if (own.role === 'seer' || own.role === 'medium') n -= 0.45 * trust
+  }
+  const bySpeaker = new Map<string, number>()
+  for (const c of m.claims) {
+    if (c.result?.playerId !== id) continue
+    bySpeaker.set(c.from, credibility(m, c) * (c.result.isWolf ? 1.9 : -1.2))
+  }
+  return (
+    n +
+    Math.max(
+      -2.8,
+      Math.min(
+        2.8,
+        [...bySpeaker.values()].reduce((a, b) => a + b, 0),
+      ),
+    )
+  )
 }
 export function decide(m: Mind, random: Random) {
   const v = m.view
@@ -38,8 +106,15 @@ export function decide(m: Mind, random: Random) {
       return suspicion(m, p.id)
     }
     if (a.ability === 'divine') return m.results.some((r) => r.id === p.id) ? -20 : suspicion(m, p.id)
-    if (a.ability === 'attack' || a.ability === 'guard')
-      return p.claim === 'seer' ? 2 : p.claim === 'medium' ? 1 : 0
+    if (a.ability === 'attack' || a.ability === 'guard') {
+      const claim = m.claims.findLast((c) => c.from === p.id)
+      const value = claim
+        ? credibility(m, claim) * (claim.role === 'seer' ? 2 : claim.role === 'medium' ? 1 : 0)
+        : 0
+      if (a.ability === 'attack' && m.claims.some((c) => c.from === p.id && exposesPack(m, c)))
+        return value + 2
+      return value - 0.7 * suspicion(m, p.id)
+    }
     return suspicion(m, p.id)
   }
   return (
@@ -58,17 +133,33 @@ export function intent(m: Mind, random: Random, second: boolean): Intent {
   }
   const others = suspects(m)
   if (!others.length) return { kind: 'greet' }
-  if (!second && (role === 'werewolf' || role === 'madman') && (self.claim === 'seer' || random() < 0.22))
-    return { kind: 'claim', role: 'seer', name: pick(others, random).name, wolf: random() < 0.32 }
+  const accuser = others.find((p) => m.claims.some((c) => c.from === p.id && exposesPack(m, c)))
+  if (accuser && !second) return { kind: 'doubt', name: accuser.name }
+  if (!second && (role === 'werewolf' || role === 'madman') && (self.claim === 'seer' || random() < 0.22)) {
+    const reports = m.claims.filter((c) => c.from === self.id && c.result)
+    const fresh = others.filter((p) => !reports.some((c) => c.result?.playerId === p.id))
+    if (fresh.length) {
+      const found = new Set(reports.filter((c) => c.result?.isWolf).map((c) => c.result?.playerId))
+      return {
+        kind: 'claim',
+        role: 'seer',
+        name: pick(fresh, random).name,
+        wolf: found.size < v.settings.roles.werewolf && random() < 0.32,
+      }
+    }
+  }
   const mention = v.log.findLast(
     (e) => e.channel === 'public' && e.day === v.day && e.kind === 'chat' && e.text.includes(self.name),
   )
   const asker = others.find((p) => p.id === mention?.from)
   if (asker) return random() < 0.5 ? { kind: 'defend' } : { kind: 'answer', name: asker.name }
-  if (!second && v.day === 1 && random() < 0.5) return { kind: 'greet' }
   const ranked = others
     .map((p) => ({ p, value: suspicion(m, p.id) + random() }))
     .sort((a, b) => b.value - a.value)
-  if (random() < 0.35 && ranked.at(-1)!.value < 1) return { kind: 'support', name: ranked.at(-1)!.p.name }
+  if (m.claims.length && ranked[0].value < 1 && ranked.at(-1)!.value <= -1 && random() < 0.65)
+    return { kind: 'support', name: ranked.at(-1)!.p.name }
+  if (!second && v.day === 1 && ranked[0].value < 1 && random() < 0.5) return { kind: 'greet' }
+  if (ranked[0].value < 1.5 && random() < 0.35 && ranked.at(-1)!.value < 1)
+    return { kind: 'support', name: ranked.at(-1)!.p.name }
   return { kind: 'doubt', name: ranked[0].p.name }
 }

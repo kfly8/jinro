@@ -11,6 +11,7 @@ import {
   shuffle,
   type Clock,
   type Player,
+  type PublicClaim,
   type State,
 } from './state'
 import { prompts, channels } from './project'
@@ -20,7 +21,7 @@ type Command =
   | { type: 'tick' }
   | { type: 'connection'; id: string; connected: boolean }
   | { type: 'join'; id: string; name: string }
-  | { type: 'line'; id: string; text: string; claim?: RoleId }
+  | { type: 'line'; id: string; text: string; claim?: Pick<PublicClaim, 'role' | 'result'> }
   | { type: 'rest' }
 export class Invalid extends Error {}
 function requireValid(ok: unknown): asserts ok {
@@ -30,6 +31,22 @@ function player(s: State, id: string) {
   const p = s.players.find((p) => p.id === id)
   requireValid(p)
   return p
+}
+function recordClaim(s: State, p: Player, { role, result }: Pick<PublicClaim, 'role' | 'result'>) {
+  p.claim = role
+  const claim = { from: p.id, day: s.day, role, result }
+  // Identical reports on the same day are a single piece of evidence.
+  if (
+    !s.claims.some(
+      (c) =>
+        c.from === p.id &&
+        c.day === s.day &&
+        c.role === role &&
+        c.result?.playerId === result?.playerId &&
+        c.result?.isWolf === result?.isWolf,
+    )
+  )
+    s.claims.push(claim)
 }
 function log(
   s: State,
@@ -369,7 +386,7 @@ function message(s: State, p: Player, m: ClientMessage, c: Clock) {
         requireValid(q !== p)
         text += '。' + q.name + 'さんは' + (m.result.isWolf ? '人狼です' : '人狼ではありません')
       }
-      p.claim = m.role
+      recordClaim(s, p, m)
       log(s, text, 'claim', p.id)
       return
     }
@@ -409,7 +426,7 @@ export function step(state: State, cmd: Command, c: Clock) {
     case 'line': {
       const p = player(s, cmd.id)
       requireValid(s.phase === 'day' && p.alive && p.isNpc)
-      if (cmd.claim) p.claim = cmd.claim
+      if (cmd.claim) recordClaim(s, p, cmd.claim)
       log(s, cmd.text, cmd.claim ? 'claim' : 'chat', p.id)
       break
     }

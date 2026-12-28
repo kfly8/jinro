@@ -17,12 +17,19 @@ export type Player = PlayerView & {
   offline: number | null
   results: { id: string; wolf: boolean; day: number }[]
 }
+export interface PublicClaim {
+  from: string
+  role: RoleId
+  day: number
+  result?: { playerId: string; isWolf: boolean }
+}
 export interface State
   extends Pick<
     RoomView,
     'phase' | 'day' | 'endsAt' | 'passphrase' | 'settings' | 'lastVote' | 'result' | 'ai'
   > {
   players: Player[]
+  claims: PublicClaim[]
   log: (LogEntry & { recipient?: string })[]
   summary: string[]
   started: number
@@ -71,6 +78,7 @@ export function lobby(passphrase: string): State {
     passphrase,
     settings: preset(),
     players: [],
+    claims: [],
     phase: 'lobby',
     day: 0,
     endsAt: null,
