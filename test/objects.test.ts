@@ -327,6 +327,22 @@ it.each(['kick', 'leave', 'expire'])('closes removed seats with 4001 on %s', asy
   expect(CLOSE_SEAT_REMOVED).toBe(4001)
   expect(guest.close).toHaveBeenCalledWith(CLOSE_SEAT_REMOVED, expect.any(String))
 })
+it('gives up the seat when leaving at the moment a phase ends', async () => {
+  const time = vi.spyOn(Date, 'now').mockReturnValue(1000)
+  const { room, guest, kv } = connectedRoom()
+  const saved = kv.get('room') as Session & { tokens: Record<string, string>; expires: number }
+  saved.state.phase = 'morning'
+  saved.state.endsAt = 2000
+  saved.expires = 1e9
+  for (const p of saved.state.players) p.role = p.id === 'b' ? 'werewolf' : 'villager'
+  kv.put('room', saved)
+  time.mockReturnValue(2000)
+  await room.webSocketMessage(guest, '{"type":"leave"}')
+  const after = kv.get('room') as typeof saved
+  expect(after.state.phase).toBe('day')
+  expect(after.tokens).not.toHaveProperty('b')
+  expect(after.state.players.find((p) => p.id === 'b')).toMatchObject({ gone: true, connected: false })
+})
 it('closes only the replaced connection with 1000 and keeps the new seat online', async () => {
   const { room, state, host, guest, kv, sockets } = connectedRoom()
   const replacement = connection('b') as unknown as WebSocket

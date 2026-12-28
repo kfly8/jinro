@@ -214,7 +214,8 @@ export class GameRoom extends DurableObject<{ AI: Ai }> {
     const due = deadline(r.state) <= c.now
     if (due) {
       apply(r, { type: 'tick' }, c)
-      if (old !== r.state.serial) return this.save(r, c.now)
+      // A late action belongs to the phase that has just ended, but leaving always counts.
+      if (old !== r.state.serial && m.type !== 'leave') return this.save(r, c.now)
     }
     try {
       apply(r, { type: 'message', id, message: m }, c)
