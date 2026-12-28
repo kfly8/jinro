@@ -1,4 +1,4 @@
-import { ROLE_IDS, type ClientMessage, type RoleId, type Team, type LogEntry } from '../shared/protocol'
+import { isAvatar, ROLE_IDS, type ClientMessage, type RoleId, type Team, type LogEntry } from '../shared/protocol'
 import {
   humans,
   living,
@@ -20,7 +20,7 @@ type Command =
   | { type: 'message'; id: string; message: ClientMessage }
   | { type: 'tick' }
   | { type: 'connection'; id: string; connected: boolean }
-  | { type: 'join'; id: string; name: string }
+  | { type: 'join'; id: string; name: string; avatar?: number }
   | { type: 'line'; id: string; text: string; claim?: Pick<PublicClaim, 'role' | 'result'> }
   | { type: 'rest' }
 export class Invalid extends Error {}
@@ -321,8 +321,11 @@ export const npcNames = [
   'ムギ',
   'ハナ',
 ]
-function add(s: State, id: string, name: string, npc = false) {
-  const avatar = npcNames.findIndex((_, i) => !s.players.some((p) => p.avatar === i))
+function freeAvatar(s: State, wanted?: number) {
+  const free = (i: number) => !s.players.some((p) => p.avatar === i)
+  return isAvatar(wanted) && free(wanted) ? wanted : npcNames.findIndex((_, i) => free(i))
+}
+function add(s: State, id: string, name: string, avatar: number, npc = false) {
   requireValid(avatar >= 0 && !s.players.some((p) => p.name === name || p.id === id))
   const p = seat(id, name, avatar, npc)
   p.isHost = !s.players.length
@@ -338,10 +341,10 @@ function message(s: State, p: Player, m: ClientMessage, c: Clock) {
     case 'start': {
       requireValid(p.isHost && s.phase === 'lobby' && !settingsErrors(s).length)
       while (s.players.length < s.settings.seats) {
-        const i = npcNames.findIndex((_, i) => !s.players.some((q) => q.avatar === i))
+        const i = freeAvatar(s)
         let name = npcNames[i]
         while (s.players.some((q) => q.name === name)) name += 'ん'
-        add(s, 'npc' + i, name, true)
+        add(s, 'npc' + i, name, i, true)
       }
       const roles = shuffle(
         ROLE_IDS.flatMap((r) => Array<RoleId>(s.settings.roles[r]).fill(r)),
@@ -413,7 +416,7 @@ export function step(state: State, cmd: Command, c: Clock) {
   switch (cmd.type) {
     case 'join': {
       requireValid(s.phase === 'lobby')
-      add(s, cmd.id, cmd.name).offline = c.now
+      add(s, cmd.id, cmd.name, freeAvatar(s, cmd.avatar)).offline = c.now
       if (s.settings.seats < s.players.length) {
         const standard = preset(s.settings.seats).roles
         const wasPreset = ROLE_IDS.every((role) => s.settings.roles[role] === standard[role])

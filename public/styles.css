@@ -411,6 +411,7 @@ footer button {
     inset 0 0 0 6px var(--paper),
     inset 0 0 0 7px var(--line);
 }
+.entry .nickname,
 .entry label {
   display: grid;
   gap: 5px;
@@ -447,6 +448,43 @@ footer button {
 .entry .line button {
   padding: 6px 9px;
   font-size: 0.9rem;
+}
+#faces {
+  width: min(400px, 94vw);
+  padding: min(20px, 4vw);
+}
+.face-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(44px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.entry button.face {
+  position: relative;
+  border-radius: 50%;
+  padding: 3px;
+  aspect-ratio: 1;
+}
+.face-grid .face {
+  width: 100%;
+}
+.nickname .face {
+  width: 49px;
+}
+.face svg {
+  width: 100%;
+}
+.face[aria-pressed='true']::after {
+  content: '✓';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 1.4em;
+  line-height: 1.4;
+  background: var(--ink);
+  color: white;
+  border-radius: 50%;
+  border: 2px solid var(--paper);
 }
 /* Lobby and roster */
 [data-phase='lobby'] .play {
@@ -804,6 +842,7 @@ dialog .line select {
     gap: 14px;
     padding: 20px;
   }
+  .entry .nickname,
   .entry label {
     gap: 3px;
   }

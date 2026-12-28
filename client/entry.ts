@@ -1,5 +1,6 @@
-import type { JoinRequest, JoinResponse, ApiError } from '../shared/protocol'
+import { MAX_SEATS, type JoinRequest, type JoinResponse, type ApiError } from '../shared/protocol'
 
+import { profile, rememberChoice } from './storage'
 import { key } from './connection'
 
 export async function suggest() {
@@ -12,7 +13,12 @@ export async function suggest() {
   }
 }
 
-export async function joinRoom(creating: boolean, passphrase: string, name: string) {
+export function initialProfile() {
+  const saved = profile()
+  return { name: saved.name ?? '', avatar: saved.avatar ?? Math.floor(Math.random() * MAX_SEATS) }
+}
+
+export async function joinRoom(creating: boolean, passphrase: string, name: string, avatar: number) {
   try {
     const prior: JoinResponse | null = creating
       ? null
@@ -27,9 +33,9 @@ export async function joinRoom(creating: boolean, passphrase: string, name: stri
       })
       return (await res.json()) as JoinResponse | ApiError
     }
-    let result = await submit({ passphrase, name, token: prior?.token })
+    let result = await submit({ passphrase, name, avatar, token: prior?.token })
     if (prior?.token !== undefined && 'error' in result && result.error === 'forbidden') {
-      result = await submit({ passphrase, name })
+      result = await submit({ passphrase, name, avatar })
     }
     if ('message' in result) {
       return result.message
@@ -37,6 +43,8 @@ export async function joinRoom(creating: boolean, passphrase: string, name: stri
     const id = key(result.passphrase)
     localStorage.setItem(id, JSON.stringify({ ...result, name }))
     sessionStorage.setItem('jinro:current', id)
+    const newSeat = !creating && result.token !== prior?.token
+    rememberChoice(name, avatar, newSeat ? result.playerId : undefined)
     location.assign('/r')
     return ''
   } catch {

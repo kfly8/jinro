@@ -13,6 +13,8 @@ A family plays werewolf on their own phones, tablets or PCs, in the same room or
 
 At the role card or on joining a game in progress, 「おやくそく」 opens over the game. The timer keeps running. Until the player taps 「わかった」, it stays open across phases and reopens on reconnect. It never appears automatically in the lobby or after the game. The browser remembers acknowledgement by roomId across reloads and rematches (for this page load only if storage fails). Preview requires `?promise` to enable it.
 
+After a successful create or join, this browser alone remembers the chosen nickname and face for the next game. The first face is random. A new seat gets its requested face (0–11) if free, otherwise the first free face. The lobby explains a conflict once. NPCs take unused faces at game start. Reconnecting and rematches preserve human faces.
+
 A player who reloads or loses the connection gets the same seat back with the token in localStorage. If the host is gone for 60 s, another connected human becomes host.
 
 ## Roles

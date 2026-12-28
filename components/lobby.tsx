@@ -4,11 +4,18 @@ import { ROLE_IDS, MIN_SEATS, MAX_SEATS, type RoomSettings, type RoleId } from '
 import type { Controls } from '@/components/presentation'
 import { roles } from '@/components/roles'
 import { qrPath } from '@/components/qr'
+import { faceChanged } from '../client/storage'
 import { invite } from '../client/connection'
 import { preset, resizeRoles } from '../client/settings'
 import { RoleArt } from './role-art'
 export function Lobby(props: Controls) {
   const [origin, setOrigin] = createSignal('')
+  const [changed, setChanged] = createSignal(false)
+  createEffect(() => {
+    const view = props.view
+    if (!view || view.phase !== 'lobby') setChanged(false)
+    else if (faceChanged(view)) setChanged(true)
+  })
   const [copied, setCopied] = createSignal('')
   onMount(() => setOrigin(location.origin))
   const phrase = createMemo(() => (props.view?.phase === 'lobby' ? props.view.passphrase : ''))
@@ -48,6 +55,7 @@ export function Lobby(props: Controls) {
   }
   return (
     <section className="paper lobby" hidden={!phrase()}>
+      {changed() && <p role="status">その顔はもう使われていたので、今回はこの顔で遊ぶよ。</p>}
       <div className="invite">
         <svg viewBox={code().box} role="img" aria-label="部屋に入るQRコード">
           <path d={code().path} />

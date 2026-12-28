@@ -133,7 +133,7 @@ export class GameRoom extends DurableObject<{ AI: Ai }> {
         return { error: 'invalid', message: '別の名前にしてね' }
       id = crypto.randomUUID()
       this.reconcile(r, c.now)
-      apply(r, { type: 'join', name: input.name, id }, c)
+      apply(r, { type: 'join', name: input.name, avatar: input.avatar, id }, c)
       r.tokens[id] = crypto.randomUUID()
     } else this.reconcile(r, c.now)
     r.expires = c.now + lifetime

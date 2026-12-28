@@ -1,5 +1,6 @@
 import {
   CHAT_MAX,
+  isAvatar,
   MAX_SEATS,
   MIN_SEATS,
   NAME_MAX,
@@ -22,6 +23,7 @@ function short(v: unknown, max: number): v is string {
 export function join(v: unknown): JoinRequest | null {
   if (
     !record(v) ||
+    (v.avatar !== undefined && !isAvatar(v.avatar)) ||
     !short(v.name, NAME_MAX) ||
     !short(v.passphrase, PASSPHRASE_MAX) ||
     (v.token !== undefined && !short(v.token, 100))
@@ -29,7 +31,7 @@ export function join(v: unknown): JoinRequest | null {
     return null
   const length = [...normalize(v.passphrase)].length
   if (length < PASSPHRASE_MIN || length > PASSPHRASE_MAX) return null
-  return { name: v.name.trim(), passphrase: v.passphrase.trim(), token: v.token }
+  return { name: v.name.trim(), avatar: v.avatar, passphrase: v.passphrase.trim(), token: v.token }
 }
 function role(v: unknown): v is RoleId {
   return ROLE_IDS.some((r) => r === v)

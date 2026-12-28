@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { deadline, step, winner, Invalid } from '../engine/game'
+import { deadline, npcNames, step, winner, Invalid } from '../engine/game'
 import { lobby, seat, type State } from '../engine/state'
 import { project } from '../engine/project'
 import { ROLE_IDS, type RoleId, type ClientMessage } from '../shared/protocol'
@@ -194,6 +194,19 @@ it('does not replace an NPC vote with a random choice for a disconnected wolf', 
   s.players[1].isNpc = true
   s.players[1].choice = '4'
   expect(tick(s).players[4].alive).toBe(false)
+})
+it('assigns free faces, fills gaps with matching NPCs and keeps human faces on rematch', () => {
+  let s = lobby('テスト部屋')
+  for (const [i, avatar] of [4, 4, undefined].entries()) {
+    s = step(s, { type: 'join', id: String(i), name: '名前' + i, avatar }, { now: 1, random: () => 0 }).state
+  }
+  expect(s.players.map((p) => p.avatar)).toEqual([4, 0, 1])
+  s = act(s, 0, { type: 'start' })
+  expect(new Set(s.players.map((p) => p.avatar)).size).toBe(s.settings.seats)
+  expect(s.players.length).toBeGreaterThan(3)
+  for (const npc of s.players.slice(3)) expect(npc.name).toBe(npcNames[npc.avatar])
+  s.phase = 'ended'
+  expect(act(s, 0, { type: 'rematch' }).players.map((p) => p.avatar)).toEqual([4, 0, 1])
 })
 it('resets secrets and NPCs on a host rematch while preserving seats and settings', () => {
   const s = game('werewolf', 'madman', 'villager', 'seer')

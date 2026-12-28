@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { roomPromise } from './storage'
+import { profile, roomPromise } from './storage'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -20,4 +20,24 @@ it('keeps acknowledgement for this page when storage is unavailable', () => {
   expect(promise.acknowledged()).toBe(false)
   promise.accept()
   expect(promise.acknowledged()).toBe(true)
+})
+
+it('ignores malformed profiles and validates each field independently', () => {
+  const data = new Map<string, string>()
+  vi.stubGlobal('localStorage', { getItem: data.get.bind(data), setItem: data.set.bind(data) })
+  for (const raw of ['{', 'null', '[]', '{"name":1,"avatar":"3"}']) {
+    data.set('jinro:profile', raw)
+    expect(profile()).toEqual({})
+  }
+  for (const avatar of [-1, 12, 1.5, null]) {
+    data.set('jinro:profile', JSON.stringify({ name: 'もち', avatar }))
+    expect(profile()).toEqual({ name: 'もち' })
+  }
+  for (const name of ['あ'.repeat(11), ' ', false]) {
+    data.set('jinro:profile', JSON.stringify({ name, avatar: 0 }))
+    expect(profile()).toEqual({ avatar: 0 })
+  }
+  vi.stubGlobal('localStorage', undefined)
+  expect(profile({ name: 'もち', avatar: 0 })).toEqual({})
+  expect(profile()).toEqual({})
 })
