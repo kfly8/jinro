@@ -46,13 +46,20 @@ app.get('/api/passphrase', (c) => c.json({ passphrase: suggest() }, 200, { 'Cach
 const roomRoutes = ['/api/rooms', '/api/rooms/join']
 app.on('POST', roomRoutes, async (c, next) => {
   const { BudgetGuard } = c.executionCtx.exports as Cloudflare.Exports
-  const allowed = await BudgetGuard.getByName('global').allow(
+  const wait = await BudgetGuard.getByName('global').attempt(
     c.req.header('CF-Connecting-IP') ?? 'local',
-    c.req.path === '/api/rooms' ? 'create' : 'join',
+    c.req.path === '/api/rooms' ? 'room' : 'join',
   )
   if (c.req.header('Origin') !== new URL(c.req.url).origin)
     return c.json({ error: 'forbidden', message: 'このページからは入れません' }, 403)
-  if (!allowed) return c.json({ error: 'rate_limited', message: '少し待ってから試してね' }, 429)
+  if (wait) {
+    const minutes = Math.ceil(wait / 60000)
+    const message =
+      c.req.path === '/api/rooms'
+        ? `部屋をたくさんつくったので、ひと休み。あと${minutes}分でつくれるよ`
+        : '何度も試したので、ひと休み。1分たったら、また試してね'
+    return c.json({ error: 'rate_limited', message }, 429)
+  }
   await next()
 })
 app.on(
@@ -72,7 +79,9 @@ app.on('POST', roomRoutes, async (c) => {
   if (!input) return c.json({ error: 'invalid', message: '名前と合言葉を確認してね' }, 400)
   const budget = BudgetGuard.getByName('global')
   const ticket = create ? await budget.reserveRoom(c.req.header('CF-Connecting-IP') ?? 'local') : null
-  if (create && !ticket) return c.json({ error: 'rate_limited', message: '少し待ってから試してね' }, 429)
+  // The limit counts UTC days, and those begin at nine in Japan.
+  if (create && !ticket)
+    return c.json({ error: 'rate_limited', message: '今日つくれる部屋はここまで。朝の9時から、またつくれるよ' }, 429)
   c.header('Cache-Control', 'no-store')
   // A call that throws may still have created the room, so only a definite refusal gives the slot back.
   const release = () => (ticket ? budget.releaseRoom(ticket) : undefined)

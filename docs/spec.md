@@ -80,8 +80,8 @@ One `BudgetGuard` Durable Object (named `global`) keeps the counters. A caller r
 |---|---|
 | AI per UTC day, all rooms | 20,000 neurons (at most about $0.22, even with no free allocation left) |
 | AI per game | 2,500 neurons |
-| Room creation attempts | 10 per IP address per hour, including rejected requests |
-| Rooms created per UTC day | 30 per IP address, 200 in total |
+| Room creation attempts | 10 per IP address per 10 minutes, including rejected requests. The message says how many minutes are left |
+| Rooms created per UTC day | 50 per IP address, 200 in total |
 | Join attempts | 20 per IP address per minute |
 | Messages per connection | 10 per 5 s. Repeated violations close the connection and block that seat for 10 s |
 | WebSocket upgrades | 10 per seat in any 60 s. A blocked seat or excess upgrade gets HTTP 429 |
@@ -91,7 +91,7 @@ Room creation and join POSTs require an Origin matching the request URL's origin
 
 Workers error logging is enabled and invocation logs are disabled. The HTTP error handler logs a fixed failure message. The application does not log names, chat, passphrases or tokens.
 
-Rate limits store only salted IP hashes. Attempt records expire after one minute for joins and one hour for creation. Daily creation records expire at the next UTC midnight (up to one day). An IPv6 address counts by its /64 prefix.
+Rate limits store only salted IP hashes. Attempt records expire after one minute for joins and ten minutes for creation. Daily creation records expire at the next UTC midnight (up to one day). An IPv6 address counts by its /64 prefix.
 
 When the AI limit is reached the game goes on with built-in lines until it ends and says 「AIはお休み中」; after three failed calls in a row the AI rests only until the next day phase. A room deletes all its data 6 hours after the last activity.
 
