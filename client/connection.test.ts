@@ -42,6 +42,7 @@ it('waits for a complete view, reconnects once, and never puts a token in the UR
   vi.stubGlobal('window', Object.assign(new EventTarget(), { setTimeout, clearTimeout }))
   vi.stubGlobal('location', new URL('https://example.test/r'))
   vi.stubGlobal('WebSocket', MockSocket)
+  const disconnected = vi.fn()
   const show = vi.fn(),
     error = vi.fn()
   const send = connect(
@@ -49,6 +50,9 @@ it('waits for a complete view, reconnects once, and never puts a token in the UR
     show,
     vi.fn(),
     error,
+    undefined,
+    undefined,
+    disconnected,
   )
   const first = sockets[0]
   expect(first.url).toBe('wss://example.test/api/socket?room=abc')
@@ -61,6 +65,7 @@ it('waits for a complete view, reconnects once, and never puts a token in the UR
   send({ type: 'sleep' })
   expect(first.send).toHaveBeenCalledWith('{"type":"sleep"}')
   first.close()
+  expect(disconnected).toHaveBeenCalledOnce()
   vi.advanceTimersByTime(499)
   expect(sockets).toHaveLength(1)
   vi.advanceTimersByTime(1)

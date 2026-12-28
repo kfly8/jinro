@@ -42,6 +42,7 @@ export function connect(
   error: (s: string) => void,
   takeover: (resume: () => void) => void = () => {},
   removed: () => void = () => {},
+  disconnected: () => void = () => {},
 ) {
   let socket: WebSocket | undefined,
     attempt = 0,
@@ -67,6 +68,7 @@ export function connect(
       stopHeartbeat()
       // A dead network may never deliver a close event.
       socket = undefined
+      disconnected()
       synced = false
       ws.close()
       open()
@@ -155,6 +157,7 @@ export function connect(
       if (ws !== socket) return
       stopHeartbeat()
       socket = undefined
+      disconnected()
       const hadView = synced
       synced = false
       if (away) return
@@ -206,6 +209,7 @@ export function connect(
     window.clearTimeout(retry)
     const leaving = socket
     socket = undefined
+    disconnected()
     leaving?.close()
   })
   window.addEventListener('pageshow', () => {

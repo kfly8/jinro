@@ -46,6 +46,12 @@ A player who reloads or loses the connection gets the same seat back with the to
 
 role 30 s, night 60 s, morning 8 s, day as set, vote 45 s, runoff 30 s, verdict 8 s, hunter 25 s. A phase ends early when every living, connected human is ready. A villager also has to tap 「おやすみ」 at night, so that waiting does not reveal who has an ability. Night lasts at least 8 s. When no human is alive, phases are short and NPCs use built-in lines only.
 
+## Sound
+
+Web Audio synthesizes music and effects locally without audio files. Sound starts after a gesture and defaults to the host only. The 「音」 toggle saves a device preference that overrides host changes.
+
+Phones may share a table. Only public events can make a sound, and the sender hears no notification for their own message. Roles, private results, night actions, wolf and ghost chat, choices and readiness must never affect sound. The first view after loading or reconnecting starts music without replaying cues.
+
 ## NPCs
 
 Code decides, the model only speaks.

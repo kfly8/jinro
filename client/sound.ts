@@ -90,6 +90,19 @@ export class Player {
     bus.connect(send).connect(this.wet)
     return bus
   }
+  // A pass schedules many sources in advance. Cancel those still pending after a fade.
+  private sources = new Map<AudioScheduledSourceNode, { out: AudioNode; end: number }>()
+  private schedule(source: AudioScheduledSourceNode, out: AudioNode, at: number, end: number) {
+    this.sources.set(source, { out, end })
+    source.onended = () => this.sources.delete(source)
+    source.start(at)
+    source.stop(end)
+  }
+  release(out: AudioNode, at: number) {
+    for (const [source, note] of this.sources) {
+      if (note.out === out && note.end > at) source.stop(at)
+    }
+  }
   // One partial with a quick attack and an exponential fade.
   private tone(out: AudioNode, at: number, hz: number, length: number, level: number, type: OscillatorType = 'sine', attack = 0.005) {
     const osc = this.ctx.createOscillator()
@@ -100,8 +113,7 @@ export class Player {
     env.gain.exponentialRampToValueAtTime(level, at + attack)
     env.gain.exponentialRampToValueAtTime(0.0001, at + attack + length)
     osc.connect(env).connect(out)
-    osc.start(at)
-    osc.stop(at + attack + length + 0.05)
+    this.schedule(osc, out, at, at + attack + length + 0.05)
     return osc
   }
   private hiss(out: AudioNode, at: number, length: number, level: number, hz: number, q = 1, attack = 0.003) {
@@ -117,8 +129,7 @@ export class Player {
     env.gain.exponentialRampToValueAtTime(level, at + attack)
     env.gain.exponentialRampToValueAtTime(0.0001, at + attack + length)
     src.connect(filter).connect(env).connect(out)
-    src.start(at)
-    src.stop(at + attack + length + 0.05)
+    this.schedule(src, out, at, at + attack + length + 0.05)
     return filter
   }
   private lute(out: AudioNode, at: number, hz: number, level: number) {
@@ -173,8 +184,7 @@ export class Player {
     env.gain.exponentialRampToValueAtTime(0.0001, at + 2.9)
     osc.connect(soft).connect(env).connect(out)
     for (const o of [osc, sway]) {
-      o.start(at)
-      o.stop(at + 3)
+      this.schedule(o, out, at, at + 3)
     }
   }
   private owl(out: AudioNode, at: number, level: number) {

@@ -1,10 +1,32 @@
 'use client'
-import { createSignal, createEffect, onMount } from '@barefootjs/client'
-import { reading } from '../client/storage'
+import { createSignal, createEffect, onMount, onCleanup } from '@barefootjs/client'
+import type { RoomView } from '../shared/protocol'
+import { createAudio, soundEnabled } from '../client/audio'
+import { reading, soundChoice } from '../client/storage'
 import { openDialog } from '@/components/dialogs'
-export function Toolbar() {
+export function Toolbar(props: { view?: RoomView | null }) {
   const [ruby, setRuby] = createSignal(true)
-  onMount(() => setRuby(reading()))
+  const [sound, setSound] = createSignal(false)
+  const audio = createAudio()
+  let choice: boolean | undefined
+  const update = () => {
+    const enabled = soundEnabled(choice, props.view)
+    setSound(enabled)
+    audio.update(props.view ?? null, enabled)
+  }
+  onMount(() => {
+    setRuby(reading())
+    choice = soundChoice()
+    if (props.view !== undefined) audio.mount()
+    update()
+  })
+  onCleanup(() => audio.dispose())
+  createEffect(() => update())
+  const toggle = () => {
+    choice = soundChoice(!sound())
+    update()
+    if (choice && props.view) audio.gesture()
+  }
   createEffect(() => {
     document.documentElement.classList.toggle('plain', !ruby())
   })
@@ -12,6 +34,9 @@ export function Toolbar() {
     <nav aria-label="おたすけ">
       <button aria-pressed={ruby()} onClick={() => setRuby(reading(!ruby()))}>
         ふりがな<span>{ruby() ? '入' : '切'}</span>
+      </button>
+      <button aria-pressed={sound()} onClick={() => toggle()}>
+        音<span>{sound() ? '入' : '切'}</span>
       </button>
       <button onClick={() => openDialog('guide')}>遊び方</button>
     </nav>

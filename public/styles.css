@@ -1404,7 +1404,7 @@ body:not([data-light='night']) .game .howl {
   padding: 4px 12px;
   font-size: 0.89rem;
 }
-@media (max-width: 960px) {
+@media (max-width: 1080px) {
   .game header h1 {
     font-size: 24px;
   }
@@ -1575,6 +1575,21 @@ body:not([data-light='night']) .game .howl {
   }
   [data-phase='day'] .actions button {
     padding-inline: 10px;
+  }
+}
+@media (max-width: 400px) {
+  .game .brand {
+    width: 88px;
+  }
+  .game nav {
+    gap: 4px;
+  }
+  .game nav button,
+  .game nav button[aria-pressed] {
+    padding-inline: 6px;
+  }
+  .game nav span {
+    margin-left: 3px;
   }
 }
 @media (max-height: 540px) {
