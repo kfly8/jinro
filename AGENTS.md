@@ -30,7 +30,7 @@ A web werewolf ("人狼") game for one family: children aged 10+ and adults, pla
 
 ## Commands
 
-- `npm run build`, `npm run typecheck`, `npx vitest run <files>`, `npm run dev`
+- `npm run format` (Oxfmt; CI checks it), `npm run build`, `npm run typecheck`, `npx vitest run <files>`, `npm run dev`
 - Run only the test files related to a change; never run coverage locally. CI runs everything.
 - `test/properties.test.ts` plays random whole games with fast-check. State a new rule of the game as a property there when it must hold in every game; `await` every `fc.assert`. A failure prints a seed and path to replay.
 - Deploy only a commit that is pushed, from a clean checkout: `npm ci && npm run deploy`.

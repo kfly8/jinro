@@ -13,16 +13,16 @@ export const phases: Record<Phase, string> = {
   ended: 'ゲーム終了',
 }
 const scene: Record<Phase, { seconds: number; day: number; waiting: boolean; voteDay?: number }> = {
-  lobby:   { seconds: 0,   day: 0, waiting: false },
-  role:    { seconds: 30,  day: 0, waiting: true },
-  night:   { seconds: 60,  day: 1, waiting: false },
-  morning: { seconds: 15,  day: 2, waiting: true },
-  day:     { seconds: 180, day: 2, waiting: true, voteDay: 1 },
-  vote:    { seconds: 45,  day: 2, waiting: true },
-  runoff:  { seconds: 30,  day: 2, waiting: true, voteDay: 2 },
-  verdict: { seconds: 25,  day: 2, waiting: true, voteDay: 2 },
-  hunter:  { seconds: 25,  day: 2, waiting: false },
-  ended:   { seconds: 0,   day: 2, waiting: false, voteDay: 2 },
+  lobby: { seconds: 0, day: 0, waiting: false },
+  role: { seconds: 30, day: 0, waiting: true },
+  night: { seconds: 60, day: 1, waiting: false },
+  morning: { seconds: 15, day: 2, waiting: true },
+  day: { seconds: 180, day: 2, waiting: true, voteDay: 1 },
+  vote: { seconds: 45, day: 2, waiting: true },
+  runoff: { seconds: 30, day: 2, waiting: true, voteDay: 2 },
+  verdict: { seconds: 25, day: 2, waiting: true, voteDay: 2 },
+  hunter: { seconds: 25, day: 2, waiting: false },
+  ended: { seconds: 0, day: 2, waiting: false, voteDay: 2 },
 }
 
 const cast: [string, RoleId | null][] = [
@@ -63,7 +63,7 @@ function roster(phase: Phase, role: RoleId, left: boolean, done: boolean): Playe
       connected: true,
       alive: !out,
       left: reveal || out?.cause === 'exiled' ? out : null,
-      role: !lobby && visible ? part ?? role : null,
+      role: !lobby && visible ? (part ?? role) : null,
       ready: i === 0 && done,
       claim: i === 7 && phase === 'day' ? 'seer' : null,
     }
@@ -102,7 +102,12 @@ function prompts(phase: Phase, role: RoleId, players: PlayerView[], first: boole
   }
 }
 
-function nightPrompts(role: RoleId, first: boolean, candidates: string[], chosen: string | null): ActionPrompt[] {
+function nightPrompts(
+  role: RoleId,
+  first: boolean,
+  candidates: string[],
+  chosen: string | null,
+): ActionPrompt[] {
   const ability = first && role !== 'seer' ? null : abilities[role]
   if (!ability) return chosen ? [] : [{ type: 'sleep' }]
   const targets = ability === 'attack' ? candidates.filter((id) => id !== '2') : candidates

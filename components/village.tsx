@@ -158,9 +158,14 @@ export function Village(props: { preview: boolean }) {
               </option>
             ))}
           </select>
-          <label><input type="checkbox" checked={first()} onChange={(e) => setFirst(e.target.checked)} />最初の夜</label>
+          <label>
+            <input type="checkbox" checked={first()} onChange={(e) => setFirst(e.target.checked)} />
+            最初の夜
+          </label>
           <select aria-label="操作" value={sample()} onChange={(e) => setSample(e.target.value)}>
-            <option value="">選ぶ前</option><option value="chosen">選択中</option><option value="done">完了</option>
+            <option value="">選ぶ前</option>
+            <option value="chosen">選択中</option>
+            <option value="done">完了</option>
           </select>
           <label>
             <input type="checkbox" checked={ghost()} onChange={(e) => setGhost(e.target.checked)} />
@@ -196,7 +201,12 @@ export function Village(props: { preview: boolean }) {
           <a href="/">ホームへ</a>
         </div>
       )}
-      <main id="stage" hidden={!view()} data-members={rosterMode()} data-focused={focused(view()) ? 'yes' : 'no'}>
+      <main
+        id="stage"
+        hidden={!view()}
+        data-members={rosterMode()}
+        data-focused={focused(view()) ? 'yes' : 'no'}
+      >
         <button className="members" aria-expanded={members()} onClick={() => setMembers(!members())}>
           {members() ? '戻る' : '名簿'}
         </button>

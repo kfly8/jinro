@@ -3,9 +3,12 @@ import { spread } from './entry'
 
 const empty = ['', '', '']
 
-it.each(['あさひ・うみ・ねこ', 'あさひ うみ　ねこ', ' ・あさひ、うみ。ねこ '])('fills all boxes from %s', (text) => {
-  expect(spread(empty, 0, text)).toEqual(['あさひ', 'うみ', 'ねこ'])
-})
+it.each(['あさひ・うみ・ねこ', 'あさひ うみ　ねこ', ' ・あさひ、うみ。ねこ '])(
+  'fills all boxes from %s',
+  (text) => {
+    expect(spread(empty, 0, text)).toEqual(['あさひ', 'うみ', 'ねこ'])
+  },
+)
 
 it('fills all boxes with a whole passphrase pasted into any of them', () => {
   for (const at of [0, 1, 2])

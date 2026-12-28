@@ -10,7 +10,11 @@ export function fileRoute(file) {
     if (!param) throw new Error(`Invalid route segment in ${file}`)
     return ':' + param[1]
   })
-  return { method: method.toUpperCase(), path: '/' + segments.join('/'), module: file.replace(/\.tsx?$/, '') }
+  return {
+    method: method.toUpperCase(),
+    path: '/' + segments.join('/'),
+    module: file.replace(/\.tsx?$/, ''),
+  }
 }
 
 export function renderTable(files) {
@@ -19,7 +23,7 @@ export function renderTable(files) {
   const rows = []
   // Sort parameters after literal segments, regardless of the parameter name.
   const rank = (route) => route.path.replace(/:\w+/g, '~') + ' ' + route.method
-  const routes = files.map(fileRoute).sort((a, b) => rank(a) < rank(b) ? -1 : 1)
+  const routes = files.map(fileRoute).sort((a, b) => (rank(a) < rank(b) ? -1 : 1))
   for (const [i, route] of routes.entries()) {
     if (seen.has(rank(route))) throw new Error(`Duplicate route: ${route.method} ${route.path}`)
     seen.add(rank(route))

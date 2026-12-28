@@ -256,7 +256,7 @@ body:is([data-light='day'], [data-light='morning']) .stars {
 .brand {
   position: absolute;
   top: calc(10px + env(safe-area-inset-top));
-  left: max(14px, (100% - 1048px)/2);
+  left: max(14px, (100% - 1048px) / 2);
   width: 130px;
   color: var(--title);
   text-decoration: none;
@@ -1070,7 +1070,7 @@ dialog .line select {
 .game nav {
   position: absolute;
   top: env(safe-area-inset-top);
-  right: max(14px, (100% - 1048px)/2);
+  right: max(14px, (100% - 1048px) / 2);
 }
 .game header {
   position: absolute;

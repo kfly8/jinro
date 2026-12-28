@@ -194,7 +194,10 @@ it('retries a forbidden home join once without the saved token', async () => {
   expect(request).toHaveBeenNthCalledWith(
     1,
     '/api/rooms/join',
-    expect.objectContaining({ referrerPolicy: 'strict-origin', body: JSON.stringify({ ...body, token: seat.token }) }),
+    expect.objectContaining({
+      referrerPolicy: 'strict-origin',
+      body: JSON.stringify({ ...body, token: seat.token }),
+    }),
   )
   expect(request).toHaveBeenNthCalledWith(
     2,
@@ -250,7 +253,11 @@ it('pings only while visible and replaces an unresponsive socket without waiting
 
 it.each([true, false])('prefills and submits the chosen face (create=%s)', async (creating) => {
   const data = new Map<string, string>()
-  const storage = { getItem: data.get.bind(data), setItem: data.set.bind(data), removeItem: data.delete.bind(data) }
+  const storage = {
+    getItem: data.get.bind(data),
+    setItem: data.set.bind(data),
+    removeItem: data.delete.bind(data),
+  }
   vi.stubGlobal('localStorage', storage)
   vi.stubGlobal('sessionStorage', storage)
   vi.stubGlobal('location', { assign: vi.fn() })
@@ -261,7 +268,9 @@ it.each([true, false])('prefills and submits the chosen face (create=%s)', async
   expect(await joinRoom(creating, seat.passphrase, initialProfile().name, 11)).toBe('')
   expect(request).toHaveBeenCalledWith(
     creating ? '/api/rooms' : '/api/rooms/join',
-    expect.objectContaining({ body: JSON.stringify({ passphrase: seat.passphrase, name: seat.name, avatar: 11 }) }),
+    expect.objectContaining({
+      body: JSON.stringify({ passphrase: seat.passphrase, name: seat.name, avatar: 11 }),
+    }),
   )
   const view = fixture('lobby')
   expect(faceChanged(view)).toBe(!creating)

@@ -71,8 +71,12 @@ it('keeps the promise through phase changes and reconnects until accepted', () =
   const dialog = {
     open: false,
     querySelector: () => button,
-    showModal() { this.open = true },
-    close() { this.open = false },
+    showModal() {
+      this.open = true
+    },
+    close() {
+      this.open = false
+    },
     oncancel: (_event: Event) => {},
     onclose: () => {},
   }

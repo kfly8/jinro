@@ -1,5 +1,14 @@
 export const ROLE_IDS = [
-  'villager', 'werewolf', 'madman', 'seer', 'medium', 'knight', 'jester', 'fox', 'hunter', 'nekomata',
+  'villager',
+  'werewolf',
+  'madman',
+  'seer',
+  'medium',
+  'knight',
+  'jester',
+  'fox',
+  'hunter',
+  'nekomata',
 ] as const
 export type RoleId = (typeof ROLE_IDS)[number]
 
@@ -33,7 +42,12 @@ export interface LogEntry {
 }
 
 export type Choice =
-  | { type: 'target'; ability: 'attack' | 'divine' | 'guard' | 'shoot'; candidates: string[]; chosen: string | null }
+  | {
+      type: 'target'
+      ability: 'attack' | 'divine' | 'guard' | 'shoot'
+      candidates: string[]
+      chosen: string | null
+    }
   | { type: 'vote'; candidates: string[]; chosen: string | null }
 
 export interface VoteResult {

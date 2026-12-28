@@ -10,7 +10,8 @@ it.each([
 })
 
 it.each(['bad.ts', 'x.unknown.ts', 'x.get.js', 'x.test.get.ts', '[...rest].get.ts', '_x/index.get.ts'])(
-  'rejects %s', (file) => expect(() => fileRoute(file)).toThrow(),
+  'rejects %s',
+  (file) => expect(() => fileRoute(file)).toThrow(),
 )
 
 it('rejects ambiguous routes', () => {

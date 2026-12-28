@@ -107,7 +107,11 @@ function play(
     }
     const view = project(s, p.id, now)
     if (m.kind === 'act' && view.prompts.length)
-      run({ type: 'message', id: p.id, message: reply(view.prompts[m.choice % view.prompts.length], m.choice) })
+      run({
+        type: 'message',
+        id: p.id,
+        message: reply(view.prompts[m.choice % view.prompts.length], m.choice),
+      })
     if (m.kind === 'chat' && view.chat.length)
       run({ type: 'message', id: p.id, message: { type: 'chat', channel: view.chat[0], text: 'やあ' } })
   }
@@ -126,7 +130,11 @@ it('asks nothing of a player who has not seen their role card, and then leaves t
           expect(view.prompts.filter((a) => a.type !== 'confirmRole')).toEqual([])
           expect(view.chat.filter((c) => c !== 'ghosts')).toEqual([])
           expect(() =>
-            step(s, { type: 'message', id, message: { type: 'claim', role: 'seer' } }, { now, random: () => 0 }),
+            step(
+              s,
+              { type: 'message', id, message: { type: 'claim', role: 'seer' } },
+              { now, random: () => 0 },
+            ),
           ).toThrow(Invalid)
         }
         if (!before || before.phase !== s.phase || before.serial !== s.serial) return

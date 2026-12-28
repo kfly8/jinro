@@ -12,7 +12,11 @@ export function Verdict(props: { view: RoomView | null }) {
   const main = createMemo(() => votes().filter((v) => v.to.id === props.view?.lastVote?.exiled))
   const others = createMemo(() => votes().filter((v) => v.to.id !== props.view?.lastVote?.exiled))
   return (
-    <details className="votes" hidden={!shown()} open={props.view?.phase === 'verdict' || props.view?.phase === 'ended'}>
+    <details
+      className="votes"
+      hidden={!shown()}
+      open={props.view?.phase === 'verdict' || props.view?.phase === 'ended'}
+    >
       <summary>{props.view?.lastVote?.day}日目の投票結果</summary>
       <h2>{verdictText(props.view)}</h2>
       {main().map((vote) => (

@@ -79,7 +79,7 @@ export function restore(s: State) {
   for (const p of s.players) {
     p.results ??= []
     // Before selectable first readings, a seer could already have pressed sleep.
-    if (s.phase === 'night' && !s.day && s.settings.firstNightSeer &&
-      p.role === 'seer' && !p.choice) p.ready = false
+    if (s.phase === 'night' && !s.day && s.settings.firstNightSeer && p.role === 'seer' && !p.choice)
+      p.ready = false
   }
 }

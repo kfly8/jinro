@@ -43,7 +43,11 @@ export function Instruction(props: Controls) {
         !props.view.prompts.some((p) => p.type === 'confirmRole') && (
           <button onClick={() => openDialog('secret')}>自分の役</button>
         )}
-      {hurry() && <button onClick={() => props.view && props.send({ type: 'hurry', phase: props.view.phase })}>あと10秒にする</button>}
+      {hurry() && (
+        <button onClick={() => props.view && props.send({ type: 'hurry', phase: props.view.phase })}>
+          あと10秒にする
+        </button>
+      )}
     </section>
   )
 }

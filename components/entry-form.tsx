@@ -6,9 +6,18 @@ import { closeDialog, openDialog } from '@/components/dialogs'
 import { initialProfile, joinRoom, spread, suggest } from '../client/entry'
 
 const faces = [
-  '星の赤いぼうし', 'ふたつのおだんご', '白いひげとめがね', 'ふくろう',
-  '麦わらぼうし', '星のヘアバンド', 'きつね', '白いおだんごとめがね',
-  '青いぼうしと口ひげ', 'うさぎ', '緑のはちまき', '赤い星かざり',
+  '星の赤いぼうし',
+  'ふたつのおだんご',
+  '白いひげとめがね',
+  'ふくろう',
+  '麦わらぼうし',
+  '星のヘアバンド',
+  'きつね',
+  '白いおだんごとめがね',
+  '青いぼうしと口ひげ',
+  'うさぎ',
+  '緑のはちまき',
+  '赤い星かざり',
 ]
 const boxes = ['ひとつめ', 'ふたつめ', 'みっつめ']
 const missing = '候補を読みこめませんでした。合言葉は部屋をつくるときに決まります。'
@@ -66,7 +75,9 @@ export function EntryForm() {
     e.preventDefault()
     if (busy()) return
     setBusy(true)
-    setIssue(await joinRoom(creating(), creating() ? proposal() : words().join('・'), name().trim(), avatar()))
+    setIssue(
+      await joinRoom(creating(), creating() ? proposal() : words().join('・'), name().trim(), avatar()),
+    )
     setBusy(false)
   }
   return (
@@ -94,7 +105,9 @@ export function EntryForm() {
               <use href={'#face-' + avatar()} />
             </svg>
           </button>
-          <span hidden id="current-face">今の顔は{faces[avatar()]}</span>
+          <span hidden id="current-face">
+            今の顔は{faces[avatar()]}
+          </span>
           <input
             id="nickname"
             required
@@ -108,7 +121,9 @@ export function EntryForm() {
       <dialog id="faces" aria-labelledby="faces-title">
         <div className="row">
           <h2 id="faces-title">顔をえらぼう</h2>
-          <button type="button" onClick={() => closeDialog('faces')}>閉じる</button>
+          <button type="button" onClick={() => closeDialog('faces')}>
+            閉じる
+          </button>
         </div>
         <div className="face-grid">
           {faces.map((label, i) => (

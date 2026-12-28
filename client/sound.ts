@@ -113,7 +113,15 @@ export class Player {
     }
   }
   // One partial with a quick attack and an exponential fade.
-  private tone(out: AudioNode, at: number, hz: number, length: number, level: number, type: OscillatorType = 'sine', attack = 0.005) {
+  private tone(
+    out: AudioNode,
+    at: number,
+    hz: number,
+    length: number,
+    level: number,
+    type: OscillatorType = 'sine',
+    attack = 0.005,
+  ) {
     const osc = this.ctx.createOscillator()
     const env = this.ctx.createGain()
     osc.type = type
@@ -201,7 +209,10 @@ export class Player {
       [0, 0.16],
       [0.34, 0.5],
     ])
-      this.tone(out, at + wait, 390, length, level, 'sine', 0.06).frequency.linearRampToValueAtTime(350, at + wait + length)
+      this.tone(out, at + wait, 390, length, level, 'sine', 0.06).frequency.linearRampToValueAtTime(
+        350,
+        at + wait + length,
+      )
   }
   private bird(out: AudioNode, at: number, level: number, hz: number) {
     for (let i = 0; i < 4; i++) {
@@ -214,7 +225,8 @@ export class Player {
     const [root, third, fifth] = triad(chord)
     this.tone(out, start, root / 2, 0.55, 0.2, 'triangle')
     this.tone(out, start + 3 * beat, fifth / 2, 0.45, 0.14, 'triangle')
-    for (const step of [2, 5]) for (const hz of [root, third, fifth]) this.lute(out, start + step * beat, hz, 0.045)
+    for (const step of [2, 5])
+      for (const hz of [root, third, fifth]) this.lute(out, start + step * beat, hz, 0.045)
     this.drum(out, start, 0.16)
     this.drum(out, start + 3 * beat, 0.08, 130)
     for (const step of [1, 2, 4, 5]) this.hiss(out, start + step * beat, 0.04, 0.02, 6000)
