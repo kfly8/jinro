@@ -6,6 +6,7 @@ A web werewolf game for a family, with AI players: https://jinro.kobaken.co
 - No account. Share a passphrase (or a QR code) to open the same room.
 - Ten roles: 村人, 人狼, 狂人, 占い師, 霊媒師, 騎士, てるてる坊主, 妖狐, ハンター, 猫又.
 - Japanese only, with furigana that can be turned off.
+- Optional music and sound effects, on by default only for the host.
 
 Rules, limits and architecture are in [docs/spec.md](docs/spec.md). Notes for contributors and coding agents are in [AGENTS.md](AGENTS.md).
 

@@ -14,7 +14,7 @@ it('binds the reading preference and announces the current phase', () => {
   const ir = compile('village')
   expect(ir.signals).toContain('view')
   const toolbar = compile('toolbar')
-  expect(toolbar.signals).toContain('ruby')
+  expect(toolbar.signals).toEqual(expect.arrayContaining(['ruby', 'sound']))
   expect(compile('room-header').find({ tag: 'h1' })).toBeTruthy()
   expect(toolbar.find({ tag: 'button' })?.events).toContain('click')
 })

@@ -25,6 +25,7 @@ import { Roster } from './roster'
 
 export function Village(props: { preview: boolean }) {
   const [view, setView] = createSignal<RoomView | null>(null)
+  const [offline, setOffline] = createSignal(false)
   const [members, setMembers] = createSignal(false)
   const rosterMode = createMemo(() => {
     const current = view()?.phase
@@ -68,7 +69,10 @@ export function Village(props: { preview: boolean }) {
       syncPromise = promiseDialog(seat.roomId)
       dispatch = connect(
         seat,
-        setView,
+        (next) => {
+          setView(next)
+          setOffline(false)
+        },
         setStatus,
         setIssue,
         (retry) => {
@@ -81,6 +85,7 @@ export function Village(props: { preview: boolean }) {
           setView(null)
           setIssue('')
         },
+        () => setOffline(true),
       )
     } catch {
       setStatus('ホームから部屋に入り直してね。')
@@ -114,7 +119,7 @@ export function Village(props: { preview: boolean }) {
   })
   return (
     <div className="shell">
-      <Toolbar />
+      <Toolbar view={offline() ? null : view()} />
       {props.preview && (
         <div id="switches">
           <select

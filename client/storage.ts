@@ -40,3 +40,16 @@ export function roomPromise(roomId?: string) {
     },
   }
 }
+
+export function soundChoice(value?: boolean) {
+  try {
+    if (value === undefined) {
+      const saved = localStorage.getItem('jinro-sound')
+      return saved === 'on' ? true : saved === 'off' ? false : undefined
+    }
+    localStorage.setItem('jinro-sound', value ? 'on' : 'off')
+  } catch {
+    // The toolbar keeps the choice for this page.
+  }
+  return value
+}
