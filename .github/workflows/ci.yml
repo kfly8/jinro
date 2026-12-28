@@ -20,6 +20,7 @@ jobs:
       - run: node scripts/route-table.mjs --check
       - run: npm run build
       - run: npm run format:check
+      - run: npm run lint
       - run: npm run typecheck
       - uses: moznion/cccc-action@1d5313811f8451953e46a268c61791a01e40b7df # v1.1.2
         with:

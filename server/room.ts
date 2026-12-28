@@ -10,7 +10,7 @@ import {
 } from '../shared/protocol'
 import { dispatch } from '../application/dispatch'
 import { deadline } from '../application/room'
-import { humans, lobby, restore, type Clock } from '../application/state'
+import { lobby, restore, type Clock } from '../application/state'
 import { project } from '../application/view'
 import { apply, begin, complete, type Session } from '../application/director'
 import { speak } from './ai'

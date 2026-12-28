@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "options": { "typeAware": true },
+  "categories": { "correctness": "error" },
+  "rules": {
+    // Properties are left out of an object by destructuring them.
+    "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "ignoreRestSiblings": true }],
+    // An unawaited `fc.assert` lets a failing property test pass.
+    "typescript/no-floating-promises": "error",
+    // Text limits count code points on purpose.
+    "typescript/no-misused-spread": "off"
+  },
+  "overrides": [
+    {
+      "files": ["**/*.test.ts"],
+      // `expect(object.mock)` never calls the method.
+      "rules": { "typescript/unbound-method": "off" }
+    }
+  ],
+  "ignorePatterns": ["route-table.gen.ts"]
+}

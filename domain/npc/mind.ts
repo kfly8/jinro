@@ -1,5 +1,5 @@
 import type { Topic } from './questions'
-import type { Choice, Game, GamePlayer, LogEntry, Phase, PublicClaim, RoleCounts, VoteResult } from '../game'
+import type { Choice, GamePlayer, LogEntry, Phase, PublicClaim, RoleCounts, VoteResult } from '../game'
 export interface NpcView {
   phase: Phase
   day: number
