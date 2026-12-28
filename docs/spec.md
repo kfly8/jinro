@@ -1,0 +1,83 @@
+# Specification
+
+## Goal
+
+A family plays werewolf on their own phones, tablets or PCs, in the same room or apart. One person can also play alone with AI players. No accounts. A shared passphrase opens a room. Strangers may play too; what matters is that the cost has a hard limit.
+
+## Flow
+
+1. Top page: 「部屋をつくる」 or 「合言葉で入る」. The player enters a nickname. A note asks not to use a real name, because names and chat are sent to an AI model.
+2. Creating suggests a passphrase of three easy words, which can be replaced by one's own. The lobby shows the passphrase large, and a QR code / link that fills it in.
+3. The host picks the seats and roles. A preset is filled in for each seat count. NPCs fill the empty seats.
+4. Role card → night → morning → day → vote → … → result with all roles revealed and a summary of what happened each night → rematch.
+
+A player who reloads or loses the connection gets the same seat back with the token in localStorage. If the host is gone for 60 s, another connected human becomes host.
+
+## Roles
+
+| id | Name | Team | Seer sees | Ability |
+|---|---|---|---|---|
+| villager | 村人(むらびと) | village | not wolf | none |
+| werewolf | 人狼(じんろう) | wolves | **wolf** | wolves choose one player to attack each night from night 1 on, and share a chat |
+| madman | 狂人(きょうじん) | wolves | not wolf | none; wins with the wolves, does not know who they are |
+| seer | 占い師(うらないし) | village | not wolf | learns whether one player is a wolf each night |
+| medium | 霊媒師(れいばいし) | village | not wolf | learns whether the player exiled that day was a wolf |
+| knight | 騎士(きし) | village | not wolf | guards one other player each night; not the same player twice in a row |
+| jester | てるてる坊主(てるてるぼうず) | jester | not wolf | wins alone, and the game ends, if exiled by vote |
+| fox | 妖狐(ようこ) | fox | not wolf, and the fox leaves (cursed) | cannot be attacked; wins instead of the others if alive at the end |
+| hunter | ハンター | village | not wolf | when exiled or attacked, takes one player along |
+| nekomata | 猫又(ねこまた) | village | not wolf | exiled: takes a random living player along. Attacked: takes a random living wolf along |
+
+## Rules
+
+- Night 0: nobody is attacked, there is no guard. With `firstNightSeer` the seer learns one random player who is neither a wolf nor the fox.
+- Night resolution order: divination (fox curse) → guard and attack → nekomata → hunter → win check. A fox attack and a guarded attack look the same: nobody leaves. If the wolves disagree, the most chosen target wins, ties are random. A human wolf's choice goes before NPC wolves' choices.
+- Morning names who left, in random order, without the cause.
+- Voting: secret until everyone voted, then all votes are shown. Nobody votes for themselves. A tie leads to one runoff between the tied players (who also vote, for someone else in the runoff); a second tie exiles nobody. A human who does not vote in time gets a random vote, and the log says so.
+- Exiling does not reveal the role. The hunter's and nekomata's companions are announced.
+- Win check after every departure is resolved: no wolves alive → village; wolves ≥ living non-wolves, not counting the fox → wolves. If a fox is alive at either point, the fox wins instead. A jester exiled by vote wins at once. If everyone is gone, the village wins when no wolf is left.
+- Winners include players of the winning team who already left. The madman wins with the wolves.
+- Players who left can see everything and talk in the ghost channel, which the living never see.
+
+## Timers
+
+role 30 s, night 60 s, morning 8 s, day as set, vote 45 s, runoff 30 s, verdict 8 s, hunter 25 s. A phase ends early when every living, connected human is ready. A villager also has to tap 「おやすみ」 at night, so that waiting does not reveal who has an ability. Night lasts at least 8 s. When no human is alive, phases are short and NPCs use built-in lines only.
+
+## NPCs
+
+Code decides, the model only speaks.
+
+- `server/npc/strategy.ts` decides, from what this NPC may know: whom it suspects, whom it votes for, its night action, and its *intent* for each line (greet, claim a role with a result, support, doubt, defend itself, answer someone). Real seers claim by day 2 or when they found a wolf; a madman or a wolf sometimes makes a false claim. Votes follow suspicion plus some randomness, so NPCs can be wrong and beatable. NPC wolves do not all vote the same way every time.
+- The model turns the intent into one line in the NPC's own way of speaking (12 personalities with name and tone), and may name whom it suspects. That name nudges the suspicion score if it is a living player and not itself or a known teammate. Anything else in the answer is ignored.
+- Each NPC speaks at most twice a day phase, 4–9 s apart, never two at once, and is preferred as next speaker when a human mentions its name.
+- The prompt holds only what this NPC may know, and the last 20 public lines at most. Player text is marked as quoted conversation, not instructions.
+- Output is checked: JSON `{"say", "suspect"}` (a Markdown code fence around it is allowed), 1–60 characters, Japanese, no banned words, no URL, and it must not state the NPC's own secret role unless the intent is to claim it. If it fails, a built-in line for the same intent is used. No retry.
+
+### Model
+
+`@cf/google/gemma-4-26b-a4b-it` through the `AI` binding, with `max_completion_tokens: 120`, `temperature: 0.8`, `chat_template_kwargs: { enable_thinking: false }`. The answer is in `choices[0].message.content`; the cost is in `usage.neurons`. Timeout 8 s.
+
+Chosen on 2026-12-28 because it was the most natural of the cheap models in a comparison with this game's prompt (about 4 neurons per line), costs $0.10 / $0.30 per million tokens, and is under Apache 2.0, which does not forbid use by minors.
+
+## Limits
+
+One `BudgetGuard` Durable Object (named `global`) keeps the counters. A caller reserves before a model call and settles with the real cost after it; an unsettled reservation counts as spent.
+
+| Limit | Value |
+|---|---|
+| AI per UTC day, all rooms | 20,000 neurons (at most about $0.22, even with no free allocation left) |
+| AI per game | 2,500 neurons |
+| New rooms | 10 per IP address per hour, 200 per day in total |
+| Join attempts | 20 per IP address per minute |
+| Messages per connection | 10 per 5 s; the connection is closed after repeated violations |
+| Humans per room / message size | 12 / 2 KB |
+
+IP addresses are stored only as a salted hash and dropped after an hour. When the AI limit is reached the game goes on with built-in lines and says 「AIはお休み中」. A room deletes all its data 6 hours after the last activity.
+
+## Architecture
+
+- `GameRoom`: one Durable Object per room, `idFromName(normalized passphrase)`. State in SQLite storage, WebSocket hibernation, one alarm for the next deadline (phase end, NPC line, host change, cleanup). It survives eviction at any moment.
+- `BudgetGuard`: described above.
+- Normalizing a passphrase: NFKC, trim, katakana → hiragana, lower case, remove spaces and 「・」.
+- `roomId` is the Durable Object id string. A socket needs a valid token for a seat in that room, and an `Origin` equal to the host.
+- Pages send `X-Robots-Tag: noindex`, a strict CSP, and no third-party requests. Fonts are self-hosted or system fonts.
