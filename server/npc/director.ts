@@ -216,7 +216,10 @@ export function begin(r: Session, c: Clock) {
     !preferred && r.state.day === 1 && greeted.length < 2
       ? pool.filter((p) => personas[p.avatar].greets && !greeted.includes(p.id) && !r.counts[p.id])
       : []
-  const p = preferred ?? pick(greeters.length ? greeters : pool, c.random)
+  // Nobody talks twice in a row while somebody else has something left to say.
+  const last = r.state.log.findLast((e) => e.from && e.channel === 'public')?.from
+  const fresh = pool.filter((p) => p.id !== last)
+  const p = preferred ?? pick(greeters.length ? greeters : fresh.length ? fresh : pool, c.random)
   if (!owed || owed.id === r.preferred) r.preferred = undefined
   const m = mind(r, p, c.now)
   m.closing = pool.length <= 2

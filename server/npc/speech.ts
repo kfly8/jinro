@@ -37,7 +37,7 @@ function direction(i: Intent) {
     case 'ask':
       return (i.name ? i.name + 'さん' : 'みんな') + 'に「' + i.question + '」と聞く'
     case 'react':
-      return i.name + 'さんの返事を受けて「' + i.topic + '」と返す'
+      return i.name + 'さんに「' + i.topic + '」と返す'
     case 'conclude':
       if (i.confirm) return i.name + 'さんに投票するつもりだと言う'
       return '人狼の候補を' + i.name + 'さんにしぼり、根拠を言う'

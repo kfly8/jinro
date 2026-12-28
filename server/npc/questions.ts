@@ -35,7 +35,8 @@ export function question(m: Mind, chat: ReturnType<typeof discussion>) {
     if (last && waiting(last)) continue
     const vote = v.lastVote
     const to = vote?.day === v.day - 1 && vote.votes.find((t) => t.from === p.id)?.to
-    const target = to && byId(to)
+    // An NPC would have to call itself by its name.
+    const target = to && to !== v.you.id ? byId(to) : undefined
     if (target) {
       const said = byId(m.history?.[v.day - 1]?.said[p.id])
       if (said && said.id !== target.id && chat.lines.some((e) => e.from === p.id))
