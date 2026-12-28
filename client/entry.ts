@@ -13,6 +13,13 @@ export async function suggest() {
   }
 }
 
+/** Puts text into the box at `at`. A whole passphrase, typed or pasted, fills the boxes after it too. */
+export function spread(words: string[], at: number, text: string) {
+  const parts = text.split(/[\s・･、。,.]+/)
+  while (parts.length > 1 && !parts[0]) parts.shift()
+  return words.map((word, i) => (i < at ? word : parts[i - at] || (i === at ? '' : word)))
+}
+
 export function initialProfile() {
   const saved = profile()
   return { name: saved.name ?? '', avatar: saved.avatar ?? Math.floor(Math.random() * MAX_SEATS) }

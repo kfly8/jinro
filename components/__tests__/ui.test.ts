@@ -18,9 +18,9 @@ it('binds the reading preference and announces the current phase', () => {
   expect(compile('room-header').find({ tag: 'h1' })).toBeTruthy()
   expect(toolbar.find({ tag: 'button' })?.events).toContain('click')
 })
-it('binds both fields, mode and pending submit', () => {
+it('binds the name, the passphrase boxes, mode and pending submit', () => {
   const ir = compile('entry-form')
-  expect(ir.signals).toEqual(expect.arrayContaining(['creating', 'phrase', 'name', 'avatar', 'busy']))
+  expect(ir.signals).toEqual(expect.arrayContaining(['creating', 'words', 'name', 'avatar', 'busy']))
   expect(ir.find({ tag: 'form' })?.events).toContain('submit')
   expect(ir.find({ tag: 'dialog' })).toBeTruthy()
   const fields = ir.findAll({ tag: 'input' })
