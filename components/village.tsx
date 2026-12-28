@@ -121,6 +121,11 @@ export function Village(props: { preview: boolean }) {
             : 'day'
     window.scrollTo(0, 0)
   })
+  // Another hunter's turn can become mine within the phase, and the card needs the screen.
+  const mine = createMemo(() => focused(view()))
+  createEffect(() => {
+    if (mine()) setMembers(false)
+  })
   createEffect(() => {
     if (props.preview) setView(fixture(phase(), role(), ghost(), Date.now(), first(), sample() === 'done'))
   })

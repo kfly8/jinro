@@ -9,6 +9,8 @@ export function ChatLog(props: { view: RoomView | null }) {
     if (!v) return []
     const task = focused(v)
     const announcement = v.phase === 'morning' || v.phase === 'verdict'
+    // Somebody taken along in the morning does not belong to the verdict of the same day.
+    const since = v.phase === 'verdict' ? (v.log.findLast((e) => e.kind === 'vote')?.id ?? 0) : 0
     const log = v.log.filter((e) => {
       if (task) return e.channel === 'wolves' && v.chat.includes('wolves')
       if (e.channel === 'private') return false
@@ -16,6 +18,7 @@ export function ChatLog(props: { view: RoomView | null }) {
       if (announcement)
         return (
           e.day === v.day &&
+          e.id > since &&
           e.kind === 'system' &&
           (e.phase === 'hunter' || (v.phase === 'verdict' && e.phase === 'verdict'))
         )

@@ -6,13 +6,13 @@ import { Avatar } from './avatar'
 
 export function Verdict(props: { view: RoomView | null }) {
   const shown = createMemo(
-    () => !!props.view?.lastVote && ['verdict', 'day', 'ended'].includes(props.view.phase),
+    () => !!props.view?.lastVote && ['verdict', 'runoff', 'day', 'ended'].includes(props.view.phase),
   )
   const votes = createMemo(() => ballots(props.view))
   const main = createMemo(() => votes().filter((v) => v.to.id === props.view?.lastVote?.exiled))
   const others = createMemo(() => votes().filter((v) => v.to.id !== props.view?.lastVote?.exiled))
   return (
-    <details className="votes" hidden={!shown()} open={props.view?.phase !== 'day'}>
+    <details className="votes" hidden={!shown()} open={props.view?.phase === 'verdict' || props.view?.phase === 'ended'}>
       <summary>{props.view?.lastVote?.day}日目の投票結果</summary>
       <h2>{verdictText(props.view)}</h2>
       {main().map((vote) => (
