@@ -20,6 +20,8 @@ export async function joinRoom(creating: boolean, passphrase: string, name: stri
     async function submit(body: JoinRequest) {
       const res = await fetch(creating ? '/api/rooms' : '/api/rooms/join', {
         method: 'POST',
+        // Keep Origin on same-origin POSTs despite the page's no-referrer policy.
+        referrerPolicy: 'strict-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       })

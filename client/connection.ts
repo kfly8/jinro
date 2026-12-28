@@ -52,6 +52,27 @@ export function connect(
   let away = false
   let checking = false
   let verified = false
+  let pingTimer: number | undefined
+  let pongTimer: number | undefined
+  function stopHeartbeat() {
+    window.clearTimeout(pingTimer)
+    window.clearTimeout(pongTimer)
+  }
+  function ping() {
+    const ws = socket
+    if (document.hidden || !ws || ws.readyState !== 1 || stopped) return
+    ws.send('ping')
+    pongTimer = window.setTimeout(() => {
+      if (socket !== ws) return
+      stopHeartbeat()
+      // A dead network may never deliver a close event.
+      socket = undefined
+      synced = false
+      ws.close()
+      open()
+    }, 10_000)
+    pingTimer = window.setTimeout(ping, 20_000)
+  }
   function seatGone() {
     stopped = true
     forgetSeat(seat)
@@ -63,6 +84,8 @@ export function connect(
     try {
       const res = await fetch('/api/rooms/join', {
         method: 'POST',
+        // Keep Origin on same-origin POSTs despite the page's no-referrer policy.
+        referrerPolicy: 'strict-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: seat.name || '村人', passphrase: seat.passphrase, token: seat.token }),
       })
@@ -90,7 +113,7 @@ export function connect(
     open()
   }
   function open() {
-    if (checking || away || stopped || (socket && socket.readyState < 2)) return
+    if (checking || document.hidden || away || stopped || (socket && socket.readyState < 2)) return
     window.clearTimeout(retry)
     const delay = retryAfter - Date.now()
     if (delay > 0) {
@@ -104,8 +127,15 @@ export function connect(
     synced = false
     const ws = new WebSocket(url.href, ['jinro', seat.token])
     socket = ws
+    ws.onopen = () => {
+      if (socket === ws && !document.hidden) pingTimer = window.setTimeout(ping, 20_000)
+    }
     ws.onmessage = (e) => {
       if (ws !== socket) return
+      if (e.data === 'pong') {
+        window.clearTimeout(pongTimer)
+        return
+      }
       const msg: ServerMessage = JSON.parse(e.data)
       if (msg.type === 'error') {
         error(msg.message)
@@ -123,6 +153,7 @@ export function connect(
     }
     ws.onclose = (event) => {
       if (ws !== socket) return
+      stopHeartbeat()
       socket = undefined
       const hadView = synced
       synced = false
@@ -163,11 +194,15 @@ export function connect(
     }
   }
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) open()
+    stopHeartbeat()
+    if (document.hidden) return
+    if (socket?.readyState === 1) ping()
+    else open()
   })
   window.addEventListener('online', open)
   window.addEventListener('pagehide', () => {
     away = true
+    stopHeartbeat()
     window.clearTimeout(retry)
     const leaving = socket
     socket = undefined

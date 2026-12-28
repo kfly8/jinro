@@ -78,6 +78,9 @@ function network(removed = vi.fn()) {
   const sockets: Socket[] = []
   class Socket {
     readyState = 1
+    send = vi.fn()
+    onopen = () => {}
+    onmessage = (_e: { data: string }) => {}
     constructor() {
       sockets.push(this)
     }
@@ -125,6 +128,7 @@ it.each([{ message: '期限切れ' }, { ...seat, playerId: 'replacement' }, seat
       '/api/rooms/join',
       expect.objectContaining({
         method: 'POST',
+        referrerPolicy: 'strict-origin',
         body: JSON.stringify({ name: seat.name, passphrase: seat.passphrase, token: seat.token }),
       }),
     )
@@ -181,7 +185,7 @@ it('retries a forbidden home join once without the saved token', async () => {
   expect(request).toHaveBeenNthCalledWith(
     1,
     '/api/rooms/join',
-    expect.objectContaining({ body: JSON.stringify({ ...body, token: seat.token }) }),
+    expect.objectContaining({ referrerPolicy: 'strict-origin', body: JSON.stringify({ ...body, token: seat.token }) }),
   )
   expect(request).toHaveBeenNthCalledWith(
     2,
@@ -203,4 +207,34 @@ it('treats forbidden verification as a removed seat without trying a new join', 
   expect(removed).toHaveBeenCalledOnce()
   expect(status).toHaveBeenLastCalledWith(expect.stringContaining('席がなくなった'))
   expect(sockets).toHaveLength(3)
+})
+
+it('pings only while visible and replaces an unresponsive socket without waiting for close', () => {
+  const { sockets, doc } = network()
+  const first = sockets[0]
+  first.onopen()
+  vi.advanceTimersByTime(19999)
+  expect(first.send).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(1)
+  expect(first.send).toHaveBeenCalledWith('ping')
+  first.onmessage({ data: 'pong' })
+  vi.advanceTimersByTime(20000)
+  expect(first.send).toHaveBeenCalledTimes(2)
+  Object.assign(doc, { hidden: true })
+  doc.dispatchEvent(new Event('visibilitychange'))
+  vi.advanceTimersByTime(60000)
+  expect(first.send).toHaveBeenCalledTimes(2)
+  expect(sockets).toHaveLength(1)
+  Object.assign(doc, { hidden: false })
+  doc.dispatchEvent(new Event('visibilitychange'))
+  expect(first.send).toHaveBeenCalledTimes(3)
+  first.close = vi.fn()
+  vi.advanceTimersByTime(9999)
+  expect(sockets).toHaveLength(1)
+  vi.advanceTimersByTime(1)
+  expect(first.close).toHaveBeenCalledOnce()
+  expect(sockets).toHaveLength(2)
+  first.onclose({ code: 1006 })
+  vi.advanceTimersByTime(20000)
+  expect(sockets).toHaveLength(2)
 })

@@ -16,6 +16,10 @@ declare global {
   }
 }
 const app = new Hono()
+app.onError((_error, c) => {
+  console.error('Worker request failed')
+  return c.text('通信エラーが発生しました', 500)
+})
 const status = {
   invalid: 400,
   forbidden: 403,
@@ -39,25 +43,37 @@ app.use('*', async (c, next) => {
   await next()
 })
 app.get('/api/passphrase', (c) => c.json({ passphrase: suggest() }, 200, { 'Cache-Control': 'no-store' }))
-app.use(
-  '/api/rooms*',
+const roomRoutes = ['/api/rooms', '/api/rooms/join']
+app.on('POST', roomRoutes, async (c, next) => {
+  const { BudgetGuard } = c.executionCtx.exports as Cloudflare.Exports
+  const allowed = await BudgetGuard.getByName('global').allow(
+    c.req.header('CF-Connecting-IP') ?? 'local',
+    c.req.path === '/api/rooms' ? 'create' : 'join',
+  )
+  if (c.req.header('Origin') !== new URL(c.req.url).origin)
+    return c.json({ error: 'forbidden', message: 'このページからは入れません' }, 403)
+  if (!allowed) return c.json({ error: 'rate_limited', message: '少し待ってから試してね' }, 429)
+  await next()
+})
+app.on(
+  'POST',
+  roomRoutes,
   bodyLimit({
     maxSize: 2048,
     onError: (c) => c.json({ error: 'invalid', message: '入力が長すぎます' }, 413),
   }),
 )
-app.on('POST', ['/api/rooms', '/api/rooms/join'], async (c) => {
+app.on('POST', roomRoutes, async (c) => {
   const create = c.req.path === '/api/rooms'
   const { BudgetGuard, GameRoom } = c.executionCtx.exports as Cloudflare.Exports
-  const allowed = await BudgetGuard.getByName('global').allow(
-    c.req.header('CF-Connecting-IP') ?? 'local',
-    create ? 'create' : 'join',
-  )
-  if (!allowed) return c.json({ error: 'rate_limited', message: '少し待ってから試してね' }, 429)
   const input = join(await c.req.json<unknown>().catch(() => null))
   if (!input) return c.json({ error: 'invalid', message: '名前と合言葉を確認してね' }, 400)
   const room = GameRoom.get(GameRoom.idFromName(normalize(input.passphrase)))
+  const budget = BudgetGuard.getByName('global')
+  const ticket = create ? await budget.reserveRoom(c.req.header('CF-Connecting-IP') ?? 'local') : null
+  if (create && !ticket) return c.json({ error: 'rate_limited', message: '少し待ってから試してね' }, 429)
   const result = await room.enter(input, create)
+  if (ticket && 'error' in result) await budget.releaseRoom(ticket)
   c.header('Cache-Control', 'no-store')
   return 'error' in result ? c.json(result, status[result.error]) : c.json(result)
 })

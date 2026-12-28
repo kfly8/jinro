@@ -11,7 +11,7 @@ export default defineConfig({
 		domains: ["jinro.kobaken.co"],
 		workersDev: false,
 		previewUrls: false,
-		observability: { enabled: true, headSamplingRate: 1 },
+		observability: { enabled: true, headSamplingRate: 1, logs: { enabled: true, invocationLogs: false } },
 		env: {
 			ASSETS: bindings.assets(),
 			AI: bindings.ai(),

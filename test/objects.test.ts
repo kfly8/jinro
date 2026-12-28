@@ -3,6 +3,7 @@ import { afterEach, it, expect, vi } from 'vitest'
 import { BudgetGuard, reservation } from '../server/budget'
 import { GameRoom } from '../server/room'
 import app from '../server'
+import config from '../cloudflare.config'
 import type { Session } from '../server/npc/director'
 import { lobby, seat } from '../engine/state'
 import { CLOSE_REPLACED, CLOSE_FLOODING, CLOSE_SEAT_REMOVED, type JoinResponse } from '../shared/protocol'
@@ -15,7 +16,10 @@ vi.mock('cloudflare:workers', () => ({
     ) {}
   },
 }))
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
 
 function context() {
   const db = new DatabaseSync(':memory:')
@@ -34,7 +38,12 @@ function context() {
   }
   const setAlarm = vi.fn()
   const sockets: WebSocket[] = []
+  vi.stubGlobal('WebSocketRequestResponsePair', class {
+    constructor(public request: string, public response: string) {}
+  })
   const ctx = {
+    setWebSocketAutoResponse: vi.fn(),
+    getWebSocketAutoResponseTimestamp: vi.fn(() => null),
     storage: { sql, kv, setAlarm, deleteAlarm: vi.fn() },
     getWebSockets: () => sockets,
     id: { toString: () => 'room' },
@@ -73,8 +82,7 @@ it('limits attempts, stores only salted hashes and expires them on alarm', async
   time.mockReturnValue(60000)
   await b.alarm()
   expect(await b.allow('192.0.2.1', 'join')).toBe(true)
-  for (let i = 0; i < 190; i++) expect(await b.allow('client' + i, 'create')).toBe(true)
-  expect(await b.allow('extra', 'create')).toBe(false)
+  expect(db.prepare('SELECT * FROM creations').all()).toHaveLength(0)
   time.mockReturnValue(3660000)
   await b.alarm()
   expect(db.prepare('SELECT * FROM attempts').all()).toHaveLength(0)
@@ -82,7 +90,7 @@ it('limits attempts, stores only salted hashes and expires them on alarm', async
 const env = { AI: {} as Ai }
 const input = { passphrase: 'あおい・うみ', name: 'あき' }
 it('serves both HTTP routes, normalizes the DO name, restores tokens and expires after six hours', async () => {
-  const { state, kv, setAlarm } = context()
+  const { state, kv, setAlarm, db } = context()
   const time = vi.spyOn(Date, 'now').mockReturnValue(10)
   const idFromName = vi.fn()
   const ctx = {
@@ -91,8 +99,13 @@ it('serves both HTTP routes, normalizes the DO name, restores tokens and expires
       BudgetGuard: { getByName: () => new BudgetGuard(state, {}) },
     },
   } as unknown as ExecutionContext
-  const post = (body: unknown, path = '') =>
-    app.request('/api/rooms' + path, { method: 'POST', body: JSON.stringify(body) }, {}, ctx)
+  const post = (body: unknown, path = '', headers: Record<string, string> = { Origin: 'http://localhost' }) =>
+    app.request('/api/rooms' + path, { method: 'POST', headers, body: JSON.stringify(body) }, {}, ctx)
+  for (const path of ['', '/join']) {
+    expect((await post(input, path, {})).status).toBe(403)
+    const foreign = await post(input, path, { Origin: 'https://elsewhere.org' })
+    expect(await foreign.json()).toMatchObject({ error: 'forbidden' })
+  }
   const res = await post(input)
   expect(res.status).toBe(200)
   expect(idFromName).toHaveBeenCalledWith('あおいうみ')
@@ -106,6 +119,8 @@ it('serves both HTTP routes, normalizes the DO name, restores tokens and expires
   expect((await post(guest, '/join')).status).toBe(200)
   expect((await post({ name: 'a' })).status).toBe(400)
   expect((await post({ ...input, name: 'あ'.repeat(800) })).status).toBe(413)
+  expect(db.prepare('SELECT * FROM creations').all()).toHaveLength(1)
+  expect(db.prepare("SELECT * FROM attempts WHERE action='create'").all()).toHaveLength(6)
   expect(setAlarm).toHaveBeenCalledWith(21600010)
   const room = new GameRoom(state, env)
   const socket = (origin: string, token: string) =>
@@ -149,7 +164,7 @@ it('recovers a pending line once after eviction and ignores duplicate alarms', a
 })
 
 function connection(id: string) {
-  let data = { id, times: [], strikes: 0, closed: false }
+  let data = { id, lastMessage: Date.now(), times: [], strikes: 0, closed: false }
   return {
     deserializeAttachment: () => structuredClone(data),
     serializeAttachment: (next: typeof data) => {
@@ -229,8 +244,9 @@ it('persists the frame limiter on the socket and closes repeat violators', async
   expect((kv.get('room') as Session).state.players[0].connected).toBe(false)
 })
 it('holds a fast answer until its speaking time even across eviction', async () => {
-  const { state, kv, setAlarm } = context()
+  const { state, kv, setAlarm, sockets } = context()
   const time = vi.spyOn(Date, 'now').mockReturnValue(1000)
+  sockets.push(connection('a') as unknown as WebSocket)
   const waitUntil = vi.fn()
   Object.assign(state, {
     waitUntil,
@@ -318,13 +334,7 @@ it('closes only the replaced connection with 1000 and keeps the new seat online'
     getWebSockets: (id?: string) => sockets.filter((ws) => !id || ws.deserializeAttachment().id === id),
     acceptWebSocket: (ws: WebSocket) => sockets.push(ws),
   })
-  const req = new Request('https://example.org/api/socket', {
-    headers: {
-      Origin: 'https://example.org',
-      Upgrade: 'websocket',
-      'Sec-WebSocket-Protocol': 'jinro, guest',
-    },
-  })
+  const req = upgrade('guest')
   vi.stubGlobal(
     'WebSocketPair',
     class {
@@ -348,4 +358,149 @@ it('closes only the replaced connection with 1000 and keeps the new seat online'
   await room.webSocketClose(replacement)
   expect(replacement.close).not.toHaveBeenCalled()
   expect((kv.get('room') as Session).state.players[1].connected).toBe(false)
+})
+
+it('reserves only available daily slots across concurrent requests, refunds and UTC rollover', async () => {
+  const { state, db } = context()
+  const time = vi.spyOn(Date, 'now').mockReturnValue(1)
+  const b = new BudgetGuard(state, {})
+  const local = await Promise.all(Array.from({ length: 31 }, () => b.reserveRoom('192.0.2.1')))
+  expect(local.filter(Boolean)).toHaveLength(30)
+  expect(JSON.stringify(db.prepare('SELECT * FROM creations').all())).not.toContain('192.0.2.1')
+  b.releaseRoom(local[0]!)
+  expect(await b.reserveRoom('192.0.2.1')).toBeTruthy()
+  const others = await Promise.all(Array.from({ length: 171 }, (_, i) => b.reserveRoom('client' + i)))
+  expect(others.filter(Boolean)).toHaveLength(170)
+  b.releaseRoom(others[0]!)
+  b.releaseRoom(others[0]!)
+  expect(await b.reserveRoom('extra')).toBeTruthy()
+  expect(await b.reserveRoom('extra')).toBeNull()
+  time.mockReturnValue(86400000)
+  await b.alarm()
+  expect(db.prepare('SELECT * FROM creations').all()).toHaveLength(0)
+  expect(await b.reserveRoom('192.0.2.1')).toBeTruthy()
+})
+
+it('keeps error logs without invocation records or raw exception data', async () => {
+  expect(config.worker.observability.logs).toMatchObject({ enabled: true, invocationLogs: false })
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const getByName = () => {
+    throw Error('private token')
+  }
+  const ctx = { exports: { BudgetGuard: { getByName } } }
+  const response = await app.request(
+    '/api/rooms',
+    { method: 'POST', headers: { Origin: 'http://localhost' } },
+    {},
+    ctx as unknown as ExecutionContext,
+  )
+  expect(response.status).toBe(500)
+  expect(log.mock.calls).toEqual([['Worker request failed']])
+})
+
+it('uses auto-response times, message times and restored sockets without extending room expiry', async () => {
+  const time = vi.spyOn(Date, 'now').mockReturnValue(0)
+  const { state, kv, host, guest, sockets } = connectedRoom()
+  expect(state.setWebSocketAutoResponse).toHaveBeenCalledWith({ request: 'ping', response: 'pong' })
+  const r = kv.get('room') as Session & { expires: number }
+  r.expires = 900000
+  r.state.phase = 'day'
+  r.state.endsAt = 180000
+  kv.put('room', r)
+  vi.mocked(state.getWebSocketAutoResponseTimestamp).mockImplementation((ws) => ws === host ? new Date(40000) : null)
+  time.mockReturnValue(20000)
+  const room = new GameRoom(state, env)
+  await room.webSocketMessage(guest, '{"type":"readyToVote","ready":false}')
+  const expiry = (kv.get('room') as typeof r).expires
+  time.mockReturnValue(60000)
+  await new GameRoom(state, env).alarm()
+  expect(state.storage.setAlarm).toHaveBeenLastCalledWith(80000)
+  expect((kv.get('room') as typeof r).expires).toBe(expiry)
+  expect((kv.get('room') as Session).state.players.every((p) => p.connected)).toBe(true)
+  time.mockReturnValue(80000)
+  await new GameRoom(state, env).alarm()
+  expect(guest.close).toHaveBeenCalledOnce()
+  expect(host.close).not.toHaveBeenCalled()
+  expect(state.storage.setAlarm).toHaveBeenLastCalledWith(100000)
+  sockets.length = 0
+  await new GameRoom(state, env).alarm()
+  expect((kv.get('room') as Session).state.players.every((p) => !p.connected)).toBe(true)
+})
+
+it('hands over a silent host before deciding readiness and polls the lobby once per minute', async () => {
+  const time = vi.spyOn(Date, 'now').mockReturnValue(0)
+  const { state, room, kv, host, guest } = connectedRoom()
+  await room.webSocketMessage(guest, '{"type":"chat","channel":"public","text":"やあ"}')
+  expect(state.storage.setAlarm).toHaveBeenLastCalledWith(60000)
+  const r = kv.get('room') as Session
+  r.state.phase = 'day'
+  r.state.endsAt = 180000
+  kv.put('room', r)
+  time.mockReturnValue(60000)
+  await room.webSocketMessage(guest, '{"type":"readyToVote","ready":true}')
+  const after = (kv.get('room') as Session).state
+  expect(after.phase).toBe('vote')
+  expect(after.players[0].connected).toBe(false)
+  expect(after.players[1].isHost).toBe(true)
+  expect(host.close).toHaveBeenCalledOnce()
+})
+
+function upgrade(token: string) {
+  return new Request('https://example.org/api/socket', {
+    headers: { Origin: 'https://example.org', Upgrade: 'websocket', 'Sec-WebSocket-Protocol': 'jinro, ' + token },
+  })
+}
+
+it('persists a flood block for ten seconds and permits only ten upgrades per seat in a rolling minute', async () => {
+  const time = vi.spyOn(Date, 'now').mockReturnValue(0)
+  const { state, room, guest, sockets, kv } = connectedRoom()
+  for (let i = 0; i < 15; i++) await room.webSocketMessage(guest, 'ping')
+  expect(guest.deserializeAttachment().times).toHaveLength(0)
+  for (let i = 0; i < 13; i++) await room.webSocketMessage(guest, '{"type":"chat","channel":"public","text":"やあ"}')
+  const req = upgrade('guest')
+  time.mockReturnValue(9999)
+  expect((await new GameRoom(state, env).fetch(req)).status).toBe(429)
+  Object.assign(state, {
+    getWebSockets: (id?: string) => sockets.filter((ws) => !id || ws.deserializeAttachment().id === id),
+    acceptWebSocket: (ws: WebSocket) => sockets.push(ws),
+  })
+  vi.stubGlobal('WebSocketPair', class {
+    0 = {}
+    1 = connection('b')
+  })
+  vi.stubGlobal('Response', class {
+    status: number
+    constructor(_body: null, init: ResponseInit) { this.status = init.status! }
+  })
+  time.mockReturnValue(10000)
+  for (let i = 0; i < 10; i++) expect((await new GameRoom(state, env).fetch(req)).status).toBe(101)
+  expect((await room.fetch(req)).status).toBe(429)
+  time.mockReturnValue(69999)
+  expect((await room.fetch(req)).status).toBe(429)
+  expect((kv.get('room') as Session).state.players[0].connected).toBe(false)
+  time.mockReturnValue(70000)
+  expect((await room.fetch(req)).status).toBe(101)
+})
+
+it('does not start inference for a silent phone or keep waking an empty lobby', async () => {
+  const time = vi.spyOn(Date, 'now').mockReturnValue(0)
+  const { state, room, kv } = connectedRoom()
+  const r = kv.get('room') as Session & { expires: number }
+  r.expires = 900000
+  r.state.phase = 'day'
+  r.state.endsAt = 180000
+  r.state.players.push(seat('npc', 'ソラ', 2, true))
+  r.next = 60000
+  r.publish = 65000
+  kv.put('room', r)
+  time.mockReturnValue(60000)
+  await room.alarm()
+  expect(state.waitUntil).not.toHaveBeenCalled()
+  expect((kv.get('room') as Session).state.players.slice(0, 2).every((p) => !p.connected)).toBe(true)
+  r.state.phase = 'lobby'
+  r.state.endsAt = null
+  r.next = undefined
+  kv.put('room', r)
+  await room.alarm()
+  expect(state.storage.setAlarm).toHaveBeenLastCalledWith(r.expires)
 })

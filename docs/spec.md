@@ -77,18 +77,27 @@ One `BudgetGuard` Durable Object (named `global`) keeps the counters. A caller r
 |---|---|
 | AI per UTC day, all rooms | 20,000 neurons (at most about $0.22, even with no free allocation left) |
 | AI per game | 2,500 neurons |
-| New rooms | 10 per IP address per hour, 200 per day in total |
+| Room creation attempts | 10 per IP address per hour, including rejected requests |
+| Rooms created per UTC day | 30 per IP address, 200 in total |
 | Join attempts | 20 per IP address per minute |
-| Messages per connection | 10 per 5 s; the connection is closed after repeated violations |
+| Messages per connection | 10 per 5 s. Repeated violations close the connection and block that seat for 10 s |
+| WebSocket upgrades | 10 per seat in any 60 s. A blocked seat or excess upgrade gets HTTP 429 |
 | Humans per room / message size | 12 / 2 KB |
 
-IP addresses are stored only as a salted hash and dropped after an hour. An IPv6 address counts by its /64 prefix. When the AI limit is reached the game goes on with built-in lines until it ends and says 「AIはお休み中」; after three failed calls in a row the AI rests only until the next day phase. A room deletes all its data 6 hours after the last activity.
+Room creation and join POSTs require an Origin matching the request URL's origin. After validation, BudgetGuard reserves both daily slots before creating a room and releases them if GameRoom.enter returns an error.
+
+Workers error logging is enabled and invocation logs are disabled. The HTTP error handler logs a fixed failure message. The application does not log names, chat, passphrases or tokens.
+
+Rate limits store only salted IP hashes. Attempt records expire after one minute for joins and one hour for creation. Daily creation records expire at the next UTC midnight (up to one day). An IPv6 address counts by its /64 prefix.
+
+When the AI limit is reached the game goes on with built-in lines until it ends and says 「AIはお休み中」; after three failed calls in a row the AI rests only until the next day phase. A room deletes all its data 6 hours after the last activity.
 
 ## Architecture
 
-- `GameRoom`: one Durable Object per room, `idFromName(normalized passphrase)`. State in SQLite storage, WebSocket hibernation, one alarm for the next deadline (phase end, NPC line, host change, cleanup). It survives eviction at any moment.
+- `GameRoom`: one Durable Object per room, `idFromName(normalized passphrase)`. State in SQLite storage, WebSocket hibernation, one alarm for the next deadline (phase end, NPC line, connection check, host change, cleanup). It survives eviction at any moment.
 - `BudgetGuard`: described above.
 - Normalizing a passphrase: NFKC, trim, katakana → hiragana, lower case, remove spaces and 「・」.
-- A socket closes with 1000 when the same seat connected elsewhere, 1008 after flooding, and 4001 when the seat or the room is gone.
+- A visible page sends `ping` every 20 s and reconnects if `pong` is missing for 10 s. Automatic replies do not wake the room, count against message limits or extend room lifetime. After 60 s without a ping or message since acceptance or last activity, the socket is stale. A seat with no live socket is disconnected, including after restart. A locked phone can reclaim its seat with its token. The room checks on upgrades, before phase decisions and by alarm, polling an idle lobby at most once per minute.
+- A socket closes with 4000 on inactivity, 1000 when the same seat connected elsewhere, 1008 after flooding, and 4001 when the seat or the room is gone.
 - `roomId` is the Durable Object id string. A socket needs a valid token for a seat in that room, and an `Origin` equal to the host.
 - Pages send `X-Robots-Tag: noindex`, a strict CSP, and no third-party requests. Fonts are self-hosted or system fonts.

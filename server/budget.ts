@@ -25,6 +25,7 @@ export class BudgetGuard extends DurableObject {
       CREATE TABLE IF NOT EXISTS attempts (ip TEXT, action TEXT, expires INTEGER);
       CREATE INDEX IF NOT EXISTS rate ON attempts(ip, action, expires);
       CREATE INDEX IF NOT EXISTS expiry ON attempts(expires);
+      CREATE TABLE IF NOT EXISTS creations (id TEXT PRIMARY KEY, ip TEXT, expires INTEGER);
       CREATE TABLE IF NOT EXISTS charges (id TEXT PRIMARY KEY, game TEXT, day INTEGER, cost REAL, pending INTEGER, expires INTEGER);
       CREATE INDEX IF NOT EXISTS games ON charges(game);
       CREATE INDEX IF NOT EXISTS days ON charges(day);
@@ -34,7 +35,7 @@ export class BudgetGuard extends DurableObject {
     const { next } = this.db
       .exec<{ next: number | null }>(
         `SELECT min(t) AS next FROM
-      (SELECT min(expires) t FROM attempts UNION ALL SELECT min(expires) t FROM charges)`,
+      (SELECT min(expires) t FROM attempts UNION ALL SELECT min(expires) FROM creations UNION ALL SELECT min(expires) FROM charges)`,
       )
       .one()
     if (next !== null) return this.ctx.storage.setAlarm(next)
@@ -42,21 +43,25 @@ export class BudgetGuard extends DurableObject {
   async alarm() {
     const now = Date.now()
     this.db.exec('DELETE FROM attempts WHERE expires<=?', now)
+    this.db.exec('DELETE FROM creations WHERE expires<=?', now)
     this.db.exec('DELETE FROM charges WHERE expires<=?', now)
     await this.schedule()
   }
-  async allow(ip: string, action: 'create' | 'join') {
+  private hash(ip: string) {
     const kv = this.ctx.storage.kv
-    const salt = kv.get<string>('salt') ?? crypto.randomUUID()
-    kv.put('salt', salt)
-    const key = createHash('sha256')
+    let salt = kv.get<string>('salt')
+    if (!salt) {
+      salt = crypto.randomUUID()
+      kv.put('salt', salt)
+    }
+    return createHash('sha256')
       .update(salt + rateKey(ip))
       .digest('hex')
+  }
+  async allow(ip: string, action: 'create' | 'join') {
+    const key = this.hash(ip)
     const now = Date.now()
-    const today = Math.floor(now / day)
     const create = action === 'create'
-    const total = kv.get<number>('day') === today ? (kv.get<number>('total') ?? 0) : 0
-    if (create && total >= 200) return false
     const { n } = this.db
       .exec<{
         n: number
@@ -64,12 +69,28 @@ export class BudgetGuard extends DurableObject {
       .one()
     if (n >= (create ? 10 : 20)) return false
     this.db.exec('INSERT INTO attempts VALUES (?,?,?)', key, action, now + (create ? hour : 60000))
-    if (create) {
-      kv.put('day', today)
-      kv.put('total', total + 1)
-    }
     await this.schedule()
     return true
+  }
+  async reserveRoom(ip: string) {
+    const now = Date.now()
+    const key = this.hash(ip)
+    // No await between checking both limits and recording the reservation.
+    const { total, local } = this.db
+      .exec<{ total: number; local: number }>(
+        'SELECT count(*) total, count(*) FILTER (WHERE ip=?) local FROM creations WHERE expires>?',
+        key,
+        now,
+      )
+      .one()
+    if (total >= 200 || local >= 30) return null
+    const id = crypto.randomUUID()
+    this.db.exec('INSERT INTO creations VALUES (?,?,?)', id, key, (Math.floor(now / day) + 1) * day)
+    await this.schedule()
+    return id
+  }
+  releaseRoom(id: string) {
+    this.db.exec('DELETE FROM creations WHERE id=?', id)
   }
   async reserve(game: string) {
     const now = Date.now()
