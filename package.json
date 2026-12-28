@@ -1,11 +1,12 @@
 {
   "name": "jinro",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "vite build && unocss && cf dev",
+    "dev": "cf dev",
     "build": "node scripts/route-table.mjs && vite build && unocss",
-    "deploy": "vite build && unocss && cf deploy",
+    "deploy": "JINRO_DOMAIN=jinro.kobaken.co CLOUDFLARE_ACCOUNT_ID=e680616185a3b617a32987a6571991b7 cf deploy",
     "typecheck": "tsc --noEmit",
     "complexity": "cccc .",
     "test": "vitest run",
