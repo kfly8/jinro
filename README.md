@@ -1,1 +1,41 @@
-# jinro
+# 人狼 わが家の村
+
+A web werewolf game for a family, with AI players: https://jinro.kobaken.co
+
+- 1 to 12 people. Empty seats are filled by AI players, so one person can play too.
+- No account. Share a passphrase (or a QR code) to open the same room.
+- Ten roles: 村人, 人狼, 狂人, 占い師, 霊媒師, 騎士, てるてる坊主, 妖狐, ハンター, 猫又.
+- Japanese only, with furigana that can be turned off.
+
+Rules, limits and architecture are in [docs/spec.md](docs/spec.md). Notes for contributors and coding agents are in [AGENTS.md](AGENTS.md).
+
+## Stack
+
+Cloudflare Workers, Durable Objects (one per room), Workers AI (Gemma 4 26B), Hono, BarefootJS, TypeScript.
+
+## Development
+
+Requires Node.js 22.18 or later and a login with `npx cf auth login`.
+
+```sh
+npm install
+npm run dev        # http://localhost:8787
+npm run typecheck
+npx vitest run test/game.test.ts
+```
+
+`/preview` (localhost only) shows every screen with sample data, without playing.
+
+Local development calls the real Workers AI, so it uses the account's allowance. Each checkout keeps its own local counters.
+
+## Deployment
+
+Merging does not deploy. From a clean checkout of a pushed commit on `main`:
+
+```sh
+npm ci && npm run deploy
+```
+
+## Cost control
+
+All AI calls share a hard daily limit of 20,000 neurons (about $0.22 at most). When it is used up the game goes on with built-in lines. To change it, edit the limit in `server/budget.ts` and the table in `docs/spec.md`.
