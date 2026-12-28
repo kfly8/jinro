@@ -85,7 +85,7 @@ it('handles a rolling public log, own messages, joins, phases and initial views'
   expect(soundEvents(null, end)).toEqual({ tune: 'village', cues: [] })
 })
 
-function setup() {
+function setup(idle?: 'village') {
   vi.useFakeTimers()
   const doc = Object.assign(new EventTarget(), { hidden: false })
   vi.stubGlobal('document', doc)
@@ -132,17 +132,19 @@ function setup() {
   const cue = vi.spyOn(Player.prototype, 'cue').mockImplementation(() => {})
   const bus = vi.spyOn(Player.prototype, 'bus')
   const release = vi.spyOn(Player.prototype, 'release')
-  const audio = createAudio()
+  const session = { type: 'auto' }
+  vi.stubGlobal('navigator', { audioSession: session })
+  const audio = createAudio(idle)
   audio.mount()
-  return { audio, doc, tune, cue, bus, release, created, resume, suspend }
+  return { audio, session, doc, tune, cue, bus, release, created, resume, suspend }
 }
 
 it('unlocks once, schedules ahead, keeps a shared tune and fades on change', () => {
   const { audio, doc, created, resume, suspend, tune, bus, cue, release } = setup()
+  audio.update(fixture('role'), false)
+  doc.dispatchEvent(new Event('pointerup'))
+  expect(created).not.toHaveBeenCalled()
   audio.update(fixture('role'), true)
-  expect(created).not.toHaveBeenCalled()
-  doc.dispatchEvent(new Event('pointerdown'))
-  expect(created).not.toHaveBeenCalled()
   doc.dispatchEvent(new Event('pointerup'))
   doc.dispatchEvent(new Event('click'))
   expect(created).toHaveBeenCalledTimes(1)
@@ -188,7 +190,6 @@ it('tries again at the next gesture after a refused resume and saves up no cues'
   const { audio, doc, created, resume, cue } = setup()
   resume.mockRejectedValueOnce(new Error('NotAllowedError'))
   audio.update(fixture('role'), true)
-  doc.dispatchEvent(new Event('pointerup'))
   await Promise.resolve()
   audio.update(fixture('night'), true)
   expect(cue).not.toHaveBeenCalled()
@@ -200,9 +201,26 @@ it('tries again at the next gesture after a refused resume and saves up no cues'
   audio.dispose()
 })
 
+it('plays and loops on a page without a room only when turned on, despite the silent switch', () => {
+  const { audio, session, created, tune, cue, release } = setup('village')
+  audio.update(null, false)
+  expect(created).not.toHaveBeenCalled()
+  audio.update(null, true)
+  expect(session.type).toBe('playback')
+  vi.advanceTimersByTime(18000)
+  expect(tune.mock.calls.map(([name, , at]) => [name, at])).toEqual([
+    ['village', 0],
+    ['village', 20],
+  ])
+  audio.update(null, false)
+  expect(release).toHaveBeenLastCalledWith(18)
+  expect(session.type).toBe('auto')
+  expect(cue).not.toHaveBeenCalled()
+  audio.dispose()
+})
+
 it.each(['day', 'vote', 'runoff', 'night'] as const)('counts down once per second in %s', (phase) => {
   const { audio, cue } = setup()
-  audio.gesture()
   audio.update({ ...fixture(phase, 'seer', false, 0), endsAt: 11000 }, true)
   vi.advanceTimersByTime(12000)
   expect(cue.mock.calls.map(([name]) => name)).toEqual(phase === 'night' ? [] : Array(10).fill('tick'))
@@ -211,7 +229,6 @@ it.each(['day', 'vote', 'runoff', 'night'] as const)('counts down once per secon
 
 it('limits public messages and fails silently without Web Audio', () => {
   const { audio, cue } = setup()
-  audio.gesture()
   const day: RoomView = fixture('day')
   audio.update(day, true)
   let log = day.log
@@ -224,14 +241,12 @@ it('limits public messages and fails silently without Web Audio', () => {
   audio.dispose()
   vi.stubGlobal('AudioContext', undefined)
   const silent = createAudio()
-  silent.gesture()
   silent.update(day, true)
 })
 
 it('keeps the public countdown when enabling mid-phase or receiving a private update', () => {
   const { audio, cue } = setup()
   const day = { ...fixture('day', 'seer', false, 0), endsAt: 12000 }
-  audio.gesture()
   audio.update(day, false)
   vi.advanceTimersByTime(5000)
   audio.update(day, true)
