@@ -1,4 +1,11 @@
-import { isAvatar, ROLE_IDS, type ClientMessage, type RoleId, type Team, type LogEntry } from '../shared/protocol'
+import {
+  isAvatar,
+  ROLE_IDS,
+  type ClientMessage,
+  type RoleId,
+  type Team,
+  type LogEntry,
+} from '../shared/protocol'
 import {
   humans,
   living,
@@ -78,21 +85,20 @@ function enter(s: State, phase: State['phase'], now: number) {
     lobby: 0,
     role: 30,
     night: 60,
-    morning: 8,
+    morning: 15,
     day: s.settings.daySeconds,
     vote: 45,
     runoff: 30,
-    verdict: 8,
+    verdict: 25,
     hunter: 25,
     ended: 0,
   }[phase]
   s.phase = phase
   s.started = now
   s.serial++
-  const quick = !humans(s).some((p) => p.alive)
-  s.endsAt = seconds
-    ? now + 1000 * (quick ? Math.min(seconds, phase === 'night' ? 8 : phase === 'day' ? 10 : 3) : seconds)
-    : null
+  const quick: Partial<Record<State['phase'], number>> = { night: 8, day: 10, morning: 5, verdict: 8 }
+  const duration = humans(s).some((p) => p.alive) ? seconds : (quick[phase] ?? 3)
+  s.endsAt = seconds ? now + 1000 * duration : null
   for (const p of s.players) {
     p.choice = null
     p.ready = false
@@ -109,7 +115,11 @@ export function winner(s: State): Team | null {
   if (wolves && wolves * 2 < alive.length - foxes) return null
   return foxes ? 'fox' : wolves ? 'wolves' : 'village'
 }
-function finish(s: State, now: number, jester?: Player) {
+function finish(s: State, now: number) {
+  const jester =
+    s.phase === 'verdict'
+      ? s.players.find((p) => p.id === s.lastVote?.exiled && p.role === 'jester')
+      : undefined
   const win = jester ? 'jester' : winner(s)
   if (!win) return
   enter(s, 'ended', now)
@@ -140,7 +150,7 @@ function companions(s: State, p: Player | undefined, c: Clock) {
     s.afterHunter = s.phase === 'morning' ? 'morning' : 'verdict'
     enter(s, 'hunter', c.now)
     log(s, p.name + 'さんが一緒に連れていく人を選びます')
-  } else finish(s, c.now)
+  }
 }
 function shoot(s: State, c: Clock) {
   const hunter = player(s, s.hunter!)
@@ -175,21 +185,16 @@ function night(s: State, c: Clock) {
   const gone: Player[] = []
   const submitted = alive.filter((p) => p.role === 'werewolf' && !p.isNpc && p.choice)
   for (const p of alive) {
-    if (!s.day || p.choice) continue
+    if (p.choice) continue
     const prompt = prompts(s, p)[0]
     if (prompt?.type === 'target') p.choice = pick(prompt.candidates, c.random)
   }
   for (const p of alive.filter((p) => p.role === 'seer')) {
-    const safe = alive.filter((q) => q !== p && q.role !== 'werewolf' && q.role !== 'fox')
-    const q = p.choice
-      ? player(s, p.choice)
-      : s.settings.firstNightSeer && safe.length
-        ? pick(safe, c.random)
-        : null
-    if (!q) continue
+    if (!p.choice) continue
+    const q = player(s, p.choice)
     learn(s, p, q)
     summary.push(p.name + 'さんが' + q.name + 'さんを占いました')
-    if (q.role === 'fox' && q.alive) {
+    if (s.day && q.role === 'fox' && q.alive) {
       depart(s, q, 'cursed')
       gone.push(q)
     }
@@ -228,13 +233,10 @@ function vote(s: State, c: Clock) {
   const votes = living(s).map((p) => {
     const action = prompts(s, p)[0]
     requireValid(action.type === 'vote')
+    const random = !p.isNpc && !p.choice
     const to = p.choice ?? pick(action.candidates, c.random)
-    log(
-      s,
-      p.name + ' → ' + player(s, to).name + (!p.isNpc && !p.choice ? '（時間切れでランダム）' : ''),
-      'vote',
-    )
-    return { from: p.id, to }
+    log(s, p.name + ' → ' + player(s, to).name + (random ? '（時間切れでランダム）' : ''), 'vote')
+    return { from: p.id, to, random }
   })
   const tied = plurality(votes.map((v) => v.to))
   const round = s.phase === 'vote' ? 1 : 2
@@ -246,15 +248,15 @@ function vote(s: State, c: Clock) {
     log(s, '同じ票数なので決選投票です')
     return
   }
-  enter(s, 'verdict', c.now)
   if (!exiled) {
+    enter(s, 'verdict', c.now)
     log(s, '同じ票数なので追放はありません')
     return
   }
   const q = player(s, exiled)
   depart(s, q, 'exiled')
+  enter(s, 'verdict', c.now)
   log(s, q.name + 'さんが追放されました')
-  if (q.role === 'jester') return finish(s, c.now, q)
   for (const p of living(s)) if (p.role === 'medium') learn(s, p, q)
   companions(s, q, c)
 }
@@ -262,12 +264,7 @@ function readyAt(s: State) {
   if (s.endsAt === null) return null
   const active = humans(s).filter((p) => p.connected && p.alive)
   if (s.phase === 'hunter') return player(s, s.hunter!).choice ? s.started : s.endsAt
-  if (
-    !['role', 'day', 'vote', 'runoff', 'night'].includes(s.phase) ||
-    !active.length ||
-    !active.every((p) => p.ready)
-  )
-    return s.endsAt
+  if (!active.length || !active.every((p) => p.ready)) return s.endsAt
   return s.started + (s.phase === 'night' ? 8000 : 0)
 }
 function hostAt(s: State) {
@@ -284,6 +281,8 @@ function advance(s: State, c: Clock) {
     for (const p of s.players) p.isHost = p === next
   }
   if ((readyAt(s) ?? Infinity) > c.now) return
+  // Resolve only after the announcement, including after the last hunter.
+  if (s.phase === 'morning' || s.phase === 'verdict') finish(s, c.now)
   switch (s.phase) {
     case 'role':
     case 'verdict':
@@ -334,6 +333,11 @@ function add(s: State, id: string, name: string, avatar: number, npc = false) {
 }
 function message(s: State, p: Player, m: ClientMessage, c: Clock) {
   switch (m.type) {
+    case 'hurry':
+      requireValid(p.isHost && s.endsAt !== null && s.endsAt > c.now + 10000)
+      s.endsAt = c.now + 10000
+      log(s, '部屋主が時間をあと10秒にしました')
+      return
     case 'settings':
       requireValid(p.isHost && s.phase === 'lobby')
       s.settings = m.settings

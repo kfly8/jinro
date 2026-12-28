@@ -1,10 +1,28 @@
 'use client'
 import { createMemo, createEffect } from '@barefootjs/client'
 import type { RoomView } from '../shared/protocol'
-import { lines } from '@/components/presentation'
+import { focused, lines } from '@/components/presentation'
 import { Avatar } from './avatar'
 export function ChatLog(props: { view: RoomView | null }) {
-  const entries = createMemo(() => lines(props.view))
+  const entries = createMemo(() => {
+    const v = props.view
+    if (!v) return []
+    const task = focused(v)
+    const announcement = v.phase === 'morning' || v.phase === 'verdict'
+    const log = v.log.filter((e) => {
+      if (task) return e.channel === 'wolves' && v.chat.includes('wolves')
+      if (e.channel === 'private') return false
+      if (e.channel === 'ghosts') return true
+      if (announcement)
+        return (
+          e.day === v.day &&
+          e.kind === 'system' &&
+          (e.phase === 'hunter' || (v.phase === 'verdict' && e.phase === 'verdict'))
+        )
+      return e.channel !== 'wolves' || !v.you.alive
+    })
+    return lines({ ...v, log })
+  })
   let pinned = true
   const remember = () => {
     const node = document.getElementById('log')
@@ -19,6 +37,7 @@ export function ChatLog(props: { view: RoomView | null }) {
   })
   return (
     <section
+      hidden={!entries().length && props.view?.phase !== 'day'}
       id="log"
       className="log"
       role="log"

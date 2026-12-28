@@ -89,6 +89,9 @@ export function parse(text: string): ClientMessage | null {
       )
         return { type, role: v.role, result: { playerId: result.playerId, isWolf: result.isWolf } }
       return null
+    case 'next':
+    case 'hurry':
+      return Object.keys(v).length === 1 ? { type } : null
     case 'start':
     case 'confirmRole':
     case 'sleep':

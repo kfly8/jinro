@@ -4,18 +4,15 @@ import type { Controls } from '@/components/presentation'
 import { openDialog } from '@/components/dialogs'
 export function Actions(props: Controls) {
   const ready = createMemo(() => props.view?.prompts.find((p) => p.type === 'readyToVote'))
-  const has = (type: string) => props.view?.prompts.some((p) => p.type === type)
+  const next = createMemo(() => props.view?.prompts.some((p) => p.type === 'next'))
   return (
     <div className="actions">
-      {has('claim') && <button onClick={() => openDialog('claim')}>役を名乗る</button>}
-      {has('confirmRole') && (
-        <button className="primary" onClick={() => props.send({ type: 'confirmRole' })}>
-          役を確認した
-        </button>
+      {props.view?.prompts.some((p) => p.type === 'claim') && (
+        <button onClick={() => openDialog('claim')}>役を名乗る</button>
       )}
-      {has('sleep') && (
-        <button className="primary" onClick={() => props.send({ type: 'sleep' })}>
-          おやすみ
+      {next() && (
+        <button className="primary" onClick={() => props.send({ type: 'next' })}>
+          つぎへ
         </button>
       )}
       {ready() && (
@@ -23,7 +20,8 @@ export function Actions(props: Controls) {
           className="primary"
           onClick={() => props.send({ type: 'readyToVote', ready: !ready()?.ready })}
         >
-          {ready()?.ready ? '準備できた ✓　取り消す' : 'もう投票できる'}
+          {ready()?.ready ? '取り消す' : '話し合いを終える'}
+          <small>あと{props.view?.waiting}人</small>
         </button>
       )}
     </div>

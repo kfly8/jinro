@@ -394,6 +394,7 @@ it('gives up the seat when leaving at the moment a phase ends', async () => {
   const time = vi.spyOn(Date, 'now').mockReturnValue(1000)
   const { room, guest, kv } = connectedRoom()
   const saved = kv.get('room') as Session & { tokens: Record<string, string>; expires: number }
+  saved.state.players.push(seat('c', 'う', 2, true), seat('d', 'え', 3, true))
   saved.state.phase = 'morning'
   saved.state.endsAt = 2000
   saved.expires = 1e9
@@ -584,4 +585,37 @@ it('does not start inference for a silent phone or keep waking an empty lobby', 
   kv.put('room', r)
   await room.alarm()
   expect(state.storage.setAlarm).toHaveBeenLastCalledWith(r.expires)
+})
+
+it('broadcasts vote counts without exposing ballots or who is ready', async () => {
+  vi.spyOn(Date, 'now').mockReturnValue(1000)
+  const { room, host, guest, kv } = connectedRoom()
+  const saved = kv.get('room') as Session
+  saved.state.phase = 'vote'
+  saved.state.endsAt = 45000
+  saved.state.players[0].role = 'werewolf'
+  saved.state.players[1].role = 'villager'
+  kv.put('room', saved)
+  await room.webSocketMessage(host, '{"type":"vote","playerId":"b"}')
+  const view = JSON.parse(vi.mocked(guest.send).mock.calls.at(-1)![0] as string).view
+  expect(view.waiting).toBe(1)
+  expect(view.lastVote).toBeNull()
+  expect(view.players[0]).toMatchObject({ ready: false, role: null })
+  expect(view.prompts[0].chosen).toBeNull()
+})
+
+it('restores the choice for a seer who slept under the old first-night rules', async () => {
+  vi.spyOn(Date, 'now').mockReturnValue(9000)
+  const { room, host, kv } = connectedRoom()
+  const saved = kv.get('room') as Session
+  saved.state.phase = 'night'
+  saved.state.endsAt = 60000
+  saved.state.players.forEach((p) => (p.ready = true))
+  saved.state.players[0].role = 'seer'
+  saved.state.players[1].role = 'werewolf'
+  kv.put('room', saved)
+  await room.webSocketMessage(host, '{"type":"target","playerId":"b"}')
+  const after = (kv.get('room') as Session).state
+  expect(after.phase).toBe('morning')
+  expect(after.players[0].results).toEqual([{ id: 'b', wolf: true, day: 0 }])
 })

@@ -29,7 +29,7 @@ export const roles: Record<RoleId, [string, string, string, string, string, stri
     'うらないし',
     '村',
     '#335884',
-    '夜にひとりを占い、人狼かどうかわかる。妖狐を占うと妖狐は村を去る。',
+    '夜にひとりを占い、人狼かどうかわかる。最初の夜以外に妖狐を占うと妖狐は村を去る。',
     '<circle cx="50" cy="43" r="32"/><path d="M28 73H72L82 86H18Z"/><path fill="#335884" d="M50 14Q52 40 75 43Q52 46 50 70Q47 46 25 43Q47 40 50 14"/>',
   ],
   medium: [
@@ -45,7 +45,7 @@ export const roles: Record<RoleId, [string, string, string, string, string, stri
     'きし',
     '村',
     '#2c5764',
-    '夜に自分以外のひとりを守る。同じ人を続けては守れない。',
+    '最初の夜の次から、自分以外のひとりを守る。同じ人を続けては守れない。',
     '<path d="M50 9L86 22Q88 70 50 91Q12 70 14 22Z"/><path fill="#bf8033" d="M50 19L75 29Q74 62 50 78Z"/><path fill="#2c5764" d="M50 24L59 47 50 68 41 47Z"/>',
   ],
   jester: [
@@ -53,7 +53,7 @@ export const roles: Record<RoleId, [string, string, string, string, string, stri
     'てるてるぼうず',
     'てるてる坊主',
     '#956022',
-    '投票で追放されると、その場でひとり勝ち。',
+    '投票で追放されると、ひとり勝ち。',
     '<circle cx="50" cy="31" r="22"/><path d="M39 47H61L82 84 53 77 42 88 18 82Z"/><path fill="#ae4630" d="M34 51H67L80 42 77 60 59 56H34Z"/><g fill="#442e29"><circle cx="42" cy="30" r="3"/><circle cx="58" cy="30" r="3"/></g>',
   ],
   fox: [

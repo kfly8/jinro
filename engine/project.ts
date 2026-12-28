@@ -8,11 +8,14 @@ export function prompts(s: State, p: Player): ActionPrompt[] {
     return [{ type: 'target', ability: 'shoot', candidates: others.map((q) => q.id), chosen }]
   if (!p.alive) return []
   switch (s.phase) {
+    case 'morning':
+    case 'verdict':
+      return p.ready ? [] : [{ type: 'next' }]
     case 'role':
       return p.ready ? [] : [{ type: 'confirmRole' }]
     case 'night': {
       const ability =
-        s.day === 0
+        !s.day && !(p.role === 'seer' && s.settings.firstNightSeer)
           ? null
           : p.role === 'werewolf'
             ? 'attack'
@@ -66,7 +69,11 @@ export function project(s: State, id: string, now: number): RoomView {
     endsAt,
     settings,
     lastVote,
-    result,
+    result: phase === 'ended' ? result : null,
+    results: me.results,
+    waiting: ['role', 'morning', 'day', 'vote', 'runoff', 'verdict'].includes(phase)
+      ? living(s).filter((p) => !p.isNpc && p.connected && !p.ready).length
+      : null,
     ai,
     settingsErrors: settingsErrors(s),
     prompts: prompts(s, me),
@@ -82,7 +89,7 @@ export function project(s: State, id: string, now: number): RoomView {
       alive: p.alive,
       left: all || (p.left && ['exiled', 'shot', 'taken'].includes(p.left.cause)) ? p.left : null,
       role: all || p === me || (wolf && p.role === 'werewolf') ? p.role : null,
-      ready: p.ready && (all || p === me || phase === 'day' || phase === 'role'),
+      ready: p.ready && p === me,
       claim: p.claim,
     })),
     // Number only visible entries so hidden chat cannot be counted.

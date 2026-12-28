@@ -34,19 +34,28 @@ A player who reloads or loses the connection gets the same seat back with the to
 
 ## Rules
 
-- Night 0: nobody is attacked, there is no guard. With `firstNightSeer` the seer learns one random player who is neither a wolf nor the fox.
+- Night 0: nobody is attacked, there is no guard. With `firstNightSeer` a seer chooses any other player (NPCs use their usual decision). A missing choice is random as on later nights. The fox survives a reading on this night only. With the setting off, the card explains when divination starts. Wolves see their pack or that they are alone.
 - Night resolution order: divination (fox curse) → guard and attack → nekomata → hunter → win check. A fox attack and a guarded attack look the same: nobody leaves. If the wolves disagree, the most chosen target wins, ties are random. A human wolf's choice goes before NPC wolves' choices.
 - Morning names who left, in random order, without the cause.
 - Voting: secret until everyone voted, then all votes are shown. Nobody votes for themselves. A tie leads to one runoff between the tied players (who also vote, for someone else in the runoff); a second tie exiles nobody. A human who does not vote in time gets a random vote, and the log says so.
 - A nekomata or hunter who is taken along by a hunter: the hunter's own ability still works, the nekomata's does not.
 - Exiling does not reveal the role. The hunter's and nekomata's companions are announced.
-- Win check after every departure is resolved: no wolves alive → village; wolves ≥ living non-wolves, not counting the fox → wolves. If a fox is alive at either point, the fox wins instead. A jester exiled by vote wins at once. If everyone is gone, the village wins when no wolf is left.
+- Win check after every departure is resolved: no wolves alive → village; wolves ≥ living non-wolves, not counting the fox → wolves. If a fox is alive at either point, the fox wins instead. A jester exiled by vote wins alone. Always show the verdict or morning before announcing a win. A hunter chain returns to that announcement after the last choice. Compute and publish the winner only when the announcement ends. If everyone is gone, the village wins when no wolf is left.
 - Winners include players of the winning team who already left. The madman wins with the wolves.
 - Players who left can see everything and talk in the ghost channel, which the living never see.
 
+## Player steps
+
+- Role, night, vote, runoff and the active hunter have a single task card without the public log. Tap a face to select locally, then the named button to submit. Until the phase changes, a new submission replaces the previous one. Show confirmation while waiting. Night cards share a face grid and brightness, even for sleep. Wolf chat is below it.
+- Show private readings behind a tap at morning (seer) or verdict (medium). Keep all personal readings under 「自分の役」. Never display them in the open chat.
+- Explain the vote count or tie first. Show voters for the exiled player and any public reasons, flag automatic human votes as 「時間切れ」 and collapse other ballots. The latest vote remains available the following day and at the end.
+- In every chat, Enter inserts a line break or confirms composition. Only 「送る」 sends. Convert line breaks to spaces.
+
 ## Timers
 
-role 30 s, night 60 s, morning 8 s, day as set, vote 45 s, runoff 30 s, verdict 8 s, hunter 25 s. A phase ends early when every living, connected human is ready. A villager also has to tap 「おやすみ」 at night, so that waiting does not reveal who has an ability. Night lasts at least 8 s. When no human is alive, phases are short and NPCs use built-in lines only.
+role 30 s, night 60 s, morning 15 s, day as set, vote 45 s, runoff 30 s, verdict 25 s, hunter 25 s. A phase ends early when every living, connected human is ready. A villager also has to tap 「おやすみ」 at night, so that waiting does not reveal who has an ability. Night lasts at least 8 s. When no human is alive, morning lasts 5 s and verdict 8 s. Other phases are short and NPCs use built-in lines only.
+
+Morning and verdict accept `next` (「つぎへ」). During the day 「話し合いを終える」 toggles readiness. Show only the count of living connected humans still needed during role, morning, day, vote, runoff and verdict. Never show a count at night or during a hunter choice. In any timed phase with more than 10 s left, even a departed host can send `hurry` to set the shared deadline to 10 s from now. Log 「部屋主が時間をあと10秒にしました」.
 
 ## Sound
 

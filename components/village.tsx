@@ -5,6 +5,7 @@ import { ROLE_IDS } from '../shared/protocol'
 import { connect } from '../client/connection'
 import { storedSeat } from '../client/storage'
 import { fixture, phases } from '@/components/fixtures'
+import { focused } from '@/components/presentation'
 import { roles } from '@/components/roles'
 import { Toolbar } from './toolbar'
 import { closeDialog, openDialog, promiseDialog } from '@/components/dialogs'
@@ -37,6 +38,8 @@ export function Village(props: { preview: boolean }) {
   const [other, setOther] = createSignal(false)
   const [phase, setPhase] = createSignal<Phase>('lobby')
   const [role, setRole] = createSignal<RoleId>('seer')
+  const [first, setFirst] = createSignal(false)
+  const [sample, setSample] = createSignal('')
   const [ghost, setGhost] = createSignal(false)
   let syncPromise = (_phase: Phase) => {}
   let resume = () => {}
@@ -61,6 +64,8 @@ export function Village(props: { preview: boolean }) {
       const p = q.get('phase') ?? 'lobby'
       if (Object.hasOwn(phases, p)) setPhase(p as Phase)
       setRole(ROLE_IDS.find((r) => r === q.get('role')) ?? (p === 'hunter' ? 'hunter' : 'seer'))
+      setFirst(q.get('day') === '0')
+      setSample(q.get('step') ?? '')
       setGhost(q.has('ghost'))
       return
     }
@@ -98,6 +103,8 @@ export function Village(props: { preview: boolean }) {
     syncPromise(next ?? 'lobby')
     if (!next) return
     if (scene === next) return
+    const ballots = document.querySelector<HTMLDetailsElement>('.votes details')
+    if (ballots) ballots.open = false
     scene = next
     setMembers(false)
     setIssue('')
@@ -115,7 +122,7 @@ export function Village(props: { preview: boolean }) {
     window.scrollTo(0, 0)
   })
   createEffect(() => {
-    if (props.preview) setView(fixture(phase(), role(), ghost()))
+    if (props.preview) setView(fixture(phase(), role(), ghost(), Date.now(), first(), sample() === 'done'))
   })
   return (
     <div className="shell">
@@ -144,6 +151,10 @@ export function Village(props: { preview: boolean }) {
                 {roles[r][0]}
               </option>
             ))}
+          </select>
+          <label><input type="checkbox" checked={first()} onChange={(e) => setFirst(e.target.checked)} />最初の夜</label>
+          <select aria-label="操作" value={sample()} onChange={(e) => setSample(e.target.value)}>
+            <option value="">選ぶ前</option><option value="chosen">選択中</option><option value="done">完了</option>
           </select>
           <label>
             <input type="checkbox" checked={ghost()} onChange={(e) => setGhost(e.target.checked)} />
@@ -179,20 +190,20 @@ export function Village(props: { preview: boolean }) {
           <a href="/">ホームへ</a>
         </div>
       )}
-      <main id="stage" hidden={!view()} data-members={rosterMode()}>
+      <main id="stage" hidden={!view()} data-members={rosterMode()} data-focused={focused(view()) ? 'yes' : 'no'}>
         <button className="members" aria-expanded={members()} onClick={() => setMembers(!members())}>
           {members() ? '戻る' : '名簿'}
         </button>
         <Celebration view={view()} />
-        <Instruction view={view()} />
+        <Instruction view={view()} send={send} />
         <div className="play">
           <Lobby view={view()} send={send} />
           <Morning view={view()} />
-          <RoleCard view={view()} />
-          <Choices view={view()} send={send} />
+          <RoleCard view={view()} send={send} />
+          <Choices view={view()} send={send} previewPick={sample() === 'chosen'} />
           <Verdict view={view()} />
           <ChatLog view={view()} />
-          <Composer view={view()} send={send} />
+          <Composer view={focused(view()) && !view()?.you.alive ? null : view()} send={send} />
           <ClaimDialog view={view()} send={send} />
           <Actions view={view()} send={send} />
         </div>

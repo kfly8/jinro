@@ -1,7 +1,7 @@
 'use client'
 import { createSignal, createMemo, createEffect } from '@barefootjs/client'
 import { CHAT_MAX, type RoomView } from '../shared/protocol'
-import { channels, type Controls } from '@/components/presentation'
+import { chatText, channels, type Controls } from '@/components/presentation'
 import { openDialog, closeDialog } from '@/components/dialogs'
 import { Avatar } from './avatar'
 export function Composer(props: Controls) {
@@ -28,9 +28,8 @@ export function Composer(props: Controls) {
     setPhrase(s)
     openDialog('ask')
   }
-  const submit = (e: Event) => {
-    e.preventDefault()
-    const value = text().trim()
+  const submit = () => {
+    const value = chatText(text())
     if (!value || !available().includes(channel())) return
     props.send({ type: 'chat', channel: channel(), text: value })
     setText('')
@@ -38,7 +37,7 @@ export function Composer(props: Controls) {
   }
   return (
     <section className="composer" hidden={!available().length}>
-      <form onSubmit={submit} className="compose">
+      <div className="compose">
         <div className="chips">
           <button type="button" onClick={() => ask('があやしい')}>
             〇〇があやしい
@@ -64,7 +63,8 @@ export function Composer(props: Controls) {
               ))}
             </select>
           )}
-          <input
+          <textarea
+            rows={1}
             id="draft"
             aria-label="メッセージ"
             placeholder={channels[channel()] + 'に話す'}
@@ -72,11 +72,11 @@ export function Composer(props: Controls) {
             value={text()}
             onInput={(e) => setText(e.target.value)}
           />
-          <button type="submit" className="accent">
+          <button type="button" onClick={submit} className="accent">
             送る
           </button>
         </div>
-      </form>
+      </div>
       <dialog id="ask" aria-label="だれのこと？">
         <form method="dialog" className="row">
           <h2>だれのこと？</h2>

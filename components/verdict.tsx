@@ -1,62 +1,37 @@
 'use client'
 import { createMemo } from '@barefootjs/client'
 import type { RoomView } from '../shared/protocol'
-import { ballots, tally } from '@/components/presentation'
+import { ballots, verdictText } from '@/components/presentation'
 import { Avatar } from './avatar'
+
 export function Verdict(props: { view: RoomView | null }) {
   const shown = createMemo(
-    () => !!props.view?.lastVote && ['verdict', 'runoff', 'ended'].includes(props.view.phase),
+    () => !!props.view?.lastVote && ['verdict', 'day', 'ended'].includes(props.view.phase),
   )
   const votes = createMemo(() => ballots(props.view))
-  const piles = createMemo(() => tally(props.view))
-  // The view does not list unused runoff candidates.
-  const unmarked = createMemo(() =>
-    props.view?.lastVote?.round === 1
-      ? votes().filter((vote) => !piles().some((pile) => pile.person.id === vote.from.id))
-      : [],
-  )
+  const main = createMemo(() => votes().filter((v) => v.to.id === props.view?.lastVote?.exiled))
+  const others = createMemo(() => votes().filter((v) => v.to.id !== props.view?.lastVote?.exiled))
   return (
-    <section className="votes" hidden={!shown()}>
-      <h2>{props.view?.lastVote?.round === 2 ? '決選投票' : '投票'}の結果</h2>
-      {!props.view?.lastVote?.exiled && (
-        <p>{props.view?.lastVote?.round === 1 ? '同じ票数なので決選投票です。' : '追放はありません。'}</p>
-      )}
-      {piles().map((item) => (
-        <div key={item.person.id} className={item.exiled ? 'pile exiled' : 'pile'}>
-          <Avatar person={item.person} />
-          <span className="tickets" aria-hidden="true">
-            {item.marks.map((vote) => (
-              <i key={vote.from} />
-            ))}
-          </span>
-          <strong>{item.marks.length}票</strong>
-          {item.exiled && (
-            <b>
-              <ruby>
-                追放<rt>ついほう</rt>
-              </ruby>
-            </b>
-          )}
+    <details className="votes" hidden={!shown()} open={props.view?.phase !== 'day'}>
+      <summary>{props.view?.lastVote?.day}日目の投票結果</summary>
+      <h2>{verdictText(props.view)}</h2>
+      {main().map((vote) => (
+        <div className="support" key={vote.from.id}>
+          <Avatar person={vote.from} />
+          <span>{vote.random ? '時間切れ' : vote.reason}</span>
         </div>
       ))}
-      <details hidden={!unmarked().length}>
-        <summary>0票の人（{unmarked().length}人）</summary>
-        <div className="people">
-          {unmarked().map((vote) => (
-            <div key={vote.from.id}>
-              <Avatar person={vote.from} />
-            </div>
-          ))}
-        </div>
-      </details>
-      <h3>だれに入れた？</h3>
-      <div>
-        {votes().map((vote) => (
+      <details hidden={!others().length}>
+        <summary>
+          {main().length ? 'ほかの票' : 'みんなの票'}（{others().length}票）
+        </summary>
+        {others().map((vote) => (
           <div className="ballot" key={vote.from.id}>
             <Avatar person={vote.from} />→<Avatar person={vote.to} />
+            <span>{vote.random ? '時間切れ' : vote.reason}</span>
           </div>
         ))}
-      </div>
-    </section>
+      </details>
+    </details>
   )
 }

@@ -52,7 +52,8 @@ it.each([
 it('keeps the draft and claim independent of game snapshots', () => {
   const composer = compile('composer')
   expect(composer.signals).toContain('text')
-  expect(composer.find({ tag: 'input' })?.events).toContain('input')
+  expect(composer.find({ tag: 'textarea' })?.events).toEqual(['input'])
+  expect(composer.findAll({ tag: 'form' }).some((f) => f.events.includes('submit'))).toBe(false)
   expect(compile('chat-log').find({ tag: 'section' })?.events).toContain('scroll')
   const claim = compile('claim-dialog')
   expect(claim.signals).toEqual(expect.arrayContaining(['role', 'target', 'wolf']))
