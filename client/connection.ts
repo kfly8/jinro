@@ -1,3 +1,4 @@
+import { routeOf } from '../zero/shared'
 import { CLOSE_REPLACED, CLOSE_FLOODING, CLOSE_SEAT_REMOVED } from '../shared/protocol'
 import type { ApiError, ClientMessage, JoinResponse, RoomView, ServerMessage } from '../shared/protocol'
 
@@ -84,7 +85,7 @@ export function connect(
   async function verify() {
     checking = true
     try {
-      const res = await fetch('/api/rooms/join', {
+      const res = await fetch(routeOf('POST /api/rooms/join'), {
         method: 'POST',
         // Keep Origin on same-origin POSTs despite the page's no-referrer policy.
         referrerPolicy: 'strict-origin',
@@ -123,7 +124,7 @@ export function connect(
       return
     }
     status(attempt ? 'つなぎ直しています…' : '村につないでいます…')
-    const url = new URL('/api/socket', location.href)
+    const url = new URL(routeOf('GET /api/socket'), location.href)
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
     url.searchParams.set('room', seat.roomId)
     synced = false
