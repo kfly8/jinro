@@ -61,4 +61,4 @@ export const logo = `<svg viewBox="0 0 340 175" xmlns="http://www.w3.org/2000/sv
 <path d="M14 82Q36 81 38 57Q40 81 62 82Q40 83 38 107Q36 83 14 82M282 82Q304 81 306 57Q308 81 330 82Q308 83 306 107Q304 83 282 82" fill="#fac46e"/>
 <path d="M54 119Q102 91 103 13L128 19 121 26Q118 75 54 119M119 34Q131 83 176 101L154 120Q122 96 115 47Z"/>
 <path d="M166 27Q202 42 204 85Q205 121 183 125L169 104 187 109Q199 61 166 27"/><path d="M162 68Q184 46 193 13L210 25Q192 56 162 68M163 102L192 60 198 74Q187 92 163 102"/><path d="M229 8L246 16 241 33 232 34Z"/><path fill-rule="evenodd" d="M210 27L224 33 254 30 262 24 276 34 270 39 270 79 256 81 255 76 226 78 226 102 246 96 211 125ZM225 40V52L255 50V38ZM225 59V70L255 68V57Z"/><path d="M233 74Q248 111 274 124L287 108Q252 103 233 74"/><path d="M249 97L269 76 281 88Z"/>
-<g fill="#fac46e"><path d="M49 153h55l-9-3v6Zm242 0h-55l9-3v6Z"/><text x="172" y="160" text-anchor="middle" font-size="19" font-weight="bold" letter-spacing="5">わが家の村</text></g></svg>`
+<g fill="#fac46e"><path d="M49 153h55l-9-3v6Zm242 0h-55l9-3v6Z"/><text x="172" y="160" text-anchor="middle" font-size="19" font-weight="bold" letter-spacing="5">霧と鐘の村</text></g></svg>`
