@@ -27,14 +27,14 @@ function choices(s: State, ...ids: number[]) {
   return s
 }
 describe('night', () => {
-  it('gives a safe first reading, no attack or guard, and waits eight seconds', () => {
+  it('lets the seer choose a fox safely, no attack or guard, and waits eight seconds', () => {
     let s = game('werewolf', 'seer', 'fox', 'knight', 'villager')
     s.day = 0
-    for (let i = 0; i < 5; i++) s = act(s, i, { type: 'sleep' })
+    for (let i = 0; i < 5; i++) s = act(s, i, i === 1 ? { type: 'target', playerId: '2' } : { type: 'sleep' })
     expect(deadline(s)).toBe(8000)
     expect(tick(s, 7999)).toEqual(s)
     s = tick(s, 8000)
-    expect(s.players[1].results).toEqual([{ id: '3', wolf: false, day: 0 }])
+    expect(s.players[1].results).toEqual([{ id: '2', wolf: false, day: 0 }])
     expect(s.players.every((p) => p.alive)).toBe(true)
     expect(s.players[3].guard).toBeNull()
   })
@@ -54,11 +54,15 @@ describe('night', () => {
   it('resolves the last wolf before checking the fox win', () => {
     const s = tick(choices(game('werewolf', 'nekomata', 'fox', 'villager'), 1))
     expect(s.players[0].left?.cause).toBe('taken')
-    expect(s.result?.winner).toBe('fox')
+    expect(s.phase).toBe('morning')
+    expect(s.result).toBeNull()
+    expect(tick(s).result?.winner).toBe('fox')
   })
   it('resolves a simultaneous fox curse and last wolf departure', () => {
     const s = tick(choices(game('werewolf', 'nekomata', 'seer', 'fox', 'villager'), 1, -1, 3))
-    expect(s.result?.winner).toBe('village')
+    expect(s.phase).toBe('morning')
+    expect(s.result).toBeNull()
+    expect(tick(s).result?.winner).toBe('village')
   })
   it('uses human choices first, with plurality and random ties', () => {
     const s = choices(
@@ -84,8 +88,10 @@ describe('votes and resolution', () => {
     expect(r.hunter).toBe('0')
     r = act(r, 0, { type: 'target', playerId: '1' }, 60001)
     expect(r.hunter).toBe('1')
+    expect(project(r, '2', 1).waiting).toBeNull()
     r = act(r, 1, { type: 'target', playerId: '3' }, 60002)
-    expect(r.result?.winners).toEqual(['0', '1', '2', '4'])
+    expect(r.result).toBeNull()
+    expect(tick(r).result?.winners).toEqual(['0', '1', '2', '4'])
   })
   it('restricts runoff, permits a second tie and ends on a jester plurality', () => {
     const s = choices(game('jester', 'werewolf', 'villager', 'villager'), 1, 0, 1, 0)
@@ -95,7 +101,10 @@ describe('votes and resolution', () => {
     expect(project(r, '0', 1).prompts[0]).toMatchObject({ candidates: ['1'] })
     expect(() => act(r, 1, { type: 'vote', playerId: '2' })).toThrow()
     expect(tick(choices(r, 1, 0, 1, 0)).lastVote?.exiled).toBeNull()
-    expect(tick(choices(r, 1, 0, 0, 0)).result?.winners).toEqual(['0'])
+    const verdict = tick(choices(r, 1, 0, 0, 0))
+    expect(verdict.phase).toBe('verdict')
+    expect(project(verdict, '1', 1).result).toBeNull()
+    expect(tick(verdict).result?.winners).toEqual(['0'])
   })
   it('gives the village an empty board, counts a departed madman as a winner', () => {
     const s = game('werewolf', 'madman', 'villager')
@@ -104,13 +113,15 @@ describe('votes and resolution', () => {
     s.players.forEach((p) => (p.alive = false))
     expect(winner(s)).toBe('village')
     const r = tick(choices(game('werewolf', 'madman', 'villager'), 1))
-    expect(r.result?.winners).toEqual(['0', '1'])
+    expect(r.result).toBeNull()
+    expect(tick(r).result?.winners).toEqual(['0', '1'])
   })
   it('waits for connected voters only, logs automatic votes and transfers host', () => {
     let s = game('werewolf', 'villager', 'seer', 'knight')
     s.phase = 'vote'
     s = step(s, { type: 'connection', id: '0', connected: false }, { now: 0, random: () => 0 }).state
     for (const id of [1, 2, 3]) s = act(s, id, { type: 'vote', playerId: '1' === String(id) ? '2' : '1' })
+    expect(s.lastVote?.votes.filter((v) => v.random).map((v) => v.from)).toEqual(['0'])
     expect(s.log.some((e) => e.text.includes('時間切れ'))).toBe(true)
     expect(tick(s, 60000).players[1].isHost).toBe(true)
   })
@@ -254,4 +265,82 @@ it.each(['day', 'ended'] as const)('keeps departures visible in %s until rematch
   const lobby = act(r, 2, { type: 'rematch' })
   expect(lobby.players.map((p) => p.id)).toEqual(['1', '2', '3'])
   expect(act(lobby, 2, { type: 'leave' }).players.map((p) => p.id)).toEqual(['1', '3'])
+})
+
+it('offers night zero only to enabled seers, including NPCs, with random fallback', () => {
+  const s = game('werewolf', 'seer', 'knight', 'villager')
+  s.day = 0
+  for (const i of [0, 2]) expect(() => act(s, i, { type: 'target', playerId: '3' })).toThrow(Invalid)
+  expect(project(s, '1', 0).waiting).toBeNull()
+  const morning = tick(s)
+  expect(project(morning, '1', 0).results).toEqual([{ id: '0', day: 0, wolf: true }])
+  expect(project(morning, '2', 0).results).toEqual([])
+  s.settings.firstNightSeer = false
+  expect(project(s, '1', 0).prompts).toEqual([{ type: 'sleep' }])
+  expect(tick(s).players[1].results).toEqual([])
+  s.settings.firstNightSeer = true
+  s.phase = 'role'
+  s.players[1].isNpc = true
+  const r: Session = { state: s, counts: {}, hints: {}, game: '' }
+  apply(r, { type: 'tick' }, { now: 60000, random: () => 0 })
+  expect(r.state.players[1].choice).toBeTruthy()
+})
+
+it('holds a winning exile for the verdict, counts only connected humans and accepts next', () => {
+  let s = choices(game('werewolf', 'medium', 'villager', 'seer'), 1, 0, 0, 0)
+  s.phase = 'vote'
+  s.players[2].connected = false
+  s.players[3].isNpc = true
+  expect(project(s, '3', 1).waiting).toBe(2)
+  s = tick(s)
+  expect(s.phase).toBe('verdict')
+  expect(s.endsAt! - s.started).toBe(25000)
+  const v = project(s, '1', s.started)
+  expect(v.waiting).toBe(1)
+  expect(v.result).toBeNull()
+  expect(v.players[0].role).toBeNull()
+  expect(v.results[0].wolf).toBe(true)
+  expect(project(s, '2', 1).results).toEqual([])
+  expect(() => act(s, 0, { type: 'next' }, 60001)).toThrow(Invalid)
+  expect(act(s, 1, { type: 'next' }, 60001).result?.winner).toBe('village')
+})
+
+it('shortens only for the host, even as a ghost, and never extends or skips', () => {
+  const s = game('villager', 'werewolf', 'villager', 'seer')
+  s.players[0].alive = false
+  expect(() => act(s, 1, { type: 'hurry', phase: s.phase })).toThrow(Invalid)
+  expect(() => act(s, 1, { type: 'next' })).toThrow(Invalid)
+  expect(() => act(s, 0, { type: 'hurry', phase: 'hunter' })).toThrow(Invalid)
+  const r = act(s, 0, { type: 'hurry', phase: s.phase }, 500)
+  expect(r.endsAt).toBe(10500)
+  expect(r.log.at(-1)?.text).toBe('部屋主が時間をあと10秒にしました')
+  expect(() => act(r, 0, { type: 'hurry', phase: r.phase }, 501)).toThrow(Invalid)
+  expect(tick(r, 10499).phase).toBe('night')
+})
+
+it('times announcements by survivors and lets everyone advance the morning', () => {
+  const s = game('werewolf', 'villager', 'villager', 'villager')
+  s.day = 0
+  let r = tick(s)
+  expect(r.endsAt! - r.started).toBe(15000)
+  for (let i = 0; i < 4; i++) r = act(r, i, { type: 'next' }, 60001)
+  expect(r.phase).toBe('day')
+  s.players.slice(1).forEach((p) => (p.isNpc = true))
+  s.phase = 'vote'
+  const verdict = tick(choices(s, 1, 0, 0, 0))
+  expect(verdict.endsAt! - verdict.started).toBe(8000)
+  s.phase = 'night'
+  s.players[0].isNpc = true
+  const morning = tick(choices(s, -1))
+  expect(morning.endsAt! - morning.started).toBe(5000)
+})
+
+it('returns a night hunter to morning before publishing a win', () => {
+  const s = tick(choices(game('werewolf', 'hunter', 'villager', 'villager'), 1))
+  expect(s.phase).toBe('hunter')
+  const r = act(s, 1, { type: 'target', playerId: '0' }, 60001)
+  expect(r.phase).toBe('morning')
+  expect(r.result).toBeNull()
+  expect(project(r, '2', 60001).log.some((e) => e.kind === 'result')).toBe(false)
+  expect(tick(r).result?.winner).toBe('village')
 })

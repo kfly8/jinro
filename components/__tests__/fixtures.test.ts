@@ -1,4 +1,4 @@
-import { ballots, lines, mentions, nightStory, tally } from '../presentation'
+import { chatText, hint, instruction, verdictText, ballots, lines, mentions, nightStory, tally } from '../presentation'
 import { expect, it } from 'vitest'
 import { fixture, phases } from '../fixtures'
 import { ROLE_IDS, MAX_SEATS, MIN_SEATS, type Phase } from '../../shared/protocol'
@@ -76,4 +76,23 @@ it('separates days and labels only wolf and ghost messages', () => {
   expect(entries.map((e) => e.divider)).toEqual(['1日目', '', '2日目', ''])
   expect(entries.map((e) => e.label)).toEqual(['', '', '人狼', 'おばけ'])
   expect(entries.every((e) => e.text === text)).toBe(true)
+})
+
+it('explains first-night limits and the action for each target', () => {
+  expect(instruction(fixture('night', 'seer', false, 0, true))).toContain('占い師のあなたへ　だれを占う？')
+  const wolves = fixture('night', 'werewolf', false, 0, true)
+  expect(instruction(wolves)).toContain('最初の夜は、まだおそえないよ')
+  expect(hint(wolves)).toContain('ソラさん')
+  wolves.players[2].role = null
+  expect(hint(wolves)).toContain('ひとり')
+  const seer = fixture('night', 'seer', false, 0, true)
+  seer.settings.firstNightSeer = false
+  seer.prompts = [{ type: 'sleep' }]
+  expect(instruction(seer)).toContain('占いは明日の夜から')
+  expect(instruction(fixture('night', 'knight', false, 0, true))).toContain('明日の夜')
+  expect(instruction(fixture('night', 'werewolf'))).toContain('だれをおそう？')
+  expect(instruction(fixture('vote'))).toBe('だれに投票する？')
+  expect(verdictText(fixture('verdict'))).toBe('5票を集めて、ソラさんが追放されました')
+  expect(ballots(fixture('verdict')).some((v) => v.reason)).toBe(true)
+  expect(chatText(' あ\nい\r\nう ')).toBe('あ い う')
 })

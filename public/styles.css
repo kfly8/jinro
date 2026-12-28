@@ -55,6 +55,7 @@ small,
 }
 button,
 input,
+textarea,
 select,
 .primary,
 summary {
@@ -68,6 +69,7 @@ summary {
 button,
 select,
 input,
+textarea,
 .primary {
   padding: 8px 13px;
   background: #fffaf0;
@@ -1091,7 +1093,7 @@ body:not([data-light='night']) .game .howl {
 }
 .issue:empty,
 .choices:empty,
-.reveal:not(:has(.card, dialog[open])),
+.reveal:not(:has(.card, .reading, dialog[open])),
 .log:empty,
 .members {
   display: none;
@@ -1752,5 +1754,200 @@ body.typing[data-phase='day'] .chips {
 @media (max-width: 720px) {
   .game .settings .role-label {
     min-width: 0;
+  }
+}
+
+/* One task at a time. Keep the same paper and face grid for sleepers. */
+.game #stage[data-focused='yes'] {
+  grid-template-columns: minmax(0, 1fr);
+  width: min(100%, 660px);
+  margin-inline: auto;
+}
+#stage[data-focused='yes'] :is(.members, .roster) {
+  display: none;
+}
+.game #stage .intro {
+  flex-wrap: wrap;
+}
+.game #stage[data-focused='yes'] .intro {
+  padding: 6px 12px;
+  justify-content: center;
+}
+.intro strong {
+  font-size: 1.16rem;
+}
+.taskCard {
+  display: grid;
+  gap: 10px;
+  text-align: center;
+}
+.taskCard h2 {
+  font-size: clamp(21px, 5vw, 28px);
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  text-wrap: balance;
+}
+.taskCard p {
+  margin: 4px 0 0;
+}
+.taskCard .choices {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.taskCard .choices button {
+  justify-content: center;
+  min-height: 52px;
+  position: relative;
+}
+.taskCard .choices button:disabled {
+  opacity: 1;
+  background: #f8f1df;
+  border-style: dashed;
+}
+.taskCard .choices button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px #ffe396;
+}
+.taskCard .primary:disabled {
+  opacity: 1;
+  background: #395a55;
+}
+[data-phase='night'] .taskCard {
+  min-height: min(415px, 64dvh);
+  align-content: center;
+}
+[data-phase='night'] .composer {
+  border-top: 1px dashed var(--line);
+}
+.reading {
+  width: 100%;
+  font-size: 1.3rem;
+  border: 2px solid #977335;
+}
+.readingRow {
+  border-block-start: 1px dashed var(--line);
+  padding: 8px;
+  font-size: 1.15rem;
+}
+.readingRow .identity {
+  justify-content: center;
+}
+.secret .readingRow svg {
+  width: 52px;
+  margin: 0;
+}
+.support {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding-block: 6px;
+  border-bottom: 1px dashed var(--line);
+}
+.support svg {
+  width: 36px;
+}
+.ballot > span:last-child {
+  grid-column: 1/-1;
+}
+.ballot > span:last-child:empty {
+  display: none;
+}
+.votes summary {
+  padding-block: 9px;
+}
+[data-phase='day'] .votes {
+  flex: none;
+  max-height: 42%;
+  overflow: auto;
+}
+#draft {
+  flex: 1;
+  min-width: 0;
+  field-sizing: content;
+  line-height: 1.5;
+  max-height: calc(4.5em + 18px);
+  resize: none;
+}
+@media (max-width: 720px) {
+  .taskCard .choices:has(:nth-child(10)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .taskCard .choices {
+    gap: 5px;
+  }
+  .taskCard .choices button {
+    padding: 4px 2px;
+    font-size: 14px;
+  }
+  .taskCard .identity {
+    flex-direction: column;
+    gap: 1px;
+  }
+  .game #stage .intro button {
+    font-size: 14px;
+    padding-inline: 6px;
+  }
+  .game #stage:not([data-focused='yes']) .intro strong {
+    flex-basis: 100%;
+  }
+  [data-phase='day'] .actions button {
+    padding-inline: 5px;
+    letter-spacing: 0;
+  }
+}
+
+.taskCard > :empty {
+  display: none;
+}
+.taskCard .choices button[aria-pressed='true']::after {
+  content: '✓';
+  position: absolute;
+  right: 5px;
+  top: 2px;
+  font-size: 18px;
+}
+.taskCard .identity {
+  justify-content: center;
+}
+.taskCard .identity b {
+  text-align: center;
+}
+[data-phase='role'] .play:not(:has(.card, dialog[open])) {
+  display: none;
+}
+[data-phase='role'] .game #stage .intro strong {
+  text-align: center;
+  font-size: 1.25rem;
+  flex-basis: 100%;
+}
+@media (max-width: 720px) {
+  #stage[data-focused='yes'] .play {
+    padding: 12px;
+  }
+  .taskCard {
+    gap: 7px;
+  }
+  .taskCard .choices .identity b {
+    line-height: 1.25;
+  }
+  .taskCard p {
+    font-size: 15px;
+  }
+}
+/* The way on stays in sight while the reasons scroll. */
+:is([data-phase='verdict'], [data-phase='morning']) .actions {
+  position: sticky;
+  bottom: 8px;
+  z-index: 2;
+}
+.actions .primary small {
+  display: block;
+  font-size: 13px;
+  line-height: 1.2;
+  color: inherit;
+}
+@media (max-width: 720px) {
+  /* The header already names the phase; leave the room to the conversation. */
+  [data-phase='day'] .game #stage[data-members='closed'] .intro strong {
+    display: none;
   }
 }

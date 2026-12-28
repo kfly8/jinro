@@ -28,7 +28,7 @@ export interface RoomSettings {
   /** The sum equals `seats`. */
   roles: RoleCounts
   daySeconds: 120 | 180 | 300
-  /** Whether the seer learns one random non-werewolf on the first night. */
+  /** Whether the seer may choose someone to read on the first night. */
   firstNightSeer: boolean
 }
 
@@ -77,6 +77,7 @@ export interface LogEntry {
 
 /** What the viewer can do now. The UI shows controls only for the entries present here. */
 export type ActionPrompt =
+  | { type: 'next' }
   | { type: 'confirmRole' }
   | { type: 'sleep' } // no night ability: tap to say good night (keeps abilities secret)
   | { type: 'target'; ability: 'attack' | 'divine' | 'guard' | 'shoot'; candidates: string[]; chosen: string | null }
@@ -87,7 +88,8 @@ export type ActionPrompt =
 export interface VoteResult {
   day: number
   round: 1 | 2
-  votes: { from: string; to: string }[]
+  /** `random`: a human ran out of time. `reason`: why an AI player voted so, from public facts only. */
+  votes: { from: string; to: string; random?: boolean; reason?: string }[]
   exiled: string | null
 }
 
@@ -101,6 +103,9 @@ export interface RoomView {
   /** Server clock when this view was built, so that the client can correct its own. */
   now: number
   you: { id: string; isHost: boolean; alive: boolean; role: RoleId | null }
+  /** Only the viewer's readings, dated by the night or vote. */
+  results: { id: string; wolf: boolean; day: number }[]
+  waiting: number | null
   players: PlayerView[]
   settings: RoomSettings
   /** Problems in the settings, in Japanese. The game can start only when empty. */
@@ -116,10 +121,13 @@ export interface RoomView {
 }
 
 export type ClientMessage =
+  /** Host only. Names the phase, so that a late message cannot cut the next one short. */
+  | { type: 'hurry'; phase: Phase }
   | { type: 'settings'; settings: RoomSettings }
   | { type: 'kick'; playerId: string }
   | { type: 'start' }
   | { type: 'chat'; channel: Exclude<LogChannel, 'private'>; text: string }
+  | { type: 'next' }
   | { type: 'confirmRole' }
   | { type: 'sleep' }
   | { type: 'target'; playerId: string }

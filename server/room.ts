@@ -89,7 +89,15 @@ export class GameRoom extends DurableObject<{ AI: Ai }> {
   }
   private load(now: number) {
     const r = this.ctx.storage.kv.get<Room>('room')
-    if (r) r.state.claims ??= []
+    if (r) {
+      r.state.claims ??= []
+      for (const p of r.state.players) {
+        p.results ??= []
+        // Before selectable first readings, a seer could already have pressed sleep.
+        if (r.state.phase === 'night' && !r.state.day && r.state.settings.firstNightSeer &&
+          p.role === 'seer' && !p.choice) p.ready = false
+      }
+    }
     if (r && r.expires <= now) {
       void this.remove()
       return
@@ -236,7 +244,7 @@ export class GameRoom extends DurableObject<{ AI: Ai }> {
       if (!p.alive) return true
       if (m.type === 'chat')
         return m.channel === 'public' || (m.channel === 'wolves' && p.role === 'werewolf')
-      return !['target', 'sleep', 'vote'].includes(m.type)
+      return !['target', 'sleep'].includes(m.type)
     }
     await this.save(r, c.now, audience)
   }

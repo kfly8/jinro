@@ -143,7 +143,7 @@ export function Lobby(props: Controls) {
             disabled={!host()}
             onChange={(e) => change({ firstNightSeer: e.target.checked })}
           />
-          最初の夜に占いあり
+          最初の夜から占う人を選べる
         </label>
       </details>
       {issues().map((issue) => (

@@ -1,3 +1,4 @@
+import { roles } from './roles'
 import type { Phase, RoomView, ClientMessage, PlayerView, LogEntry } from '../shared/protocol'
 export type Controls = { view: RoomView | null; send: (message: ClientMessage) => void }
 const directions: Record<Phase, string> = {
@@ -6,22 +7,76 @@ const directions: Record<Phase, string> = {
   night: '夜が明けるまで、静かに待とう。',
   morning: '昨夜の村の様子を確かめよう。',
   day: 'だれが人狼か、みんなで話し合おう。',
-  vote: '村から追放する人をひとり選んでね。',
-  runoff: '同じ票数だった人からひとり選んでね。',
+  vote: 'だれに投票する？',
+  runoff: '決選投票　だれに投票する？',
   verdict: 'だれがだれに投票したか見てみよう。',
   hunter: 'ハンターが選ぶのを待とう。',
   ended: 'みんなの役と村の記録を見てみよう。',
 }
-const abilities = { divine: '占う', attack: 'おそう', guard: '守る', shoot: 'いっしょに村を去る' }
+const questions = {
+  divine: 'だれを占う？',
+  attack: 'だれをおそう？',
+  guard: 'だれを守る？',
+  shoot: 'だれと村を去る？',
+}
+export const verbs = {
+  divine: 'を占う',
+  attack: 'をおそう',
+  guard: 'を守る',
+  shoot: 'と村を去る',
+  vote: 'に投票する',
+}
+export function focused(v: RoomView | null) {
+  return (
+    !!v &&
+    ((v.you.alive && ['role', 'night', 'vote', 'runoff'].includes(v.phase)) ||
+      v.prompts.some((p) => p.type === 'target'))
+  )
+}
 export function instruction(v: RoomView) {
+  if (
+    v.you.alive &&
+    ['role', 'morning', 'verdict', 'day'].includes(v.phase) &&
+    v.players.find((p) => p.id === v.you.id)?.ready
+  )
+    return 'みんなを待っているよ'
   const p = v.prompts.find((p) => p.type === 'target')
-  if (p?.type === 'target') return abilities[p.ability] + '人をひとり選んでね。'
+  const role = v.you.role
+  const prefix = role ? roles[role][0] + 'のあなたへ　' : ''
+  if (p) return prefix + questions[p.ability]
   if (v.phase === 'lobby' && !v.you.isHost) return 'みんながそろうまで待とう。'
+  if (v.phase === 'hunter') return directions.hunter
   if (v.phase !== 'ended' && !v.you.alive) return 'おばけになって、村を見守ろう。'
-  if (v.prompts.some((p) => p.type === 'sleep')) return 'おやすみを押して朝を待とう。'
-  if (!v.prompts.length && ['night', 'vote', 'runoff', 'role'].includes(v.phase))
-    return 'みんながそろうまで待とう。'
+  if (v.phase === 'night') {
+    if (!v.day && role === 'werewolf') return prefix + '最初の夜は、まだおそえないよ'
+    if (!v.day && role === 'seer') return prefix + '占いは明日の夜からだよ'
+    if (!v.day && role === 'knight') return prefix + '守れるのは明日の夜からだよ'
+    return prefix + '今夜はおやすみ'
+  }
   return directions[v.phase]
+}
+export function hint(v: RoomView) {
+  const p = v.prompts.find((p) => p.type === 'target')
+  if (p)
+    return {
+      divine: '朝、人狼かどうかがわかるよ。',
+      guard: '人狼から守るよ。同じ人は続けて守れないよ。',
+      attack: '仲間の希望も合わせて、ひとりをおそうよ。',
+      shoot: '選んだ人もいっしょに村を去るよ。',
+    }[p.ability]
+  if (v.phase === 'vote') return 'いちばん票の多い人が追放されるよ。'
+  if (v.phase === 'runoff') return '同じ票数だったので決選投票。次も同じなら追放なし。'
+  if (v.you.role === 'werewolf') {
+    const pack = v.players.filter((q) => q.id !== v.you.id && q.role === 'werewolf')
+    return pack.length
+      ? '仲間は' + pack.map((q) => q.name + 'さん').join('、') + 'だよ。'
+      : '人狼はあなたひとりだよ。'
+  }
+  return '「おやすみ」を押して朝を待とう。'
+}
+
+export function chatText(text: string) {
+  return text.replace(/\r\n?|\n/g, ' ').trim()
 }
 
 export const channels = { public: 'みんな', wolves: '人狼', private: '自分だけ', ghosts: 'おばけ' }
@@ -68,7 +123,7 @@ export function ballots(view: RoomView | null) {
   return result.votes.flatMap((vote) => {
     const from = view.players.find((p) => p.id === vote.from)
     const to = view.players.find((p) => p.id === vote.to)
-    return from && to ? [{ from, to }] : []
+    return from && to ? [{ ...vote, from, to }] : []
   })
 }
 export function tally(view: RoomView | null) {
@@ -90,6 +145,13 @@ export function nightStory(v: RoomView | null) {
 }
 
 const readings: Record<string, string> = {
+  占い師: 'うらないし',
+  霊媒師: 'れいばいし',
+  騎士: 'きし',
+  村人: 'むらびと',
+  猫又: 'ねこまた',
+  狂人: 'きょうじん',
+  坊主: 'ぼうず',
   決選投票: 'けっせんとうひょう',
   投票: 'とうひょう',
   追放: 'ついほう',
@@ -105,7 +167,15 @@ const readings: Record<string, string> = {
   招待: 'しょうたい',
   記録: 'きろく',
 }
-const words = new RegExp('(' + Object.keys(readings).join('|') + ')', 'g')
+const words = new RegExp('(　|' + Object.keys(readings).join('|') + ')', 'g')
 export function annotated(text: string) {
+  if (!text) return []
   return text.split(words).map((word, index) => ({ word, index, kana: readings[word] ?? '' }))
+}
+
+export function verdictText(v: RoomView | null) {
+  if (!v?.lastVote) return ''
+  const first = tally(v)[0]
+  if (first?.exiled) return first.marks.length + '票を集めて、' + first.person.name + 'さんが追放されました'
+  return '同じ票数だったので' + (v.lastVote.round === 1 ? '決選投票' : '追放なし')
 }

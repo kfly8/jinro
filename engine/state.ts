@@ -16,7 +16,7 @@ export type Player = PlayerView & {
   guard: string | null
   offline: number | null
   gone?: boolean
-  results: { id: string; wolf: boolean; day: number }[]
+  results: RoomView['results']
 }
 export interface PublicClaim {
   from: string

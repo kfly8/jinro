@@ -9,6 +9,7 @@ import {
   ROLE_IDS,
   type ClientMessage,
   type JoinRequest,
+  type Phase,
   type RoomSettings,
   type RoleId,
 } from '../shared/protocol'
@@ -89,6 +90,12 @@ export function parse(text: string): ClientMessage | null {
       )
         return { type, role: v.role, result: { playerId: result.playerId, isWolf: result.isWolf } }
       return null
+    case 'hurry':
+      return typeof v.phase === 'string' && Object.keys(v).length === 2
+        ? { type, phase: v.phase as Phase }
+        : null
+    case 'next':
+      return Object.keys(v).length === 1 ? { type } : null
     case 'start':
     case 'confirmRole':
     case 'sleep':
