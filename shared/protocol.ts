@@ -126,6 +126,11 @@ export type ClientMessage =
   | { type: 'rematch' } // host, after the end: back to the lobby with the same people
   | { type: 'leave' }
 
+// WebSocket close codes sent by the room.
+export const CLOSE_REPLACED = 1000
+export const CLOSE_FLOODING = 1008
+export const CLOSE_SEAT_REMOVED = 4001 // also used when the room expires
+
 export type ServerMessage =
   | { type: 'view'; view: RoomView }
   | { type: 'error'; code: ErrorCode; message: string }

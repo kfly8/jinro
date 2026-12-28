@@ -358,3 +358,51 @@ it('checks the subject of a spoken result and accepts the same claim for every r
     expect(check('{"say":"占い師です。あきさん、カイさんは人狼です"}', m, i)).toBeNull()
   }
 })
+
+it('rejects support-style paraphrases and ten-character echoes of the question being answered', () => {
+  const s = setup('villager')
+  const question = 'ソラさん、昨日の投票についてどう思う？'
+  s.log.push(
+    { id: 1, day: 1, phase: 'day', channel: 'public', kind: 'chat', from: '1', text: question },
+    {
+      id: 2,
+      day: 1,
+      phase: 'day',
+      channel: 'public',
+      kind: 'chat',
+      from: '3',
+      text: 'みんなの意見がそれぞれ違うね',
+    },
+  )
+  const m = mind(s)
+  const answer = { kind: 'answer', name: 'あき' } as const
+  const checkLine = (say: string) => check(JSON.stringify({ say }), m, answer)
+  expect(checkLine('なるほど、とのことだね')).toBeNull()
+  expect(checkLine('「' + question + '」だね')).toBeNull()
+  expect(checkLine('うーん…' + question.slice(5, 15) + 'だよね')).toBeNull()
+  expect(checkLine('うーん…' + question.slice(5, 14) + 'だよね')).toBeTruthy()
+  expect(checkLine('みんなの意見がそれぞれ違うね')).toBeTruthy()
+  expect(checkLine('票が割れたのが気になるなあ')).toBeTruthy()
+  expect(prompt(m, answer)[0].content).toContain('友だち')
+})
+it.each(['villager', 'werewolf', 'madman', 'seer'] as const)(
+  'usually pushes back on a fresh accusation as %s and never supports the accuser',
+  (role) => {
+    const s = setup(role)
+    s.log.push({ id: 1, day: 1, phase: 'day', channel: 'public', kind: 'chat', from: '0', text: 'おはよう' })
+    const accused = report(s, '3', '0', true)
+    const m = mind(accused)
+    let pushes = 0
+    for (let n = 0; n < 100; n++) {
+      const i = intent(m, () => n / 100, true)
+      if (i.kind === 'defend' || (i.kind === 'doubt' && i.name === 'カイ')) pushes++
+      expect(i).not.toEqual({ kind: 'support', name: 'カイ' })
+    }
+    expect(pushes).toBeGreaterThanOrEqual(80)
+    expect(intent(m, zero, true)).toEqual({ kind: 'doubt', name: 'カイ' })
+    expect(intent(m, () => 0.6, true)).toEqual({ kind: 'defend' })
+    accused.day++
+    accused.players[0].results.push({ id: '3', wolf: false, day: 1 })
+    expect(intent(mind(accused), zero, true)).not.toEqual({ kind: 'support', name: 'カイ' })
+  },
+)
