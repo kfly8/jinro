@@ -66,7 +66,7 @@ export function Guide() {
         <details>
           <summary>おうちの人へ</summary>
           <p>
-            ニックネームと会話は、ゲームのサーバーに<ruby>保存<rt>ほぞん</rt></ruby>されます。AIの村人のセリフを作るため、ニックネームと、みんなに見える最近の会話は、CloudflareのAIモデルにも送られます。部屋のデータは、最後に遊んでから6時間で消えます。同じ<ruby>席<rt>せき</rt></ruby>に<ruby>戻<rt>もど</rt></ruby>るための<ruby>情報<rt>じょうほう</rt></ruby>は、この<ruby>端末<rt>たんまつ</rt></ruby>のブラウザーに残ります。
+            ニックネームと会話は、ゲームのサーバーに<ruby>保存<rt>ほぞん</rt></ruby>されます。AIの村人のセリフを作るため、ニックネームと、みんなに見える最近の会話は、CloudflareのAIモデルにも送られます。部屋のデータは、最後に遊んでから6時間で消えます。同じ<ruby>席<rt>せき</rt></ruby>に<ruby>戻<rt>もど</rt></ruby>るための<ruby>情報<rt>じょうほう</rt></ruby>は、この<ruby>端末<rt>たんまつ</rt></ruby>のブラウザーに残ります。次に遊ぶときのニックネームと顔は、このブラウザーだけで覚えています。
           </p>
         </details>
         <button className="primary">わかった</button>

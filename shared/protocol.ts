@@ -39,6 +39,10 @@ export const CHAT_MAX = 80
 export const PASSPHRASE_MIN = 4
 export const PASSPHRASE_MAX = 24
 
+export function isAvatar(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < MAX_SEATS
+}
+
 export interface PlayerView {
   id: string
   name: string
@@ -147,6 +151,8 @@ export interface JoinRequest {
   /** On creation, send the suggestion or an empty string. Only an unused, exact suggestion is kept. */
   passphrase: string
   name: string
+  /** Preferred face (0..11) for a new seat. */
+  avatar?: number
   /** From an earlier JoinResponse for the same passphrase (kept in localStorage). */
   token?: string
 }

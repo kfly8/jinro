@@ -1,5 +1,53 @@
-import type { JoinResponse } from '../shared/protocol'
+import { isAvatar, NAME_MAX, type JoinResponse, type RoomView } from '../shared/protocol'
 import { key } from './connection'
+
+type Profile = { name: string; avatar: number }
+
+export function profile(value?: Profile): Partial<Profile> {
+  try {
+    if (value) {
+      localStorage.setItem('jinro:profile', JSON.stringify(value))
+      return value
+    }
+    const saved = JSON.parse(localStorage.getItem('jinro:profile') || '{}')
+    const result: Partial<Profile> = {}
+    const name = saved?.name
+    if (
+      typeof name === 'string' &&
+      name.trim() &&
+      [...name].length <= NAME_MAX &&
+      !/[\p{Cc}\p{Cf}\p{Cs}]/u.test(name)
+    ) result.name = name.trim()
+    if (isAvatar(saved?.avatar)) result.avatar = saved.avatar
+    return result
+  } catch {
+    return {}
+  }
+}
+
+export function rememberChoice(name: string, avatar: number, newSeat?: string) {
+  profile({ name, avatar })
+  try {
+    if (newSeat) sessionStorage.setItem('jinro:newSeat', newSeat)
+    else sessionStorage.removeItem('jinro:newSeat')
+  } catch {
+    // The lobby hint is optional.
+  }
+}
+
+// Only a new seat can have a conflict. Consume the hint on its first snapshot.
+export function faceChanged(view: RoomView) {
+  try {
+    if (sessionStorage.getItem('jinro:newSeat') !== view.you.id) return false
+    sessionStorage.removeItem('jinro:newSeat')
+    const wanted = profile().avatar
+    const me = view.players.find((p) => p.id === view.you.id)
+    return view.phase === 'lobby' && wanted !== undefined && !!me && me.avatar !== wanted
+  } catch {
+    return false
+  }
+}
+
 export function storedSeat() {
   const id = sessionStorage.getItem('jinro:current')
   const seat: (JoinResponse & { name?: string }) | null = id

@@ -1,4 +1,5 @@
-import { joinRoom } from './entry'
+import { faceChanged, profile } from './storage'
+import { initialProfile, joinRoom } from './entry'
 import { it, expect, vi, afterEach } from 'vitest'
 import { remaining, invite, key, connect, backoff } from './connection'
 import { CLOSE_REPLACED, CLOSE_FLOODING, CLOSE_SEAT_REMOVED } from '../shared/protocol'
@@ -182,11 +183,13 @@ it.each([seat.token, 'new-token'])('stops retrying and only forgets the removed 
 })
 
 it('retries a forbidden home join once without the saved token', async () => {
-  vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(seat) })
+  const save = vi.fn()
+  vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(seat), setItem: save })
   const request = vi.fn(async () => ({ json: async () => ({ error: 'forbidden', message: '入れません' }) }))
   vi.stubGlobal('fetch', request)
-  expect(await joinRoom(false, seat.passphrase, seat.name)).toBe('入れません')
-  const body = { passphrase: seat.passphrase, name: seat.name }
+  expect(await joinRoom(false, seat.passphrase, seat.name, 7)).toBe('入れません')
+  expect(save).not.toHaveBeenCalled()
+  const body = { passphrase: seat.passphrase, name: seat.name, avatar: 7 }
   expect(request).toHaveBeenCalledTimes(2)
   expect(request).toHaveBeenNthCalledWith(
     1,
@@ -243,4 +246,25 @@ it('pings only while visible and replaces an unresponsive socket without waiting
   first.onclose({ code: 1006 })
   vi.advanceTimersByTime(20000)
   expect(sockets).toHaveLength(2)
+})
+
+it.each([true, false])('prefills and submits the chosen face (create=%s)', async (creating) => {
+  const data = new Map<string, string>()
+  const storage = { getItem: data.get.bind(data), setItem: data.set.bind(data), removeItem: data.delete.bind(data) }
+  vi.stubGlobal('localStorage', storage)
+  vi.stubGlobal('sessionStorage', storage)
+  vi.stubGlobal('location', { assign: vi.fn() })
+  const request = vi.fn(async () => ({ json: async () => ({ ...seat, playerId: '0' }) }))
+  vi.stubGlobal('fetch', request)
+  profile({ name: seat.name, avatar: 0 })
+  expect(initialProfile()).toEqual({ name: seat.name, avatar: 0 })
+  expect(await joinRoom(creating, seat.passphrase, initialProfile().name, 11)).toBe('')
+  expect(request).toHaveBeenCalledWith(
+    creating ? '/api/rooms' : '/api/rooms/join',
+    expect.objectContaining({ body: JSON.stringify({ passphrase: seat.passphrase, name: seat.name, avatar: 11 }) }),
+  )
+  const view = fixture('lobby')
+  expect(faceChanged(view)).toBe(!creating)
+  expect(faceChanged(view)).toBe(false)
+  expect(initialProfile()).toEqual({ name: seat.name, avatar: 11 })
 })

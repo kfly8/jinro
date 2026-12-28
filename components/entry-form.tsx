@@ -2,9 +2,14 @@
 
 import { createSignal, onMount } from '@barefootjs/client'
 import { NAME_MAX, PASSPHRASE_MAX, PASSPHRASE_MIN } from '../shared/protocol'
-import { openDialog } from '@/components/dialogs'
-import { joinRoom, suggest } from '../client/entry'
+import { closeDialog, openDialog } from '@/components/dialogs'
+import { initialProfile, joinRoom, suggest } from '../client/entry'
 
+const faces = [
+  '星の赤いぼうし', 'ふたつのおだんご', '白いひげとめがね', 'ふくろう',
+  '麦わらぼうし', '星のヘアバンド', 'きつね', '白いおだんごとめがね',
+  '青いぼうしと口ひげ', 'うさぎ', '緑のはちまき', '赤い星かざり',
+]
 const missing = '候補を読みこめませんでした。合言葉は部屋をつくるときに決まります。'
 export function EntryForm() {
   const [creating, setCreating] = createSignal(true)
@@ -12,6 +17,11 @@ export function EntryForm() {
   const [phrase, setPhrase] = createSignal('')
   const [proposal, setProposal] = createSignal('')
   const [name, setName] = createSignal('')
+  const [avatar, setAvatar] = createSignal(0)
+  const pick = (index: number) => {
+    setAvatar(index)
+    closeDialog('faces')
+  }
   const [issue, setIssue] = createSignal('')
   const refresh = async () => {
     const value = await suggest()
@@ -30,6 +40,9 @@ export function EntryForm() {
     if (p) setPhrase(p)
   }
   onMount(() => {
+    const saved = initialProfile()
+    setName(saved.name)
+    setAvatar(saved.avatar)
     window.addEventListener('hashchange', fill)
     fill()
   })
@@ -37,7 +50,7 @@ export function EntryForm() {
     e.preventDefault()
     if (busy()) return
     setBusy(true)
-    setIssue(await joinRoom(creating(), creating() ? proposal() : phrase().trim(), name().trim()))
+    setIssue(await joinRoom(creating(), creating() ? proposal() : phrase().trim(), name().trim(), avatar()))
     setBusy(false)
   }
   return (
@@ -50,16 +63,54 @@ export function EntryForm() {
           合言葉で入る
         </button>
       </div>
-      <label>
-        ニックネーム
-        <input
-          required
-          maxlength={NAME_MAX}
-          placeholder="例）こむぎ"
-          value={name()}
-          onInput={(e) => setName(e.target.value)}
-        />
-      </label>
+      <div className="nickname">
+        <label for="nickname">ニックネーム</label>
+        <div className="line">
+          <button
+            type="button"
+            className="face"
+            aria-label="顔をえらぶ"
+            aria-describedby="current-face"
+            aria-haspopup="dialog"
+            onClick={() => openDialog('faces')}
+          >
+            <svg aria-hidden="true" viewBox="0 0 100 100">
+              <use href={'#face-' + avatar()} />
+            </svg>
+          </button>
+          <span hidden id="current-face">今の顔は{faces[avatar()]}</span>
+          <input
+            id="nickname"
+            required
+            maxlength={NAME_MAX}
+            placeholder="例）こむぎ"
+            value={name()}
+            onInput={(e) => setName(e.target.value)}
+          />
+        </div>
+      </div>
+      <dialog id="faces" aria-labelledby="faces-title">
+        <div className="row">
+          <h2 id="faces-title">顔をえらぼう</h2>
+          <button type="button" onClick={() => closeDialog('faces')}>閉じる</button>
+        </div>
+        <div className="face-grid">
+          {faces.map((label, i) => (
+            <button
+              type="button"
+              key={label}
+              className="face"
+              aria-label={label}
+              aria-pressed={avatar() === i}
+              onClick={() => pick(i)}
+            >
+              <svg aria-hidden="true" viewBox="0 0 100 100">
+                <use href={'#face-' + i} />
+              </svg>
+            </button>
+          ))}
+        </div>
+      </dialog>
       <label>
         <span>
           <ruby>

@@ -20,8 +20,9 @@ it('binds the reading preference and announces the current phase', () => {
 })
 it('binds both fields, mode and pending submit', () => {
   const ir = compile('entry-form')
-  expect(ir.signals).toEqual(expect.arrayContaining(['creating', 'phrase', 'name', 'busy']))
+  expect(ir.signals).toEqual(expect.arrayContaining(['creating', 'phrase', 'name', 'avatar', 'busy']))
   expect(ir.find({ tag: 'form' })?.events).toContain('submit')
+  expect(ir.find({ tag: 'dialog' })).toBeTruthy()
   const fields = ir.findAll({ tag: 'input' })
   expect(fields).toHaveLength(2)
   for (const field of fields) expect(field.events).toContain('input')
