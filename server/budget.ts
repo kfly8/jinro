@@ -1,8 +1,16 @@
 import { DurableObject } from 'cloudflare:workers'
 import { createHash } from 'node:crypto'
 
-const hour = 3600000
+const minute = 60000
+const hour = 60 * minute
 const day = 24 * hour
+// A household shares one address, so leave room for retries. The AI budget is what limits the cost.
+// Records named 'create' date from an hourly limit and no longer count.
+const attempts = {
+  room: { limit: 10, window: 10 * minute },
+  join: { limit: 20, window: minute },
+}
+type Attempt = keyof typeof attempts
 // Reserve conservatively for the bounded prompt and completion, even on timeout.
 export const reservation = 64
 // URL canonicalizes embedded IPv4 and alternate spellings before prefix extraction.
@@ -58,19 +66,26 @@ export class BudgetGuard extends DurableObject {
       .update(salt + rateKey(ip))
       .digest('hex')
   }
-  async allow(ip: string, action: 'create' | 'join') {
+  // Records an attempt and returns 0, or returns how long to wait in ms.
+  async attempt(ip: string, action: Attempt) {
     const key = this.hash(ip)
     const now = Date.now()
-    const create = action === 'create'
-    const { n } = this.db
-      .exec<{
-        n: number
-      }>('SELECT count(*) n FROM attempts WHERE ip=? AND action=? AND expires>?', key, action, now)
+    const { limit, window } = attempts[action]
+    // The attempt that has to expire before another one fits.
+    const { until } = this.db
+      .exec<{ until: number | null }>(
+        `SELECT (SELECT expires FROM attempts WHERE ip=? AND action=? AND expires>?
+        ORDER BY expires DESC LIMIT 1 OFFSET ?) AS until`,
+        key,
+        action,
+        now,
+        limit - 1,
+      )
       .one()
-    if (n >= (create ? 10 : 20)) return false
-    this.db.exec('INSERT INTO attempts VALUES (?,?,?)', key, action, now + (create ? hour : 60000))
+    if (until !== null) return until - now
+    this.db.exec('INSERT INTO attempts VALUES (?,?,?)', key, action, now + window)
     await this.schedule()
-    return true
+    return 0
   }
   async reserveRoom(ip: string) {
     const now = Date.now()
@@ -83,7 +98,7 @@ export class BudgetGuard extends DurableObject {
         now,
       )
       .one()
-    if (total >= 200 || local >= 30) return null
+    if (total >= 200 || local >= 50) return null
     const id = crypto.randomUUID()
     this.db.exec('INSERT INTO creations VALUES (?,?,?)', id, key, (Math.floor(now / day) + 1) * day)
     await this.schedule()
