@@ -179,6 +179,8 @@ export function check(raw: string, m: Mind, i: Intent) {
     const match = result.match(/^(?:さん|くん|ちゃん)?(?:は|が|、)?人狼(.*?)[。!♪.]*$/)
     if (!match || /[?]|とは限ら|かも|だったりして|違|ちが|たぶん|多分|もしかして/.test(text)) return null
     if (i.wolf && /ない|ません|じゃな|なかった/.test(text)) return null
+    // Trailing off is part of some voices, but a bare 「人狼…」 leaves the result open.
+    if (!match[1] && /\.[。!♪.]*$/.test(result)) return null
     if (i.wolf ? !affirmative.has(match[1]) : !negative.test(match[1])) return null
   }
   return {
