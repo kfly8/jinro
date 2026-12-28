@@ -219,6 +219,30 @@ it('plays and loops on a page without a room only when turned on, despite the si
   audio.dispose()
 })
 
+it('starts when a page opened in the background is shown', () => {
+  const { audio, doc, created, tune } = setup('village')
+  doc.hidden = true
+  audio.update(null, true)
+  expect(created).not.toHaveBeenCalled()
+  doc.hidden = false
+  doc.dispatchEvent(new Event('visibilitychange'))
+  expect(tune).toHaveBeenCalledOnce()
+  audio.dispose()
+})
+
+it('resumes a refused context when sound is turned off and on again', async () => {
+  const { audio, created, resume } = setup('village')
+  resume.mockRejectedValueOnce(new Error('NotAllowedError'))
+  audio.update(null, true)
+  await Promise.resolve()
+  audio.update(null, false)
+  expect(resume).toHaveBeenCalledTimes(1)
+  audio.update(null, true)
+  expect(created).toHaveBeenCalledTimes(1)
+  expect(resume).toHaveBeenCalledTimes(2)
+  audio.dispose()
+})
+
 it.each(['day', 'vote', 'runoff', 'night'] as const)('counts down once per second in %s', (phase) => {
   const { audio, cue } = setup()
   audio.update({ ...fixture(phase, 'seer', false, 0), endsAt: 11000 }, true)

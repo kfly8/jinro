@@ -200,10 +200,8 @@ export function createAudio(idle: Tune | null = null) {
       return
     }
     // Try without waiting for a gesture: browsers may allow it after the tap that led here.
-    if (!ctx) {
-      ctx = new AudioContext()
-      resume()
-    }
+    ctx ??= new AudioContext()
+    resume()
     ignoreSilentSwitch(true)
     if (!previous && view) view = { ...view, now: performance.now() + clockOffset }
     mixer ??= new Mixer(ctx)
@@ -222,10 +220,8 @@ export function createAudio(idle: Tune | null = null) {
 
   function visibility() {
     safely(() => {
-      if (!ctx) return
-      if (!document.hidden) resume()
       sync(null)
-      if (document.hidden) void ctx.suspend().catch(() => {})
+      if (document.hidden) void ctx?.suspend().catch(() => {})
     })
   }
 
