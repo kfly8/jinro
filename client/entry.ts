@@ -1,8 +1,23 @@
 import { routeOf } from '../zero/shared'
 import { AVATAR_COUNT, type JoinRequest, type JoinResponse, type ApiError } from '../shared/protocol'
 
-import { profile, rememberChoice } from './storage'
-import { key } from './connection'
+import { key, lastSeat, profile, rememberChoice } from './storage'
+
+export function returnOption() {
+  if (!new URLSearchParams(location.hash.slice(1)).has('p')) return lastSeat()
+}
+
+export function returnToRoom(playerId: string | undefined) {
+  const seat = returnOption()
+  if (!seat || seat.playerId !== playerId) return false
+  try {
+    sessionStorage.setItem('jinro:current', seat.id)
+    location.assign('/r')
+    return true
+  } catch {
+    return false
+  }
+}
 
 export async function suggest() {
   try {

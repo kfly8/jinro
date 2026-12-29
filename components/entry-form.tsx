@@ -3,7 +3,7 @@
 import { createSignal, onMount } from '@barefootjs/client'
 import { NAME_MAX, PASSPHRASE_MAX } from '../shared/protocol'
 import { closeDialog, openDialog } from '@/components/dialogs'
-import { initialProfile, joinRoom, spread, suggest } from '../client/entry'
+import { initialProfile, joinRoom, returnOption, returnToRoom, spread, suggest } from '../client/entry'
 
 export const faces = [
   '星の赤いぼうし',
@@ -46,7 +46,19 @@ export function EntryForm() {
     setCreating(mode)
     if (mode && !proposal()) void refresh()
   }
+  const [recent, setRecent] = createSignal<ReturnType<typeof returnOption>>(undefined)
+  let expiry: number | undefined
+  const updateRecent = () => {
+    const seat = returnOption()
+    setRecent(seat)
+    window.clearTimeout(expiry)
+    if (seat) expiry = window.setTimeout(updateRecent, seat.expires - Date.now())
+  }
+  const resume = () => {
+    if (!returnToRoom(recent()?.playerId)) setRecent(undefined)
+  }
   const fill = () => {
+    updateRecent()
     const p = new URLSearchParams(location.hash.slice(1)).get('p')
     choose(!p)
     if (p) setWords(spread(['', '', ''], 0, p))
@@ -75,6 +87,8 @@ export function EntryForm() {
     setAvatar(saved.avatar)
     // The JSX types lack this attribute. It labels the phone's Enter key 「次へ」.
     for (const i of [0, 1]) document.getElementById('word-' + i)?.setAttribute('enterkeyhint', 'next')
+    window.addEventListener('storage', updateRecent)
+    window.addEventListener('pageshow', updateRecent)
     window.addEventListener('hashchange', fill)
     fill()
   })
@@ -89,6 +103,16 @@ export function EntryForm() {
   }
   return (
     <form className="paper entry" onSubmit={submit}>
+      {recent() && (
+        <button type="button" className="primary" disabled={busy()} onClick={resume}>
+          {recent()?.name}で<br />
+          さっきの
+          <ruby>
+            部屋<rt>へや</rt>
+          </ruby>
+          にもどる
+        </button>
+      )}
       <div className="tabs">
         <button type="button" aria-pressed={creating()} onClick={() => choose(true)}>
           部屋をつくる
