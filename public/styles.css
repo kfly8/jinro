@@ -199,7 +199,8 @@ nav,
   left: 50%;
   transform: translateX(-50%);
   width: max(100%, 820px);
-  height: 100%;
+  /* The picture keeps its proportions. It may rise above its box, where only sky is drawn. */
+  overflow: visible;
 }
 .scene:after,
 body:after {
@@ -380,8 +381,10 @@ footer button {
 }
 .home .scene svg {
   width: max(109%, 1210px);
-  height: 79%;
+  height: 60%;
   left: 46%;
+  /* A very wide window sinks the picture so that the moon stays below the title. */
+  bottom: min(0px, 69% - 38.8vw);
 }
 .home .brand {
   width: min(29vw, 44vh);
@@ -808,9 +811,10 @@ dialog .line select {
     left: 26%;
   }
   .home .scene svg {
-    left: 43%;
+    left: 47%;
     width: max(115%, 1090px);
-    height: 68%;
+    height: 52%;
+    bottom: 0;
   }
   .entry {
     width: 47%;
@@ -844,9 +848,10 @@ dialog .line select {
     height: 390px;
   }
   .home .scene svg {
-    height: 265px;
-    width: max(calc(100% + 136px), 665px);
+    height: auto;
+    width: max(100% + 136px, 600px);
     left: calc(50% + 68px);
+    bottom: min(0px, 192px - 35.6vw);
   }
   .home main {
     padding: 339px 12px max(12px, env(safe-area-inset-bottom));
@@ -886,7 +891,6 @@ dialog .line select {
   }
   .game .scene svg {
     width: 655px;
-    height: 202px;
     left: calc(50% + 57px);
   }
   .game #stage {
@@ -999,7 +1003,7 @@ dialog .line select {
 }
 .game .orb {
   transform-origin: 535px 235px;
-  scale: 0.64 1;
+  scale: 0.75;
 }
 [data-phase='night'] .orb {
   animation-name: moonrise;
@@ -1087,12 +1091,18 @@ dialog .line select {
 body:is([data-light='day'], [data-light='morning']) .game header h1 {
   -webkit-text-stroke-color: #fff5d9;
 }
+.game .scene svg {
+  width: max(34%, clamp(820px, 70%, 1000px));
+  transform: translate(-50%, 15%);
+}
 body:not([data-phase='lobby']) .game .scene svg {
-  height: clamp(202px, 22vw, 336px);
-  bottom: -36%;
+  width: max(820px, 34%);
+  transform: translate(-50%, 20%);
 }
 body:not([data-phase='lobby']) .game .orb {
-  scale: 0.5 1;
+  /* Left of the heading, behind the wolf. */
+  translate: -75px 75px;
+  scale: 0.5;
 }
 body:not([data-light='night']) .game .howl {
   display: none;
@@ -1499,6 +1509,9 @@ body:not([data-light='night']) .game .howl {
   .game .scene svg {
     width: max(655px, calc(100% + 114px));
   }
+  body:not([data-phase='lobby']) .game .scene svg {
+    width: max(655px, calc(100% + 114px));
+  }
   .game nav {
     right: 10px;
   }
@@ -1508,10 +1521,6 @@ body:not([data-light='night']) .game .howl {
   }
   .game header h1 {
     font-size: 21px;
-  }
-  body:not([data-phase='lobby']) .game .scene svg {
-    height: 144px;
-    bottom: -20%;
   }
   .intro {
     padding: 10px 13px;
