@@ -96,21 +96,13 @@ it('rejects malformed, unsafe or revealing speech', () => {
   expect(check('{"say":"占い師です。あきさんは人狼です"}', m, claim)).toBeTruthy()
   expect(check('{"say":"占い師です。あきさんは人狼じゃないよ"}', m, claim)).toBeNull()
 })
-it('lets モカ use the name of its own seat, never that of a human called モカ', () => {
-  const s = setup('villager')
-  const [self, human] = s.players
-  Object.assign(self, { avatar: npcNames.indexOf('モカ'), name: 'モカん' })
-  human.name = 'モカ'
-  const line = fallback({ kind: 'claim', name: 'あき', role: 'seer', wolf: true }, self, zero)
-  expect(line).toBe('モカんは占い師だよ。あきさんは人狼だったワン！')
-  expect(JSON.stringify(prompt(mind(s), greet))).toMatch(/一人称\W+モカん/)
-  for (const say of ['モカんは占い師だワン！', '占い師だワン！', '占い師ワン！', 'モカんは占い師ワン！'])
-    expect(check(JSON.stringify({ say }), mind(s), greet), say).toBeNull()
-
-  const guess = { kind: 'conclude', name: 'モカ', why: gut } as const
-  for (const say of ['ただの勘だけど、モカさんだと思うワン！', 'モカんはモカさんに一票だワン。ただの勘。'])
-    expect(check(JSON.stringify({ say }), mind(s), guess), say).toBeTruthy()
-  expect(check('{"say":"モカさん、モカんに一票。ただの勘。"}', mind(s), guess)).toBeNull()
+it('checks the barking voice as strictly as the others', () => {
+  const m = mind(setup('villager'))
+  for (const say of ['占い師だワン！', '占い師ワン！', 'わたしは占い師だワン！', 'わたしは占い師ワン！'])
+    expect(check(JSON.stringify({ say }), m, greet), say).toBeNull()
+  const guess = { kind: 'conclude', name: 'あき', why: gut } as const
+  expect(check('{"say":"ただの勘だけど、わたしはあきさんだと思うワン！"}', m, guess)).toBeTruthy()
+  expect(check('{"say":"あきさん、ワンさんに一票。ただの勘。"}', m, guess)).toBeNull()
 })
 it('has a name, voice, woodcut and label for every avatar', () => {
   expect(npcNames).toHaveLength(AVATAR_COUNT)

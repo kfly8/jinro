@@ -4,7 +4,6 @@ import type { Intent } from './mind'
 export interface Persona {
   who: string
   character: string
-  // {me} for a character who uses its own name.
   first: string
   style: string
   examples: string[]
@@ -339,7 +338,7 @@ export const personas: Persona[] = [
     character: 'しっぽをふってすぐ人を信じる子犬。鼻をたよりにする',
     vote: '{why}。だから{n}に一票だワン！',
     hunch: 'ただの勘だけど、{n}だと思うワン！',
-    first: '{me}',
+    first: 'わたし',
     style: '人なつこく、文の最後に一度だけ「〜ワン」。途中ではほえない',
     examples: ['しっぽが勝手に動いちゃうワン！', 'くんくん、鼻がぴんときたワン！'],
     length: '15〜35字',
@@ -348,15 +347,15 @@ export const personas: Persona[] = [
     built: {
       hello: ['くるくる毛の{me}だよ！しっぽふりふり、よろしくワン！'],
       greet: ['耳をぴんと立てて、みんなの声を聞くワン！', 'くんくん、みんなで手がかりをさがすワン！'],
-      support: ['しっぽふりふり！{me}は{n}を信じるワン！'],
-      ask: ['{n}、{me}に教えてほしいワン！{question}'],
-      react: ['{n}、{topic}。{me}もついてくワン！'],
+      support: ['しっぽふりふり！わたしは{n}を信じるワン！'],
+      ask: ['{n}、わたしに教えてほしいワン！{question}'],
+      react: ['{n}、{topic}。わたしもついてくワン！'],
       doubt: ['{why}。くんくん、{n}が気になるワン！'],
-      conclude: ['{why}。{me}は{n}にしぼったワン！'],
-      defend: ['{me}じゃないよ！こっちを見てほしいワン！', 'しっぽがしゅん。{me}を信じてほしいワン！'],
-      answer: ['くんくん、{me}の鼻でもまだ決められないワン。'],
-      wolf: '{me}は{r}だよ。{n}は人狼だったワン！',
-      clear: '{me}は{r}だよ。{n}は人狼じゃなかったワン！',
+      conclude: ['{why}。わたしは{n}にしぼったワン！'],
+      defend: ['わたしじゃないよ！こっちを見てほしいワン！', 'しっぽがしゅん。わたしを信じてほしいワン！'],
+      answer: ['くんくん、わたしの鼻でもまだ決められないワン。'],
+      wolf: 'わたしは{r}だよ。{n}は人狼だったワン！',
+      clear: 'わたしは{r}だよ。{n}は人狼じゃなかったワン！',
     },
   },
   {

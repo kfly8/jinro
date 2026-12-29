@@ -8,7 +8,7 @@ import { record } from './validate'
 const roleWord =
   '(?:村人|むらびと|人狼|じんろう|狼|おおかみ|狂人|きょうじん|占い師|うらないし|霊媒師|れいばいし|騎士|きし|てるてる坊主|てるてるぼうず|妖狐|ようこ|狐|きつね|はんたー|猫又|ねこまた)'
 const selfClaim = new RegExp(
-  '(?:私|わたし|あたし|ぼく|僕|俺|おれ|自分|わし|わがはい|あたしゃ|本官|おいら|もかん*|わたくし)(?:の役職)?(?:は|が|も|って|、)?(?:実は|本物の)?' +
+  '(?:私|わたし|あたし|ぼく|僕|俺|おれ|自分|わし|わがはい|あたしゃ|本官|おいら|わたくし)(?:の役職)?(?:は|が|も|って|、)?(?:実は|本物の)?' +
     roleWord +
     '(?=$|[。！!、.♪]|だ|です|でした|なの|なんだ|よ|じゃ(?!な[いかく]|あり)|であります|わん|さ(?=$|[。！!.、♪]))',
 )
@@ -165,19 +165,18 @@ function silentSubject({ i, m, spoken }: Line) {
   }
   return false
 }
-function inventedObservation({ i, target, say, m }: Line) {
+function inventedObservation({ i, target, say }: Line) {
   if ('why' in i && i.why === gut && target) {
     // A feeling cannot contain an observation, even with a disclaimer.
-    // The speaker's own name may only stand for "I", never for the one who gets the vote.
-    const me = m.view.players.find((p) => p.id === m.view.you.id)!.name
     const rest = say
-      .replaceAll(me + 'は', '')
       .replace(target, '')
       .replace('ただの勘', '')
+      // Only the end of a sentence barks: elsewhere it can be the name of a player.
+      .replace(/ワン(?=[。！!]|$)/g, '')
     const extra = rest
       .replace(/[\p{P}\s♪〜]/gu, '')
       .replace(
-        /あのね|だから|理由|入れよう|入れる|投票する|票|一|する|よって|の|ねえねえ|ホッホウ|ワン|月の夜|クスクス|ふむ|あわわ|ほんとに|だけどなあ|だけど|なんだけど|であります|ですぅ|ですわ|なのだ|だと思う|と思う|わたくし|わたし|あたしゃ|あたし|アタシ|オイラ|ぼく|ボク|わし|本官|ワガハイ|候補|さん|かねえ|かしら|かなあ|かも|かのう|かな|じゃが|じゃ|だよ|だが|だぜ|です|勘で|気になる|あやしい|怪しい|[はがになぞよねださぁう]/g,
+        /あのね|だから|理由|入れよう|入れる|投票する|票|一|する|よって|の|ねえねえ|ホッホウ|月の夜|クスクス|ふむ|あわわ|ほんとに|だけどなあ|だけど|なんだけど|であります|ですぅ|ですわ|なのだ|だと思う|と思う|わたくし|わたし|あたしゃ|あたし|アタシ|オイラ|ぼく|ボク|わし|本官|ワガハイ|候補|さん|かねえ|かしら|かなあ|かも|かのう|かな|じゃが|じゃ|だよ|だが|だぜ|です|勘で|気になる|あやしい|怪しい|[はがになぞよねださぁう]/g,
         '',
       )
     return !!extra
