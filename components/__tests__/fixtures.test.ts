@@ -1,5 +1,7 @@
 import {
   chatText,
+  claimWolf,
+  readingHint,
   hint,
   instruction,
   verdictText,
@@ -105,4 +107,28 @@ it('explains first-night limits and the action for each target', () => {
   expect(verdictText(fixture('verdict'))).toBe('5票を集めて、ソラさんが追放されました')
   expect(ballots(fixture('verdict')).some((v) => v.reason)).toBe(true)
   expect(chatText(' あ\nい\r\nう ')).toBe('あ い う')
+})
+
+it('prefills claims only from a reading for the claimed role and target', () => {
+  const seer = fixture('day', 'seer')
+  expect(claimWolf(seer, 'seer', '2')).toBe(true)
+  expect(claimWolf(seer, 'seer', '1')).toBe(false)
+  expect(claimWolf(seer, 'seer', '3')).toBe(false)
+  expect(claimWolf(seer, 'medium', '2')).toBe(false)
+  expect(claimWolf(fixture('day', 'medium'), 'medium', '2')).toBe(true)
+  expect(claimWolf(null, 'seer', '2')).toBe(false)
+})
+
+it('explains only the non-wolf roles in play below existing readings', () => {
+  const v = fixture('day', 'medium')
+  const counts = v.settings.roles
+  counts.madman = counts.fox = 1
+  expect(readingHint(v)).toBe('狂人と妖狐も「人狼ではなかった」と出るよ')
+  expect(readingHint({ ...v, results: [] })).toBe('')
+  counts.madman = 0
+  expect(readingHint(v)).toBe('妖狐も「人狼ではなかった」と出るよ')
+  counts.fox = 0
+  expect(readingHint(v)).toBe('')
+  counts.madman = 2
+  expect(readingHint(v)).toBe('狂人も「人狼ではなかった」と出るよ')
 })

@@ -42,12 +42,13 @@ export function log(
     if (same.length > 120) s.log.splice(s.log.indexOf(same[0]), 1)
   }
 }
-export function learn(s: Game, p: GamePlayer, q: GamePlayer) {
+export function learn(s: Game, p: GamePlayer, q: GamePlayer, timedOut = false) {
   const wolf = q.role === 'werewolf'
-  p.results.push({ id: q.id, wolf, day: s.day })
+  p.results.push({ id: q.id, wolf, day: s.day, ...(timedOut && { random: true as const }) })
+  const note = timedOut ? '（時間切れだったので、おまかせで占ったよ）' : ''
   log(
     s,
-    names[p.role!] + 'の結果：' + q.name + 'さんは' + (wolf ? '人狼です' : '人狼ではありません'),
+    names[p.role!] + 'の結果：' + q.name + 'さんは' + (wolf ? '人狼です' : '人狼ではありません') + note,
     'result',
     null,
     'private',
