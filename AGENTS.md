@@ -26,7 +26,7 @@ A web werewolf ("人狼") game for one family: children aged 10+ and adults, pla
 - Never send a player information their role may not know (roles, night actions, wolf chat). All output goes through one projection function, which has tests.
 - Every Workers AI call goes through `BudgetGuard`. The game must stay playable with AI turned off.
 - Wording is for children: 「追放」 not 「処刑」, 「おそう」 not 「殺す」. No gore.
-- BarefootJS: stateful components start with `'use client'`, read `props.x` (no destructuring), call signal getters in JSX. Run `npx bf guide <topic>` and `npx bf guide error-codes` when unsure.
+- BarefootJS: stateful components start with `'use client'` and call signal getters in JSX. Destructure props in the parameter list, except in a component with an object prop that can be null, such as `view`: read `props.view` there, because BarefootJS 0.47 compiles the destructured one to `view ?? {}`, so `view?.prompts.find()` throws. Derive values with `createMemo` or inline in JSX; a plain local is evaluated once. Run `npx bf guide <topic>` and `npx bf guide error-codes` when unsure.
 
 ## Commands
 
