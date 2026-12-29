@@ -46,7 +46,7 @@ export function prompt(m: Mind, i: Intent) {
   const facts = {
     名前: self.name,
     人物: i.kind === 'hello' ? persona.who : persona.character,
-    一人称: persona.first,
+    一人称: persona.first.replace('{me}', () => self.name),
     口調: persona.style,
     例: persona.examples,
     長さ: persona.length,

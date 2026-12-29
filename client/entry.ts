@@ -1,5 +1,5 @@
 import { routeOf } from '../zero/shared'
-import { MAX_SEATS, type JoinRequest, type JoinResponse, type ApiError } from '../shared/protocol'
+import { AVATAR_COUNT, type JoinRequest, type JoinResponse, type ApiError } from '../shared/protocol'
 
 import { profile, rememberChoice } from './storage'
 import { key } from './connection'
@@ -24,7 +24,7 @@ export function spread(words: string[], at: number, text: string) {
 
 export function initialProfile() {
   const saved = profile()
-  return { name: saved.name ?? '', avatar: saved.avatar ?? Math.floor(Math.random() * MAX_SEATS) }
+  return { name: saved.name ?? '', avatar: saved.avatar ?? Math.floor(Math.random() * AVATAR_COUNT) }
 }
 
 export async function joinRoom(creating: boolean, passphrase: string, name: string, avatar: number) {

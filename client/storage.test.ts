@@ -29,7 +29,7 @@ it('ignores malformed profiles and validates each field independently', () => {
     data.set('jinro:profile', raw)
     expect(profile()).toEqual({})
   }
-  for (const avatar of [-1, 12, 1.5, null]) {
+  for (const avatar of [-1, 14, 1.5, null]) {
     data.set('jinro:profile', JSON.stringify({ name: 'もち', avatar }))
     expect(profile()).toEqual({ name: 'もち' })
   }

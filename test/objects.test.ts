@@ -113,12 +113,12 @@ it('serves both HTTP routes, normalizes the DO name, restores tokens and expires
     const foreign = await post(input, path, { Origin: 'https://elsewhere.org' })
     expect(await foreign.json()).toMatchObject({ error: 'forbidden' })
   }
-  for (const avatar of [-1, 12, 1.5, '1', null, true]) {
+  for (const avatar of [-1, 14, 1.5, '1', null, true]) {
     const invalid = await post({ ...input, avatar }, '/join')
     expect(invalid.status).toBe(400)
     expect(await invalid.json()).toMatchObject({ error: 'invalid' })
   }
-  const res = await post({ ...input, avatar: 11 })
+  const res = await post({ ...input, avatar: 13 })
   expect(res.status).toBe(200)
   expect(idFromName).toHaveBeenCalledWith('あさひうみねこ')
   const data = (await res.json()) as JoinResponse
@@ -134,7 +134,7 @@ it('serves both HTTP routes, normalizes the DO name, restores tokens and expires
   expect(
     await (await post({ ...input, avatar: 3, name: 'ふゆ', token: data.token }, '/join')).json(),
   ).toEqual(data)
-  expect((kv.get('room') as Session).state.players[0]).toMatchObject({ name: input.name, avatar: 11 })
+  expect((kv.get('room') as Session).state.players[0]).toMatchObject({ name: input.name, avatar: 13 })
   const guest = { ...input, name: 'まめ太' }
   const stale = await post({ ...guest, token: 'stale' }, '/join')
   expect(stale.status).toBe(403)

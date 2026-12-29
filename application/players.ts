@@ -1,4 +1,5 @@
 import { isAvatar, preset, ROLE_IDS, MAX_SEATS, type ApiError, type JoinRequest } from '../shared/protocol'
+import type { Random } from '../domain/random'
 import { requireValid } from '../domain/game'
 import { humans, lobby, seat, type Player, type State } from './state'
 
@@ -15,10 +16,11 @@ export const npcNames = [
   'ナナ',
   'ムギ',
   'ハナ',
+  'モカ',
+  'ウタ',
 ]
-function freeAvatar(s: State, wanted?: number) {
-  const free = (i: number) => !s.players.some((p) => p.avatar === i)
-  return isAvatar(wanted) && free(wanted) ? wanted : npcNames.findIndex((_, i) => free(i))
+function freeAvatars(s: State) {
+  return npcNames.map((_, i) => i).filter((i) => !s.players.some((p) => p.avatar === i))
 }
 function add(s: State, id: string, name: string, avatar: number, npc = false) {
   requireValid(avatar >= 0 && !s.players.some((p) => p.name === name || p.id === id))
@@ -37,7 +39,8 @@ export function joinError(s: State, input: JoinRequest, create: boolean): ApiErr
 
 export function join(s: State, id: string, name: string, now: number, avatar?: number) {
   requireValid(s.phase === 'lobby')
-  add(s, id, name, freeAvatar(s, avatar)).offline = now
+  const free = freeAvatars(s)
+  add(s, id, name, isAvatar(avatar) && free.includes(avatar) ? avatar : free[0]).offline = now
   if (s.settings.seats < s.players.length) {
     const standard = preset(s.settings.seats).roles
     const wasPreset = ROLE_IDS.every((role) => s.settings.roles[role] === standard[role])
@@ -47,9 +50,10 @@ export function join(s: State, id: string, name: string, now: number, avatar?: n
   }
 }
 
-export function fillSeats(s: State) {
+export function fillSeats(s: State, random: Random) {
+  const free = freeAvatars(s)
   while (s.players.length < s.settings.seats) {
-    const i = freeAvatar(s)
+    const [i] = free.splice(Math.floor(random() * free.length), 1)
     let name = npcNames[i]
     while (s.players.some((q) => q.name === name)) name += 'ん'
     add(s, 'npc' + i, name, i, true)
