@@ -10,12 +10,12 @@ const roleWord =
 const selfClaim = new RegExp(
   '(?:私|わたし|あたし|ぼく|僕|俺|おれ|自分|わし|わがはい|あたしゃ|本官|おいら|もかん*|わたくし)(?:の役職)?(?:は|が|も|って|、)?(?:実は|本物の)?' +
     roleWord +
-    '(?=$|[。！!、.♪]|だ|です|でした|なの|なんだ|よ|じゃ(?!な[いかく]|あり)|であります|さ(?=$|[。！!.、♪]))',
+    '(?=$|[。！!、.♪]|だ|です|でした|なの|なんだ|よ|じゃ(?!な[いかく]|あり)|であります|わん|さ(?=$|[。！!.、♪]))',
 )
 const bareClaim = new RegExp(
   '(?:^|[、。！!？?.♪])(?:実は|本物の)?' +
     roleWord +
-    '(?:です|でした|だよ|だぞ|だぜ|だな|だねえ|なの|なんだ|じゃ(?!な[いかく]|あり)|であります|さ(?=$|[。！!.、♪])|だ(?=$|[。！!.♪]))(?!か|よね|と思|としたら)',
+    '(?:です|でした|だよ|だぞ|だぜ|だな|だねえ|なの|なんだ|じゃ(?!な[いかく]|あり)|であります|だ?わん|さ(?=$|[。！!.、♪])|だ(?=$|[。！!.♪]))(?!か|よね|と思|としたら)',
 )
 // Keep じゃ (affirmative) separate from じゃない and other negatives.
 const affirmative = new Set([
@@ -165,14 +165,19 @@ function silentSubject({ i, m, spoken }: Line) {
   }
   return false
 }
-function inventedObservation({ i, target, say }: Line) {
+function inventedObservation({ i, target, say, m }: Line) {
   if ('why' in i && i.why === gut && target) {
     // A feeling cannot contain an observation, even with a disclaimer.
-    const rest = say.replace(target, '').replace('ただの勘', '')
+    // The speaker's own name may only stand for "I", never for the one who gets the vote.
+    const me = m.view.players.find((p) => p.id === m.view.you.id)!.name
+    const rest = say
+      .replaceAll(me + 'は', '')
+      .replace(target, '')
+      .replace('ただの勘', '')
     const extra = rest
       .replace(/[\p{P}\s♪〜]/gu, '')
       .replace(
-        /あのね|だから|理由|入れよう|入れる|投票する|票|一|する|よって|の|ねえねえ|ホッホウ|モカん*|ワン|月の夜|クスクス|ふむ|あわわ|ほんとに|だけどなあ|だけど|なんだけど|であります|ですぅ|ですわ|なのだ|だと思う|と思う|わたくし|わたし|あたしゃ|あたし|アタシ|オイラ|ぼく|ボク|わし|本官|ワガハイ|候補|さん|かねえ|かしら|かなあ|かも|かのう|かな|じゃが|じゃ|だよ|だが|だぜ|です|勘で|気になる|あやしい|怪しい|[はがになぞよねださぁう]/g,
+        /あのね|だから|理由|入れよう|入れる|投票する|票|一|する|よって|の|ねえねえ|ホッホウ|ワン|月の夜|クスクス|ふむ|あわわ|ほんとに|だけどなあ|だけど|なんだけど|であります|ですぅ|ですわ|なのだ|だと思う|と思う|わたくし|わたし|あたしゃ|あたし|アタシ|オイラ|ぼく|ボク|わし|本官|ワガハイ|候補|さん|かねえ|かしら|かなあ|かも|かのう|かな|じゃが|じゃ|だよ|だが|だぜ|です|勘で|気になる|あやしい|怪しい|[はがになぞよねださぁう]/g,
         '',
       )
     return !!extra

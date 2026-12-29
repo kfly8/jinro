@@ -9,7 +9,7 @@ import { apply, begin, complete, mind as buildMind, type Session } from '../appl
 import { question } from '../domain/npc/questions'
 import { discussion, opinion } from '../domain/npc/conversation'
 import { evidence, publicReason, suspicion } from '../domain/npc/evidence'
-import { decide } from '../domain/npc/strategy'
+import { decide, gut } from '../domain/npc/strategy'
 import { credibility } from '../domain/npc/credibility'
 import { freshAccuser } from '../domain/npc/mentions'
 import { intent } from '../domain/npc/intent'
@@ -98,11 +98,19 @@ it('rejects malformed, unsafe or revealing speech', () => {
 })
 it('lets モカ use the name of its own seat, never that of a human called モカ', () => {
   const s = setup('villager')
-  Object.assign(s.players[0], { avatar: npcNames.indexOf('モカ'), name: 'モカん' })
-  const line = fallback({ kind: 'claim', name: 'あき', role: 'seer', wolf: true }, s.players[0], zero)
+  const [self, human] = s.players
+  Object.assign(self, { avatar: npcNames.indexOf('モカ'), name: 'モカん' })
+  human.name = 'モカ'
+  const line = fallback({ kind: 'claim', name: 'あき', role: 'seer', wolf: true }, self, zero)
   expect(line).toBe('モカんは占い師だよ。あきさんは人狼だったワン！')
-  expect(JSON.stringify(prompt(mind(s), greet))).toContain('モカん')
-  expect(check('{"say":"モカんは占い師だワン！"}', mind(s), greet)).toBeNull()
+  expect(JSON.stringify(prompt(mind(s), greet))).toMatch(/一人称\W+モカん/)
+  for (const say of ['モカんは占い師だワン！', '占い師だワン！', '占い師ワン！', 'モカんは占い師ワン！'])
+    expect(check(JSON.stringify({ say }), mind(s), greet), say).toBeNull()
+
+  const guess = { kind: 'conclude', name: 'モカ', why: gut } as const
+  for (const say of ['ただの勘だけど、モカさんだと思うワン！', 'モカんはモカさんに一票だワン。ただの勘。'])
+    expect(check(JSON.stringify({ say }), mind(s), guess), say).toBeTruthy()
+  expect(check('{"say":"モカさん、モカんに一票。ただの勘。"}', mind(s), guess)).toBeNull()
 })
 it('has a name, voice, woodcut and label for every avatar', () => {
   expect(npcNames).toHaveLength(AVATAR_COUNT)
