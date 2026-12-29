@@ -4,6 +4,12 @@
 
 A family plays werewolf on their own phones, tablets or PCs, in the same room or apart. One person can also play alone with AI players. No accounts. A shared passphrase opens a room. Strangers may play too; what matters is that the cost has a hard limit.
 
+## Installation
+
+Use Add to Home Screen on iPhone or iPad, or the browser’s install command on Android or desktop. The app opens at home in either orientation. Play requires a connection. The service worker offers a retry link when navigation fails and caches nothing, so old pages cannot point to scripts removed by a deployment.
+
+Run `node scripts/icons.mjs` after editing `public/favicon.svg` to regenerate the PNGs with Playwright Chromium.
+
 ## Flow
 
 1. Top page: 「部屋をつくる」 or 「合言葉で入る」. The player enters a nickname and, when joining, the shared passphrase. A note says 「AIの村人もいっしょに遊びます。」 and links to 「おやくそく」. The passphrase has one box per word, so nobody types 「・」. Typing a separator or Enter moves to the next empty box; pasting a whole passphrase into any box, or opening a link, fills all three.

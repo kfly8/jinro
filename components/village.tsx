@@ -120,6 +120,9 @@ export function Village({ preview }: { preview: boolean }) {
           : ['vote', 'runoff', 'hunter', 'verdict'].includes(next)
             ? 'dusk'
             : 'day'
+    // --sky transitions, but the browser needs the final colour immediately.
+    const theme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+    if (theme) theme.content = getComputedStyle(document.body).getPropertyValue('--sky-target').trim()
     window.scrollTo(0, 0)
   })
   // Another hunter's turn can become mine within the phase, and the card needs the screen.
