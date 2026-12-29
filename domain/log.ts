@@ -45,7 +45,7 @@ export function log(
 export function learn(s: Game, p: GamePlayer, q: GamePlayer, timedOut = false) {
   const wolf = q.role === 'werewolf'
   p.results.push({ id: q.id, wolf, day: s.day, ...(timedOut && { random: true as const }) })
-  const note = timedOut ? '（時間切れだったので、おまかせで占ったよ）' : ''
+  const note = timedOut ? '（えらぶ前に夜が明けたので、おまかせで占ったよ）' : ''
   log(
     s,
     names[p.role!] + 'の結果：' + q.name + 'さんは' + (wolf ? '人狼です' : '人狼ではありません') + note,

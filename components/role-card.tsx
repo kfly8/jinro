@@ -63,7 +63,7 @@ export function RoleCard(props: Controls) {
             <small>{r.day ? r.day + '日目' : '最初の夜'}</small>
             <Avatar person={r.person} />
             <b>{r.wolf ? '人狼だった' : '人狼ではなかった'}</b>
-            {r.random && <small className="note">時間切れだったので、おまかせで占ったよ</small>}
+            {r.random && <small className="note">えらぶ前に夜が明けたので、おまかせで占ったよ</small>}
           </div>
         ))}
         {hint().length > 0 && (
