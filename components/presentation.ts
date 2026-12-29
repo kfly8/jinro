@@ -186,6 +186,18 @@ export function annotated(text: string) {
   return text.split(words).map((word, index) => ({ word, index, kana: readings[word] ?? '' }))
 }
 
+export function claimWolf(v: RoomView | null, role: RoleId, target: string) {
+  if (v?.you.role !== role) return false
+  return v.results.find((r) => r.id === target)?.wolf ?? false
+}
+
+export function readingHint(v: RoomView | null) {
+  if (!v?.results.length) return ''
+  const { madman, fox } = v.settings.roles
+  const names = [madman && roles.madman[0], fox && roles.fox[0]].filter(Boolean).join('と')
+  return names ? names + 'も「人狼ではなかった」と出るよ' : ''
+}
+
 export function verdictText(v: RoomView | null) {
   if (!v?.lastVote) return ''
   const first = tally(v)[0]

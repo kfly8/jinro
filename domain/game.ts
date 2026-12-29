@@ -77,7 +77,7 @@ export interface GamePlayer {
   claim: RoleId | null
   choice: string | null
   guard: string | null
-  results: { id: string; wolf: boolean; day: number }[]
+  results: { id: string; wolf: boolean; day: number; random?: true }[]
 }
 
 export interface Game {

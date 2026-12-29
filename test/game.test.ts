@@ -285,7 +285,7 @@ it('offers night zero only to enabled seers, including NPCs, with random fallbac
   for (const i of [0, 2]) expect(() => act(s, i, { type: 'target', playerId: '3' })).toThrow(Invalid)
   expect(project(s, '1', 0).waiting).toBeNull()
   const morning = tick(s)
-  expect(project(morning, '1', 0).results).toEqual([{ id: '0', day: 0, wolf: true }])
+  expect(project(morning, '1', 0).results).toEqual([{ id: '0', day: 0, wolf: true, random: true }])
   expect(project(morning, '2', 0).results).toEqual([])
   s.settings.firstNightSeer = false
   expect(project(s, '1', 0).prompts).toEqual([{ type: 'sleep' }])

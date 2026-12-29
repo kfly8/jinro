@@ -1,6 +1,6 @@
 'use client'
 import { createMemo, onMount } from '@barefootjs/client'
-import type { Controls } from '@/components/presentation'
+import { annotated, readingHint, type Controls } from '@/components/presentation'
 import { roles } from '@/components/roles'
 import { openDialog, closeDialog } from '@/components/dialogs'
 import { Avatar } from './avatar'
@@ -21,6 +21,7 @@ export function RoleCard(props: Controls) {
         })
         .reverse() ?? [],
   )
+  const hint = createMemo(() => annotated(readingHint(props.view)))
   const fresh = createMemo(() => {
     const v = props.view
     const last = results()[0]
@@ -62,8 +63,25 @@ export function RoleCard(props: Controls) {
             <small>{r.day ? r.day + '日目' : '最初の夜'}</small>
             <Avatar person={r.person} />
             <b>{r.wolf ? '人狼だった' : '人狼ではなかった'}</b>
+            {r.random && <small className="note">えらぶ前に夜が明けたので、おまかせで占ったよ</small>}
           </div>
         ))}
+        {hint().length > 0 && (
+          <small className="note">
+            {hint().map((part) => (
+              <span key={part.index}>
+                {part.kana ? (
+                  <ruby>
+                    {part.word}
+                    <rt>{part.kana}</rt>
+                  </ruby>
+                ) : (
+                  part.word
+                )}
+              </span>
+            ))}
+          </small>
+        )}
         {results().length > 0 && <button onClick={() => closeDialog('secret')}>結果を伏せる</button>}
         <svg viewBox="0 0 260 300" aria-hidden="true">
           <use href={'#portrait-' + id()} />

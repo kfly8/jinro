@@ -14,12 +14,12 @@ function fillChoices(s: Game, alive: GamePlayer[], random: Random) {
   }
 }
 
-function divine(s: Game, alive: GamePlayer[], summary: string[]) {
+function divine(s: Game, alive: GamePlayer[], summary: string[], timedOut: GamePlayer[]) {
   const gone: GamePlayer[] = []
   for (const p of alive.filter((p) => p.role === 'seer')) {
     if (!p.choice) continue
     const q = player(s, p.choice)
-    learn(s, p, q)
+    learn(s, p, q, timedOut.includes(p))
     summary.push(p.name + 'さんが' + q.name + 'さんを占いました')
     if (s.day && q.role === 'fox' && q.alive) {
       depart(s, q, 'cursed')
@@ -52,8 +52,9 @@ export function night(s: Game, random: Random) {
   const alive = living(s)
   const summary: string[] = []
   const submitted = alive.filter((p) => p.role === 'werewolf' && !p.isNpc && p.choice)
+  const timedOut = alive.filter((p) => p.role === 'seer' && !p.isNpc && !p.choice)
   fillChoices(s, alive, random)
-  const gone = divine(s, alive, summary)
+  const gone = divine(s, alive, summary, timedOut)
   const guards = protect(s, alive, summary)
   const wolves = alive.filter((p) => p.role === 'werewolf' && p.choice)
   const people = submitted.length ? submitted : wolves.filter((p) => p.isNpc)
