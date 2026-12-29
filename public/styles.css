@@ -1092,7 +1092,7 @@ body:is([data-light='day'], [data-light='morning']) .game header h1 {
   -webkit-text-stroke-color: #fff5d9;
 }
 .game .scene svg {
-  width: clamp(820px, 70%, 1000px);
+  width: max(34%, clamp(820px, 70%, 1000px));
   transform: translate(-50%, 15%);
 }
 body:not([data-phase='lobby']) .game .scene svg {
