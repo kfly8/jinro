@@ -65,6 +65,11 @@ export function EntryForm() {
     if (split) focusEmpty(at)
   }
   onMount(() => {
+    if ('serviceWorker' in navigator) {
+      const register = () => navigator.serviceWorker.register('/sw.js').catch(() => {})
+      if (document.readyState === 'complete') void register()
+      else window.addEventListener('load', register, { once: true })
+    }
     const saved = initialProfile()
     setName(saved.name)
     setAvatar(saved.avatar)

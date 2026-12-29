@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "lang": "ja",
+  "name": "人狼 ｜ 霧と鐘の村",
+  "short_name": "人狼",
+  "description": "家族や友だち、AIの村人といっしょに遊べる人狼ゲームです。",
+  "display": "standalone",
+  "background_color": "#0b263d",
+  "theme_color": "#0b263d",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

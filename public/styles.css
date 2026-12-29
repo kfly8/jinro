@@ -1664,7 +1664,7 @@ body:not([data-light='night']) .game .howl {
   [data-phase='day'] .game .scene,
   [data-phase='day'] #switches,
   [data-phase='day'] .intro,
-  [data-phase='day'] .members,
+  [data-phase='day'] [data-members='closed'] .members,
   [data-phase='day'] footer {
     display: none;
   }

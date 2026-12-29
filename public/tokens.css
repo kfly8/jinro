@@ -6,7 +6,7 @@
   --gold: #f5c16a;
   --red: #953f29;
   --base: #0c2731;
-  --sky: #0b263d;
+  --sky-target: #0b263d;
   --horizon: #47838a;
   --sun: #ffe39b;
   --far: #326577;
@@ -21,8 +21,11 @@
   --title: #fff5d9;
   --display: 'Hiragino Mincho ProN', 'Yu Mincho', YuMincho, serif;
 }
+body {
+  --sky: var(--sky-target);
+}
 body[data-light='day'] {
-  --sky: #87c9d0;
+  --sky-target: #87c9d0;
   --horizon: #ffebb3;
   --sun: #fff4c6;
   --far: #83b5ac;
@@ -38,7 +41,7 @@ body[data-light='day'] {
   --base: #efe6d1;
 }
 body[data-light='morning'] {
-  --sky: #ffcd93;
+  --sky-target: #ffcd93;
   --horizon: #fff0be;
   --sun: #fffdda;
   --far: #caa67f;
@@ -54,7 +57,7 @@ body[data-light='morning'] {
   --base: #f7e6c4;
 }
 body[data-light='dusk'] {
-  --sky: #8c3932;
+  --sky-target: #8c3932;
   --horizon: #ffa451;
   --sun: #ffdf8c;
   --far: #c56a47;
