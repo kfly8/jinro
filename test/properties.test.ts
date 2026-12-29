@@ -257,6 +257,7 @@ it('only moves forward and always reaches an end with the right winner', async (
         if (wolves) expect(wolves).toBeGreaterThanOrEqual(living(s).length - alive('fox') - wolves)
       }
       expect(s.players).toHaveLength(s.settings.seats)
+      expect(new Set(s.players.map((p) => p.avatar)).size).toBe(s.settings.seats)
       expect(new Set(s.players.map((p) => p.name)).size).toBe(s.settings.seats)
       expect(living(s).length).toBeLessThanOrEqual(s.settings.seats)
       expect(npcNames.length).toBeGreaterThanOrEqual(MAX_SEATS)

@@ -208,6 +208,16 @@ it('does not replace an NPC vote with a random choice for a disconnected wolf', 
   s.players[1].choice = '4'
   expect(tick(s).players[4].alive).toBe(false)
 })
+it('can draw both new NPCs and keeps a human name free of clashes', () => {
+  const c = { now: 1, random: () => 0.99 }
+  const s = step(lobby('テスト部屋'), { type: 'join', id: '0', name: 'ハナ', avatar: 0 }, c).state
+  const { players } = step(s, { type: 'message', id: '0', message: { type: 'start' } }, c).state
+  expect(players.slice(1, 4)).toMatchObject([
+    { avatar: 13, name: 'ウタ', isNpc: true },
+    { avatar: 12, name: 'モカ', isNpc: true },
+    { avatar: 11, name: 'ハナん', isNpc: true },
+  ])
+})
 it('assigns free faces, fills gaps with matching NPCs and keeps human faces on rematch', () => {
   let s = lobby('テスト部屋')
   for (const [i, avatar] of [4, 4, undefined].entries()) {

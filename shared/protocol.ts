@@ -41,13 +41,14 @@ export interface RoomSettings {
 
 export const MIN_SEATS = 4
 export const MAX_SEATS = 12
+export const AVATAR_COUNT = 14
 export const NAME_MAX = 10
 export const CHAT_MAX = 80
 export const PASSPHRASE_MIN = 4
 export const PASSPHRASE_MAX = 24
 
 export function isAvatar(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < MAX_SEATS
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < AVATAR_COUNT
 }
 
 export interface PlayerView extends Pick<
@@ -142,7 +143,7 @@ export interface JoinRequest {
   /** On creation, send the suggestion or an empty string. Only an unused, exact suggestion is kept. */
   passphrase: string
   name: string
-  /** Preferred face (0..11) for a new seat. */
+  /** Preferred face (0..13) for a new seat. */
   avatar?: number
   /** From an earlier JoinResponse for the same passphrase (kept in localStorage). */
   token?: string

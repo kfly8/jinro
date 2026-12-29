@@ -9,7 +9,7 @@ import { apply, begin, complete, mind as buildMind, type Session } from '../appl
 import { question } from '../domain/npc/questions'
 import { discussion, opinion } from '../domain/npc/conversation'
 import { evidence, publicReason, suspicion } from '../domain/npc/evidence'
-import { decide } from '../domain/npc/strategy'
+import { decide, gut } from '../domain/npc/strategy'
 import { credibility } from '../domain/npc/credibility'
 import { freshAccuser } from '../domain/npc/mentions'
 import { intent } from '../domain/npc/intent'
@@ -18,7 +18,9 @@ import { normalize } from '../application/passphrase'
 import { suggest } from '../server/passphrase'
 import { join, parse } from '../application/validate'
 import type { BudgetGuard } from '../server/budget'
-import { NAME_MAX, ROLE_IDS, type RoleId } from '../shared/protocol'
+import { faces } from '../components/entry-form'
+import { woodcuts } from '../components/woodcuts'
+import { AVATAR_COUNT, NAME_MAX, ROLE_IDS, type RoleId } from '../shared/protocol'
 
 function setup(role: RoleId = 'seer') {
   const s: State = lobby('ひみつのへや')
@@ -93,8 +95,24 @@ it('rejects malformed, unsafe or revealing speech', () => {
   const claim = { kind: 'claim', name: 'あき', role: 'seer', wolf: true } as const
   expect(check('{"say":"占い師です。あきさんは人狼です"}', m, claim)).toBeTruthy()
   expect(check('{"say":"占い師です。あきさんは人狼じゃないよ"}', m, claim)).toBeNull()
-  expect(personas).toHaveLength(12)
-  expect(new Set(personas.map((_, i) => fallback(greet, { name: 'ソラ', avatar: i }, zero))).size).toBe(12)
+})
+it('checks the barking voice as strictly as the others', () => {
+  const m = mind(setup('villager'))
+  for (const say of ['占い師だワン！', '占い師ワン！', 'わたしは占い師だワン！', 'わたしは占い師ワン！'])
+    expect(check(JSON.stringify({ say }), m, greet), say).toBeNull()
+  const guess = { kind: 'conclude', name: 'あき', why: gut } as const
+  expect(check('{"say":"ただの勘だけど、わたしはあきさんだと思うワン！"}', m, guess)).toBeTruthy()
+  expect(check('{"say":"あきさん、ワンさんに一票。ただの勘。"}', m, guess)).toBeNull()
+})
+it('has a name, voice, woodcut and label for every avatar', () => {
+  expect(npcNames).toHaveLength(AVATAR_COUNT)
+  expect(new Set(npcNames).size).toBe(AVATAR_COUNT)
+  expect(personas).toHaveLength(AVATAR_COUNT)
+  expect(faces).toHaveLength(AVATAR_COUNT)
+  expect(woodcuts.match(/id="face-\d+"/g)).toEqual(npcNames.map((_, i) => `id="face-${i}"`))
+  expect(new Set(personas.map((_, i) => fallback(greet, { name: 'ソラ', avatar: i }, zero))).size).toBe(
+    AVATAR_COUNT,
+  )
 })
 it('quotes only the last 20 public lines without the room or private details', () => {
   const s = setup()
@@ -574,7 +592,7 @@ it('rejects bare and first-person role claims in every voice', () => {
   const m = mind(setup())
   for (const first of ['', ...personas.map((p) => p.first + 'は')]) {
     for (const ending of ['だぜ', 'じゃ', 'なのだ', 'であります', 'ですわ', 'ですぅ', 'さ']) {
-      const say = first + '村人' + ending
+      const say = first.replace('{me}', 'モカ') + '村人' + ending
       expect(check(JSON.stringify({ say }), m, greet), say).toBeNull()
     }
   }
@@ -975,7 +993,7 @@ it('never comments on a silent speaker in seeded discussions, including built-in
     let n = seed
     const c = { now: 1, random: () => (n = (Math.imul(n, 1664525) + 1013904223) >>> 0) / 4294967296 }
     const r = session(setup(seed % 2 ? 'werewolf' : 'villager'))
-    r.state.players[0].avatar = seed % 12
+    r.state.players[0].avatar = seed % AVATAR_COUNT
     const initial = intent(mind(r.state), c.random, false)
     expect(['greet', 'ask']).toContain(initial.kind)
     for (let turn = 0; turn < 12; turn++) {

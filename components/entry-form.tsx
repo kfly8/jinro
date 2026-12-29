@@ -5,7 +5,7 @@ import { NAME_MAX, PASSPHRASE_MAX } from '../shared/protocol'
 import { closeDialog, openDialog } from '@/components/dialogs'
 import { initialProfile, joinRoom, spread, suggest } from '../client/entry'
 
-const faces = [
+export const faces = [
   '星の赤いぼうし',
   'ふたつのおだんご',
   '白いひげとめがね',
@@ -18,6 +18,8 @@ const faces = [
   'うさぎ',
   '緑のはちまき',
   '赤い星かざり',
+  'ココア色の子犬',
+  '青い小鳥',
 ]
 const boxes = ['ひとつめ', 'ふたつめ', 'みっつめ']
 const missing = '候補を読みこめませんでした。合言葉は部屋をつくるときに決まります。'

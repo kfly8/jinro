@@ -52,7 +52,7 @@ export function message(s: State, p: Player, m: ClientMessage, c: Clock) {
       return
     case 'start': {
       requireValid(p.isHost && s.phase === 'lobby' && !settingsErrors(s).length)
-      fillSeats(s)
+      fillSeats(s, c.random)
       deal(s, c.random)
       for (const q of s.players) q.unseen = !q.isNpc
       enter(s, 'role')
