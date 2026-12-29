@@ -24,7 +24,7 @@ import { Ending } from './ending'
 import { Celebration } from './celebration'
 import { Roster } from './roster'
 
-export function Village(props: { preview: boolean }) {
+export function Village({ preview }: { preview: boolean }) {
   const [view, setView] = createSignal<RoomView | null>(null)
   const [offline, setOffline] = createSignal(false)
   const [members, setMembers] = createSignal(false)
@@ -58,7 +58,7 @@ export function Village(props: { preview: boolean }) {
     }
     window.visualViewport?.addEventListener('resize', adjust)
     window.visualViewport?.addEventListener('scroll', adjust)
-    if (props.preview) {
+    if (preview) {
       const q = new URLSearchParams(location.search)
       if (q.has('promise')) syncPromise = promiseDialog()
       const p = q.get('phase') ?? 'lobby'
@@ -128,12 +128,12 @@ export function Village(props: { preview: boolean }) {
     if (mine()) setMembers(false)
   })
   createEffect(() => {
-    if (props.preview) setView(fixture(phase(), role(), ghost(), Date.now(), first(), sample() === 'done'))
+    if (preview) setView(fixture(phase(), role(), ghost(), Date.now(), first(), sample() === 'done'))
   })
   return (
     <div className="shell">
       <Toolbar view={offline() ? null : view()} />
-      {props.preview && (
+      {preview && (
         <div id="switches">
           <select
             id="phase"
