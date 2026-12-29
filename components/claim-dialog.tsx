@@ -1,7 +1,7 @@
 'use client'
 import { createSignal, createMemo, createEffect } from '@barefootjs/client'
 import { ROLE_IDS, type RoleId } from '../shared/protocol'
-import type { Controls } from '@/components/presentation'
+import { claimWolf, type Controls } from '@/components/presentation'
 import { closeDialog } from '@/components/dialogs'
 import { Avatar } from './avatar'
 import { RoleArt } from './role-art'
@@ -56,7 +56,14 @@ export function ClaimDialog(props: Controls) {
             結果は言わない
           </button>
           {people().map((p) => (
-            <button key={p.id} aria-pressed={target() === p.id} onClick={() => setTarget(p.id)}>
+            <button
+              key={p.id}
+              aria-pressed={target() === p.id}
+              onClick={() => {
+                setTarget(p.id)
+                setWolf(claimWolf(props.view, role(), p.id))
+              }}
+            >
               <Avatar person={p} />
             </button>
           ))}

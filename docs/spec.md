@@ -34,7 +34,7 @@ A player who reloads or loses the connection gets the same seat back with the to
 
 ## Rules
 
-- Night 0: nobody is attacked, there is no guard. With `firstNightSeer` a seer chooses any other player (NPCs use their usual decision). A missing choice is random as on later nights. The fox survives a reading on this night only. With the setting off, the card explains when divination starts. Wolves see their pack or that they are alone.
+- Night 0: nobody is attacked, there is no guard. With `firstNightSeer` a seer chooses any other player (NPCs use their usual decision). On any night with divination, a missing choice gives a random target. The card of a human seer then says under that reading that the target was random. The fox survives a reading on this night only. With the setting off, the card explains when divination starts. Wolves see their pack or that they are alone.
 - Night resolution order: divination (fox curse) → guard and attack → nekomata → hunter → win check. A fox attack and a guarded attack look the same: nobody leaves. If the wolves disagree, the most chosen target wins, ties are random. A human wolf's choice goes before NPC wolves' choices.
 - Morning names who left, in random order, without the cause.
 - Voting: secret until everyone voted, then all votes are shown. Nobody votes for themselves. A tie leads to one runoff between the tied players (who also vote, for someone else in the runoff); a second tie exiles nobody. A human who does not vote in time gets a random vote, and the log says so.
@@ -47,7 +47,8 @@ A player who reloads or loses the connection gets the same seat back with the to
 ## Player steps
 
 - Role, night, vote, runoff and the active hunter have a single task card without the public log. Tap a face to select locally, then the named button to submit. Until the phase changes, a new submission replaces the previous one. Show confirmation while waiting. Night cards share a face grid and brightness, even for sleep. Wolf chat is below it.
-- Show private readings behind a tap at morning (seer) or verdict (medium). Keep all personal readings under 「自分の役」. Never display them in the open chat.
+- Show private readings behind a tap at morning (seer) or verdict (medium). Keep all personal readings under 「自分の役」. Never display them in the open chat. Below the readings, name the madman and fox as reading 「人狼ではなかった」 only for roles with seats in the public settings.
+- When a player picks a target for a seer or medium claim, preselect their private reading if they claim their own role and have read that target. Otherwise select 「人狼ではない」. Players can change the result to bluff. View updates preserve their choice.
 - Explain the vote count or tie first. Show voters for the exiled player and any public reasons, flag automatic human votes as 「時間切れ」 and collapse other ballots. The latest vote remains available the following day and at the end.
 - In every chat, Enter inserts a line break or confirms composition. Only 「送る」 sends. Convert line breaks to spaces.
 

@@ -1,4 +1,4 @@
-import { living } from '../domain/game'
+import { living, player } from '../domain/game'
 import { npcNames } from '../application/players'
 import * as fc from 'fast-check'
 import { expect, it } from 'vitest'
@@ -82,7 +82,8 @@ function reply(a: ActionPrompt, choice: number): ClientMessage {
 /** Plays the moves and shows every state to `look`, together with who has confirmed a role card. */
 function play(
   { table: { state, seed }, moves }: typeof game extends fc.Arbitrary<infer T> ? T : never,
-  look: (s: State, now: number, seen: Set<string>, before?: State) => void,
+  look: (s: State, now: number, seen: Set<string>, before?: State, cmd?: Parameters<typeof step>[1]) => void,
+  finish = false,
 ) {
   const random = rng(seed)
   const seen = new Set<string>()
@@ -93,7 +94,7 @@ function play(
     const before = s
     s = step(s, cmd, { now, random }).state
     if (cmd.type === 'message' && cmd.message.type === 'confirmRole') seen.add(cmd.id)
-    look(s, now, seen, before)
+    look(s, now, seen, before, cmd)
   }
   for (const m of moves) {
     if (s.phase === 'ended') break
@@ -115,7 +116,12 @@ function play(
     if (m.kind === 'chat' && view.chat.length)
       run({ type: 'message', id: p.id, message: { type: 'chat', channel: view.chat[0], text: 'やあ' } })
   }
-  return { state: s, now, random }
+  // Everybody walks away: timeouts alone have to finish the game.
+  for (let i = 0; finish && i < 1000 && s.phase !== 'ended'; i++) {
+    now = Math.max(now, deadline(s))
+    run({ type: 'tick' })
+  }
+  return s
 }
 const views = (s: State, now: number): [string, RoomView][] =>
   humans(s).map((p) => [p.id, project(s, p.id, now)])
@@ -197,6 +203,36 @@ it('shows a living player the same view whatever the secrets of the others are',
   )
 })
 
+it('reads only werewolves as wolves and marks only missed human seer choices', async () => {
+  await fc.assert(
+    fc.property(game, (g) => {
+      const check: Parameters<typeof play>[1] = (s, now, _seen, before, cmd) => {
+        if (!before || before.phase !== 'night' || s.phase === 'night') return
+        for (const p of humans(before)) {
+          if (!p.alive || p.role !== 'seer' || (!before.day && !before.settings.firstNightSeer)) continue
+          // Submitting the last choice can itself end the night.
+          const chosen =
+            cmd?.type === 'message' && cmd.id === p.id && cmd.message.type === 'target'
+              ? cmd.message.playerId
+              : p.choice
+          const reading = project(s, p.id, now).results.at(-1)
+          expect(reading?.day).toBe(before.day)
+          if (chosen) {
+            expect(reading?.id).toBe(chosen)
+            expect(reading).not.toHaveProperty('random')
+          } else expect(reading?.random).toBe(true)
+        }
+      }
+      const s = play(g, check, true)
+      for (const p of s.players)
+        for (const r of p.results) {
+          expect(r.wolf).toBe(player(s, r.id).role === 'werewolf')
+          if (p.isNpc || p.role !== 'seer') expect(r).not.toHaveProperty('random')
+        }
+    }),
+  )
+})
+
 it('only moves forward and always reaches an end with the right winner', async () => {
   await fc.assert(
     fc.property(game, (g) => {
@@ -208,14 +244,7 @@ it('only moves forward and always reaches an end with the right winner', async (
           if (!p.alive) expect(s.players.find((q) => q.id === p.id)!.alive).toBe(false)
         expect(s.endsAt === null).toBe(s.phase === 'ended')
       }
-      let { state: s, now, random } = play(g, order)
-      // Everybody walks away: timeouts alone have to finish the game.
-      for (let i = 0; i < 1000 && s.phase !== 'ended'; i++) {
-        const before = s
-        now = Math.max(now, deadline(s))
-        s = step(s, { type: 'tick' }, { now, random }).state
-        order(s, now, null, before)
-      }
+      const s = play(g, order, true)
       expect(s.phase).toBe('ended')
       const exiled = s.players.find((p) => p.id === s.lastVote?.exiled)
       const alive = (role: RoleId) => living(s).filter((p) => p.role === role).length
