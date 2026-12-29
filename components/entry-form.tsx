@@ -149,7 +149,7 @@ export function EntryForm() {
           <ruby>
             合言葉<rt>あいことば</rt>
           </ruby>
-          <span hidden={creating()}>　3つの言葉を入れてね</span>
+          <span hidden={creating()}>を3つ入れてね</span>
         </span>
         <div className="line" hidden={!creating()}>
           <span className="proposal">{proposal()}</span>
@@ -162,7 +162,7 @@ export function EntryForm() {
             <input
               key={label}
               id={'word-' + i}
-              aria-label={label + 'の言葉'}
+              aria-label={label + 'の合言葉'}
               placeholder={label}
               disabled={creating()}
               required
