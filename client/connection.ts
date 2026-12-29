@@ -1,18 +1,10 @@
 import { routeOf } from '../zero/shared'
 import { CLOSE_REPLACED, CLOSE_FLOODING, CLOSE_SEAT_REMOVED } from '../shared/protocol'
 import type { ApiError, ClientMessage, JoinResponse, RoomView, ServerMessage } from '../shared/protocol'
+import { key, trackSeat } from './storage'
 
-export function key(phrase: string) {
-  return (
-    'jinro:' +
-    phrase
-      .normalize('NFKC')
-      .trim()
-      .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96))
-      .toLowerCase()
-      .replace(/[\s・]/g, '')
-  )
-}
+export { key }
+
 export function invite(origin: string, phrase: string) {
   return origin + '/#p=' + encodeURIComponent(phrase)
 }
@@ -45,6 +37,7 @@ export function connect(
   removed: () => void = () => {},
   disconnected: () => void = () => {},
 ) {
+  const remember = trackSeat(seat)
   let socket: WebSocket | undefined,
     attempt = 0,
     retry: number | undefined,
@@ -94,7 +87,7 @@ export function connect(
       })
       const reply = (await res.json()) as JoinResponse | ApiError
       if ('message' in reply) {
-        if (reply.error === 'forbidden') return seatGone()
+        if (['forbidden', 'closed', 'not_found'].includes(reply.error)) return seatGone()
         stopped = true
         status(reply.message + '。ホームから入り直してね。')
         return
@@ -145,6 +138,7 @@ export function connect(
       if (msg.type === 'error') {
         error(msg.message)
         if (['closed', 'not_found'].includes(msg.code) || (!synced && msg.code === 'forbidden')) {
+          forgetSeat(seat)
           stopped = true
           ws.close()
         }
@@ -154,6 +148,7 @@ export function connect(
       synced = true
       attempt = 0
       status('')
+      remember(msg.view)
       show(msg.view)
     }
     ws.onclose = (event) => {

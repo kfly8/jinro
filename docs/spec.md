@@ -21,7 +21,7 @@ At the role card or on joining a game in progress, 「おやくそく」 opens o
 
 After a successful create or join, this browser alone remembers the chosen nickname and face for the next game. The first face is random. A new seat gets its requested face (0–13) if free, otherwise the first free face. The lobby explains a conflict once. At game start, NPCs draw randomly from the unused faces without replacement. Each takes the face’s name, adding 「ん」 until the name is free. Reconnecting and rematches preserve human faces.
 
-A player who reloads or loses the connection gets the same seat back with the token in localStorage. If the host is gone for 60 s, another connected human becomes host.
+A player who reloads or loses the connection gets the same seat back with the token in localStorage. For six hours after the last active view, the home page offers a one-tap return to the last saved seat by nickname, unless opened with an invitation or the seat is gone. If the host is gone for 60 s, another connected human becomes host.
 
 ## Roles
 

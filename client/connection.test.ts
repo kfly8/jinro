@@ -1,5 +1,5 @@
-import { faceChanged, profile } from './storage'
-import { initialProfile, joinRoom } from './entry'
+import { faceChanged, profile, storedSeat, trackSeat } from './storage'
+import { initialProfile, joinRoom, returnOption, returnToRoom } from './entry'
 import { it, expect, vi, afterEach } from 'vitest'
 import { remaining, invite, key, connect, backoff } from './connection'
 import { CLOSE_REPLACED, CLOSE_FLOODING, CLOSE_SEAT_REMOVED } from '../shared/protocol'
@@ -161,17 +161,80 @@ it('waits ten seconds after flooding, including visibility and network changes',
   vi.advanceTimersByTime(1)
   expect(sockets).toHaveLength(2)
 })
+it('resumes the last active seat after a cold start, except on invitations', () => {
+  const { sockets } = network()
+  const data = new Map([[key(seat.passphrase), JSON.stringify(seat)]])
+  const save = vi.fn(data.set.bind(data))
+  vi.stubGlobal('localStorage', { getItem: data.get.bind(data), setItem: save })
+  const view = fixture('night')
+  const update = () => sockets[0].onmessage({ data: JSON.stringify({ type: 'view', view }) })
+  update()
+  update()
+  expect(save).toHaveBeenCalledOnce()
+  const hours = 3600_000
+  vi.setSystemTime(Date.now() + 5 * hours)
+  update()
+  vi.setSystemTime(Date.now() + hours)
+  vi.stubGlobal('location', { hash: '', assign: vi.fn() })
+  const session = new Map<string, string>()
+  vi.stubGlobal('sessionStorage', { getItem: session.get.bind(session), setItem: session.set.bind(session) })
+  expect(returnOption()?.name).toBe(view.players[0].name)
+  expect(location.assign).not.toHaveBeenCalled()
+  location.hash = '#p=あさひ・うみ・ねこ'
+  expect(returnOption()).toBeUndefined()
+  expect(returnToRoom(seat.playerId)).toBe(false)
+  location.hash = ''
+  expect(returnToRoom(seat.playerId)).toBe(true)
+  expect(location.assign).toHaveBeenCalledWith('/r')
+  expect(storedSeat()).toEqual(seat)
+  vi.setSystemTime(Date.now() + 5 * hours)
+  expect(returnOption()).toBeUndefined()
+})
+
+it('ignores missing, broken and mismatched seat data and unavailable storage', () => {
+  network()
+  const data = new Map<string, string>()
+  vi.stubGlobal('localStorage', { getItem: data.get.bind(data), setItem: data.set.bind(data) })
+  const remember = trackSeat(seat)
+  remember(fixture('day'))
+  expect(returnOption()).toBeUndefined()
+  for (const raw of [
+    '{',
+    ...[{ token: '' }, { playerId: 'other' }, { passphrase: 'other' }, { roomId: 1 }].map((change) =>
+      JSON.stringify({ ...seat, ...change }),
+    ),
+  ]) {
+    data.set(key(seat.passphrase), raw)
+    expect(returnOption()).toBeUndefined()
+  }
+  data.set(key(seat.passphrase), JSON.stringify(seat))
+  vi.stubGlobal('sessionStorage', undefined)
+  expect(returnToRoom(seat.playerId)).toBe(false)
+  data.set('jinro:lastSeat', '{')
+  expect(returnOption()).toBeUndefined()
+  vi.stubGlobal('localStorage', undefined)
+  trackSeat(seat)(fixture('day'))
+  expect(returnOption()).toBeUndefined()
+})
+
 it.each([seat.token, 'new-token'])('stops retrying and only forgets the removed seat (%s)', (token) => {
   const { sockets, doc, status, takeover } = network()
   const id = key(seat.passphrase)
   const local = new Map([[id, JSON.stringify({ ...seat, token })]])
   const session = new Map([['jinro:current', id]])
-  vi.stubGlobal('localStorage', { getItem: local.get.bind(local), removeItem: local.delete.bind(local) })
+  vi.stubGlobal('localStorage', {
+    getItem: local.get.bind(local),
+    setItem: local.set.bind(local),
+    removeItem: local.delete.bind(local),
+  })
   vi.stubGlobal('sessionStorage', {
     getItem: session.get.bind(session),
     removeItem: session.delete.bind(session),
   })
+  trackSeat({ ...seat, token })(fixture('day'))
+  expect(returnOption()).toBeDefined()
   sockets[0].close(CLOSE_SEAT_REMOVED)
+  expect(!!returnOption()).toBe(token !== seat.token)
   expect(status).toHaveBeenLastCalledWith(expect.stringContaining('席がなくなった'))
   expect(local.has(id)).toBe(token !== seat.token)
   expect(session.has('jinro:current')).toBe(false)
