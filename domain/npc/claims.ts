@@ -22,7 +22,7 @@ export const rolePattern = '(?:' + [...roles.keys()].join('|') + '|占い(?=CO))
 const first =
   '(?:わたくし|私|わたし|あたし|あたしゃ|僕|ぼく|俺|おれ|おら|自分|わし|うち|本官|ワガハイ|オイラ|アタイ|アタシ|ボク|オレ|ワタシ)'
 const end =
-  '(?:でしたよ?|です[よぅわぞ]?|だ(?:よ|ぜ|ぞ|べ|にゃ|ワン)?|なんだよ?|なんですよ?|なの(?:だ|よ)?|な(?=ので|のに)|じゃ[よぞ]?|であります|っす|やねん|やで|だもん|やってます|をやってます|を名乗ります|として(?:言う|言います)?|CO)'
+  '(?:でしたよ?|です[よぅわぞ]?|だ(?:よ|ぜ|ぞ|べ|にゃ|ワン)?|なんだよ?|なんですよ?|なの(?:だ|よ)?|な(?=ので|のに)|じゃ[よぞ]?(?![、,]?な[いか])|であります|っす|やねん|やで|だもん|やってます|をやってます|を名乗ります|として(?:言う|言います)?|CO)'
 const boundary = '(?=$|[、,♪]|けど|から|ので|のに|だから)'
 const statement = new RegExp(
   '^' +
@@ -111,7 +111,7 @@ export function namedPlayers(text: string, players: Player[]) {
   return found
 }
 const uncertain =
-  /[?「」『』"]|思う|おもう|かも|たぶん|多分|っぽい|なら|たい|もし|だろう|かな|らしい|って言|占う|調べる|占って(?:ね|よ)?$/
+  /[?「」『』"]|思う|おもう|かも|たぶん|多分|っぽい|なら|たい|もし|だろう|かな|らしい|って言|占う|調べる|占います|占って(?:ね|よ|ください|くれ.*|ほしい.*)?$/
 const outcome =
   /^(?:結果は?|占い結果は?|霊媒結果は?)?(人狼|じんろう|狼|おおかみ|白|黒|シロ|クロ)(じゃない|じゃなかった|ではない|ではなかった|ではありません(?:でした)?|じゃありません(?:でした)?)?(?:だった|でした|です|だ)?[よねぞぜ]?$/
 const read =
@@ -192,7 +192,7 @@ function settled(text: string, players: Player[]) {
   // Asking everybody what they think does not make the reading a guess.
   if (
     doubtful.some(
-      (s) => !namedPlayers(s, players).length && !/みんな|どう(?:思|おも|する)|だれ|誰|占う/.test(s),
+      (s) => !namedPlayers(s, players).length && !/みんな|どう(?:思|おも|する)|だれ|誰|占う|信じ/.test(s),
     )
   )
     return ''
@@ -211,7 +211,7 @@ export function statedClaims(text: string, speaker: string, context: Context): C
   const stated = statedRole(s)
   const known = stated ?? context.claim
   const certain = settled(s, context.players)
-  const before = plain(context.previous ?? '')
+  const before = standing(context.previous ?? '')
   const previous = secondhand(before, context.players) ? '' : settled(before, context.players)
   const role = readerOf(certain, known) ?? readerOf(previous, known)
   if (role && certain && !ambiguous(certain, context.players) && !secondhand(s, context.players)) {
@@ -241,7 +241,7 @@ const plans: Partial<Record<RoleId, [Turn['topic'], RegExp][]>> = {
   knight: [['guard', /守|まも/]],
   hunter: [['aim', /ねら|狙|道連れ|撃/]],
 }
-export const declines = /(?:守|まも|ねら|狙|占|撃)[らわた]*な[いかく]/
+export const declines = /守った|守りました|まもった|(?:守|まも|ねら|狙|占|撃)[らわた]*な[いかく]/
 /** What a claimant tells without being asked: 「アオをねらうよ」. */
 export function volunteered(text: string, speaker: string, claims: PublicClaim[], day: number) {
   const claim = latest(claims, day).find((c) => c.from === speaker)

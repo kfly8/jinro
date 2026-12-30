@@ -102,6 +102,7 @@ it.each([
   'モカさん、村人だよ',
   'モカさん、占い師だよね',
   '占い師はモカだよ',
+  '私は占い師じゃ、ないよ',
 ])('ignores %s', (text) => expect(statedRole(text)).toBeUndefined())
 
 const zero = () => 0
@@ -226,6 +227,10 @@ it('takes a retraction, a guess or a question only for the sentence it belongs t
   expect(read('占い師です。撤回します。実は騎士です')).toEqual([{ role: 'knight' }])
   expect(read('人狼だった', { previous: 'モカが占ったよ' })).toEqual([])
   expect(read('モカを占って！人狼だった')).toEqual([])
+  expect(read('モカを占ってください。ゲンは黒')).toEqual([])
+  expect(read('モカは黒。信じてくれる？', { claim: 'seer' })).toEqual(wolf)
+  expect(read('モカは人狼だよ。今夜はモカを占います', { claim: 'seer' })).toEqual([])
+  expect(read('ゲンは黒', { previous: 'モカを占ったよ。撤回します' })).toEqual([])
   expect(read('モカに占ってもらった結果、ゲンは黒')).toEqual([])
   expect(read('モカが占いで黒だった', { claim: 'seer' })).toEqual(wolf)
   expect(read('モカは黒。今夜はだれを占う？', { claim: 'seer' })).toEqual(wolf)

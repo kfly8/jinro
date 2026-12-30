@@ -49,7 +49,15 @@ function chatClaims(r: Session, cmd: Parameters<typeof step>[1]) {
   const asked = told ? undefined : ask
   const last = r.state.log.findLast((e) => e.from === p.id && e.channel === 'public' && e.day === r.state.day)
   const stale = !!asked && !!last && last.id > asked.line
-  return statedClaims(cmd.message.text, p.id, { players, claim: p.claim, asked, stale, previous: last?.text })
+  // 「ないしょ」 closes the question.
+  const closed = stale && /内緒|ないしょ|ひみつ|秘密|言えない/.test(last.text)
+  return statedClaims(cmd.message.text, p.id, {
+    players,
+    claim: p.claim,
+    asked: closed ? undefined : asked,
+    stale,
+    previous: last?.text,
+  })
 }
 function dropQuestion(r: Session, id: string) {
   const i = r.pending?.intent

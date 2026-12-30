@@ -55,7 +55,7 @@ function answerOptions(m: Mind, reply: Chat['replies'][number]): Option[] {
   return []
 }
 function rivalry(m: Mind, { role }: PublicClaim): Option[] {
-  if (m.view.settings.roles[role] !== 1 || count(m, role) < 2) return []
+  if (m.view.settings.roles[role] !== 1 || count(m, role) !== 2) return []
   const claims = new Set(latest(m.claims, m.view.day).flatMap((c) => (c.role === role ? [about(c)] : [])))
   const said = m.turns?.some((t) => t.reactionKind === 'rivalClaim' && claims.has(t.about ?? ''))
   return said ? [] : [{ react: 'rivalClaim', slot: names[role] }]
