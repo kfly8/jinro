@@ -1,0 +1,310 @@
+import * as fc from 'fast-check'
+import { it, expect } from 'vitest'
+import { lobby, seat } from '../application/state'
+import { mind } from '../application/session'
+import { rejection, check } from '../application/check'
+import { builtLines, fallback } from '../application/fallback'
+import { prompt } from '../application/speech'
+import { personas } from '../domain/npc/personas'
+import type { Intent, Mind } from '../domain/npc/mind'
+import { discussion } from '../domain/npc/conversation'
+import { question, questionLines, type Topic } from '../domain/npc/questions'
+import { reasons, reasonWords, reasonOf, type ReasonKind } from '../domain/npc/reasons'
+import { reactions, roomReply } from '../domain/npc/reactions'
+import { fill, conveys } from '../domain/npc/wording'
+import { evidence } from '../domain/npc/evidence'
+
+const zero = () => 0
+function village(self = 'ソラ') {
+  const state = lobby('へや')
+  state.day = 3
+  state.phase = 'day'
+  state.players = [self, 'こむぎ', 'まめ', 'フク', 'モカ', 'アオ', 'ムギ', 'ゲン'].map((name, index) => ({
+    ...seat(String(index), name, index, index !== 1 && index !== 2),
+    role: 'villager' as const,
+  }))
+  const m = mind({ state, game: 'g', counts: {}, hints: {} }, state.players[0], 1)
+  for (const p of state.players.slice(1)) chat(m, p.id, 'やっほー')
+  return m
+}
+function chat(m: Mind, from: string, text: string, day = 3) {
+  m.view.log.push({
+    id: m.view.log.length + 1,
+    day,
+    phase: 'day',
+    channel: 'public',
+    kind: 'chat',
+    from,
+    text,
+  })
+}
+function ask(topic: Topic, question: string, name = ''): Intent {
+  return { kind: 'ask', topic, question, name, key: '' }
+}
+const good: [Intent, string][] = [
+  [ask('opinion', 'だれがあやしいと思う？', 'こむぎ'), 'ホッホウ、こむぎさん。だれがあやしいと思うのだ？'],
+  [
+    ask('why', 'ゲンさんの名前を出したのはどうして？', 'こむぎ'),
+    'こむぎさん、わしの名前を出したのはどうしてかのう？',
+  ],
+  [
+    ask('quiet', '静かな人とよく話す人、どっちに注目する？'),
+    '次はみんなに質問であります！静かな人とよく話す人、どっちに注目するであります？',
+  ],
+  [ask('trust', '今いちばん信じてるのはだれ？', 'まめ'), 'まめさんよ、今いちばん信じてるのはだれかのう？'],
+  [
+    { kind: 'doubt', name: 'ゲン', why: '話し合いで疑われている' },
+    '本官もゲンさんが気になるのであります。話し合いで名前が挙がっているからであります！',
+  ],
+  [
+    { kind: 'doubt', name: 'ゲン', why: '話し合いで疑われている' },
+    'あらあら、ゲンさんは話し合いで疑われてるねえ。お茶でも飲みながら、ちょっと気になるよ。',
+  ],
+  [
+    { kind: 'doubt', name: 'フク', why: '言ったことと投票がちがう' },
+    'ふむ、フクさんよ、言うたことと前回投票がちと違うのが気になるのう。',
+  ],
+  [
+    { kind: 'answer', name: 'こむぎ', candidate: 'モカ', why: 'ただの勘' },
+    'ふぉっふぉ、わしもモカさんが気になるのう。ただの勘じゃが。',
+  ],
+  [
+    {
+      kind: 'react',
+      name: 'アオ',
+      topic: '名乗るなら投票前がいいな。結果を比べられるから',
+      source: '占い師はいつ名乗る？',
+    },
+    'あらあら、名乗るなら投票前がいいねえ。結果を比べられるからね。',
+  ],
+  [{ kind: 'support', name: 'アオ' }, 'アオさんの占い、焼きたてパンみたいに信じられるなあ。'],
+  [
+    { kind: 'conclude', name: 'フク', why: 'きのうの投票が気になる' },
+    'ホッホウ、前回投票でフクさんがワガハイに票を入れたのが気になるのだ。',
+  ],
+  [
+    { kind: 'claim', name: 'モカ', role: 'medium', wolf: false },
+    'ホッホウ、ワガハイは霊媒師なのだ。前回投票で追放されたモカさんは人狼じゃなかった、なのだ。',
+  ],
+  [
+    { kind: 'answer', name: 'まめ', candidate: 'まめ', why: 'ただの勘' },
+    'まめさん、オイラの候補はまめさんだなあ。ただの勘だけど、気になって夜もパンが喉を通らないんだ。',
+  ],
+]
+it.each(good)('accepts a paraphrase of %j: %s', (i, say) => {
+  const m = village()
+  if (i.kind === 'ask' && i.topic === 'why')
+    [m.view.players[0].name, m.view.players[7].name] = ['ゲン', 'ソラ']
+  expect(rejection(say, m, i)).toBeUndefined()
+  expect(check(JSON.stringify({ say }), m, i)?.say).toBe(say)
+})
+it('keeps observations out of feelings and resolves first-person names before pronouns', () => {
+  const m = village()
+  const i: Intent = { kind: 'conclude', name: 'ムギ', why: 'ただの勘' }
+  expect(rejection('ホッホウ、前回投票の流れからムギさんにしぼるのだ。理由はただの勘なのだ。', m, i)).toBe(
+    'inventedObservation',
+  )
+  for (const name of ['うち', 'わし']) {
+    m.view.players[2].name = name
+    expect(rejection('ムギさん、' + name + 'さんかな。ただの勘。', m, i)).toBeTruthy()
+    expect(rejection('ムギさん、' + name + 'に一票。ただの勘。', m, i)).toBeTruthy()
+    m.view.players[2].name = '小' + name
+    expect(rejection('ムギさん、小' + name + 'さんかな。ただの勘。', m, i)).toBeTruthy()
+  }
+  expect(rejection('こむぎさん、モカさんが気になるのう。ただの勘じゃが。', m, good[7][0])).toBeUndefined()
+})
+it('rejects substitutions, extra questions and other accusations', () => {
+  const m = village()
+  for (const [i, say] of [
+    [good[0][0], 'こむぎさん、だれがあやしい？だれを信じる？'],
+    [good[0][0], 'こむぎさん、だれを信じる？'],
+    [good[1][0], 'こむぎさん、わしの名前を出したのはなぜ？'],
+    [good[4][0], 'ゲンさんが気になる。きのうの投票だよ。'],
+    [good[4][0], 'ゲンさんは疑われてる。モカさんも怪しい！'],
+    [good[8][0], 'アオさん、投票まで待とう。'],
+    [good[11][0], '霊媒師なのだ。モカさんは人狼じゃなかった、かもなのだ。'],
+  ] as [Intent, string][])
+    expect(rejection(say, m, i), say).toBeTruthy()
+})
+const kinds = Object.keys(reasons) as ReasonKind[]
+function example(kind: ReasonKind, index: number) {
+  const slot =
+    (
+      {
+        rivals: '占い師',
+        claimed: '占い師',
+        declared: '占い師',
+        result: '占い師',
+        ballot: 'きのう',
+      } as Partial<Record<ReasonKind, string>>
+    )[kind] ?? 'アオ'
+  return fill(reasons[kind].lines[index], slot)
+}
+it('recognizes every public reason and both forms of each reaction', () => {
+  for (const kind of kinds)
+    for (const index of [0, 1]) {
+      const why = example(kind, index)
+      expect(reasonOf(why)?.kind, why).toBe(kind)
+      expect(conveys(reasons[kind], why), why).toBe(true)
+      expect([...why].length).toBeLessThanOrEqual(24)
+    }
+  for (const rule of Object.values(reactions))
+    for (const line of rule.lines) expect(conveys(rule, fill(line, 'アオさんへの一票')), line).toBe(true)
+})
+const speakable = kinds.filter((k) => !['voteGut', 'undecided'].includes(k))
+it('checks all variants of each sampled persona and reason against swapped targets and unrelated evidence', async () => {
+  const m = village()
+  await fc.assert(
+    fc.property(
+      fc.integer({ min: 0, max: 16 }),
+      fc.constantFrom(...speakable),
+      fc.integer({ min: 0, max: 1 }),
+      (avatar, kind, index) => {
+        const why = example(kind, index)
+        const base = { why, reasonKind: kind }
+        const intents: Intent[] = [
+          { kind: 'conclude', name: 'モカ', ...base },
+          { kind: 'conclude', name: 'モカ', confirm: true, ...base },
+          { kind: 'answer', name: 'こむぎ', candidate: 'モカ', ...base },
+        ]
+        if (kind !== 'gut')
+          intents.push(
+            { kind: 'doubt', name: 'モカ', ...base },
+            { kind: 'object', name: 'フク', candidate: 'モカ', ...base },
+          )
+        for (const i of intents) {
+          for (const say of builtLines(i, { avatar, name: 'ソラ' })) {
+            expect(rejection(say, m, i), say).toBeUndefined()
+            expect(rejection(say.replaceAll('モカ', 'ムギ'), m, i), say).toBeTruthy()
+          }
+          const other =
+            kind === 'ballot' || kind === 'yesterday' ? '占い師に人狼と言われた' : 'きのうの投票が気になる'
+          const objection = i.kind === 'object' ? 'フクさんはまだ早い。' : ''
+          expect(rejection(objection + 'モカさんだよ。' + other, m, i), kind).toBeTruthy()
+        }
+      },
+    ),
+    { numRuns: 350 },
+  )
+})
+it('voices every built-in sentence in every avatar', () => {
+  const m = village()
+  const name = 'モカ',
+    why = 'アオさんの占いで人狼と出た'
+  const intents: Intent[] = [
+    { kind: 'hello' },
+    { kind: 'greet' },
+    { kind: 'defend' },
+    { kind: 'defend', why: '言った通りに投票した' },
+    { kind: 'object', name },
+    { kind: 'object', name, candidate: 'フク', why },
+    { kind: 'object', name, why: '占い師に人狼じゃないと言われた' },
+    { kind: 'answer', name },
+    { kind: 'support', name },
+    { kind: 'doubt', name, why },
+    { kind: 'claim', role: 'medium', name, wolf: true },
+    { kind: 'claim', role: 'seer', name, wolf: false },
+    ...good.filter(([i]) => i.kind === 'ask' && i.topic !== 'why').map(([i]) => i),
+  ]
+  for (const topic of Object.keys(questionLines) as Topic[]) {
+    const name = ['switch', 'why', 'claim', 'vote', 'opinion', 'trust'].includes(topic) ? 'こむぎ' : ''
+    const variants = questionLines[topic]('フク', topic === 'switch' ? 'アオ' : undefined)
+    if (topic === 'claim') variants.push(...questionLines.claim('', '霊媒師'))
+    for (const text of variants) intents.push(ask(topic, text, name))
+  }
+  for (const reason of [why, 'ただの勘', 'ただの直感', 'こむぎさんも疑っている']) {
+    intents.push(
+      { kind: 'answer', name: 'こむぎ', candidate: name, why: reason },
+      { kind: 'conclude', name, why: reason },
+      { kind: 'conclude', name, why: reason, confirm: true },
+    )
+  }
+  for (const reaction of Object.values(reactions))
+    for (const line of reaction.lines)
+      intents.push({
+        kind: 'react',
+        name,
+        topic: fill(line, reaction === reactions.own ? 'フクさんへの一票' : 'フクさん'),
+        source: 'こんにちは',
+      })
+  for (const [avatar, p] of personas.entries()) {
+    for (const [key, lines] of Object.entries(p.built)) {
+      if (typeof lines === 'string' || key === 'hello') continue
+      expect(new Set(lines).size).toBeGreaterThanOrEqual(['greet', 'defend'].includes(key) ? 2 : 3)
+    }
+    for (const i of intents)
+      for (const say of builtLines(i, { avatar, name: 'ソラ' }))
+        expect(rejection(say, m, i), say).toBeUndefined()
+  }
+})
+it('names only the actual public speaker, ballot and seer, falling back for long names', () => {
+  const m = village()
+  chat(m, '1', 'モカが怪しい')
+  m.votes = [{ day: 2, round: 1, exiled: null, votes: [{ from: '4', to: '0' }] }]
+  m.claims = [{ from: '5', role: 'seer', day: 3, result: { playerId: '4', isWolf: true } }]
+  const facts = () =>
+    evidence(m)
+      .get('4')!
+      .map((e) => e.reason)
+  expect(facts()).toEqual(
+    expect.arrayContaining([
+      'きのうソラさんに入れた',
+      'こむぎさんも疑っている',
+      'アオさんの占いで人狼と出た',
+    ]),
+  )
+  chat(m, '1', 'フクが怪しい')
+  m.view.players[5].name = 'い'.repeat(25)
+  m.votes[0].votes[0].random = true
+  expect(facts()).toEqual(['占い師に人狼と言われた'])
+})
+it('draws unused wording across speakers while retaining semantic question keys', () => {
+  const m = village()
+  const first = question(m, discussion(m), zero)!.intent
+  const reason = reasonWords(m, 'ただの勘', zero)
+  const from = '2'
+  m.turns = [
+    { kind: 'ask', name: first.name, line: 1, topic: first.topic, wording: first.wording, from },
+    { kind: 'ask', name: '', topic: 'quiet', line: 2, from },
+  ]
+  const next = question(m, discussion(m), zero)!.intent
+  expect(next.topic).toBe(first.topic)
+  expect(next.question).not.toBe(first.question)
+  expect(next.key).not.toBe(first.key)
+  const reply = roomReply(m, discussion(m), zero)!
+  m.turns.unshift(
+    { kind: 'react', line: 1, from, wording: reply.wording },
+    { kind: 'conclude', line: 1, from, ...reason },
+  )
+  expect(roomReply(m, discussion(m), zero)?.wording).not.toBe(reply.wording)
+  expect(reasonWords(m, 'ただの勘', zero).text).not.toBe(reason.text)
+})
+it('quotes only previous public speech, varies delivery and avoids near repeats', () => {
+  const m = village(),
+    i: Intent = { kind: 'greet' },
+    self = { name: 'ソラ', avatar: 0 }
+  const line = fallback(i, self, zero)
+  chat(m, '0', '古い言葉は忘れたよ', 1)
+  chat(m, '0', line, 2)
+  chat(m, '0', 'ねえねえ、今日はよく晴れてるね。', 2)
+  chat(m, '0', 'これはモカさんの考えを聞いてからにしたいな')
+  expect(rejection('ねえねえ！今日は雨だよ', m, i)).toBe('repeated')
+  expect(rejection('うん、フクさんの考えを聞いてからにしたいな', m, i)).toBe('repeated')
+  expect(rejection('古い言葉は忘れたよ', m, i)).toBeUndefined()
+  expect(fallback(i, self, zero, m)).not.toBe(line)
+  const data = (n: number) => JSON.parse(prompt(m, i, () => n)[1].content)
+  expect(data(0).自分の前の発言).toEqual(m.view.log.slice(-3).map((e) => e.text))
+  expect(data(0).今回の話し方).not.toBe(data(0.99).今回の話し方)
+})
+
+it('separates names from reasons and keeps the direction of a public ballot', () => {
+  const m = village()
+  const i: Intent = { kind: 'conclude', name: 'モカ', why: 'きのうソラさんに入れた' }
+  expect(rejection('前回、モカさんがぼくに投票したのが気になるぞ。', m, i)).toBeUndefined()
+  expect(rejection('前回、ぼくがモカさんに投票したんだ。', m, i)).toBeTruthy()
+  m.view.players[4].name = '投票'
+  expect(
+    rejection('投票さんが気になるぞ。', m, { kind: 'doubt', name: '投票', why: 'きのうの投票が気になる' }),
+  ).toBeTruthy()
+  expect(rejection('投票さんだね。', m, { kind: 'answer', name: 'こむぎ', candidate: '投票' })).toBeTruthy()
+})

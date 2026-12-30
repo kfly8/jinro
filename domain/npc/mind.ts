@@ -1,3 +1,5 @@
+import type { ReasonKind } from './reasons'
+import type { ReactionKind } from './reactions'
 import type { Topic } from './questions'
 import type { Choice, GamePlayer, LogEntry, Phase, PublicClaim, RoleCounts, VoteResult } from '../game'
 export interface NpcView {
@@ -40,7 +42,8 @@ export type Mind = {
   accuserWhy?: string
   accusedToday?: boolean
 }
-export type Turn = {
+type Wording = { wording?: string; reasonKind?: ReasonKind; reactionKind?: ReactionKind }
+export type Turn = Wording & {
   seen?: number
   line: number
   from: string
@@ -53,16 +56,18 @@ export type Turn = {
   why?: string
   scores?: Record<string, number>
 }
-export type Intent =
-  | { kind: 'hello' | 'greet' }
-  | { kind: 'defend'; why?: string }
-  | { kind: 'object'; name: string; why?: string; candidate?: string }
-  | { kind: 'support'; name: string }
-  | { kind: 'answer'; name: string; source?: string; candidate?: string; why?: string }
-  | { kind: 'doubt' | 'conclude'; name: string; why: string; confirm?: boolean }
-  | { kind: 'ask'; name: string; question: string; topic: Turn['topic']; key: string }
-  | { kind: 'react'; name: string; source: string; topic: string }
-  | { kind: 'claim'; name: string; role: 'seer' | 'medium'; wolf: boolean }
+export type Intent = Wording &
+  (
+    | { kind: 'hello' | 'greet' }
+    | { kind: 'defend'; why?: string }
+    | { kind: 'object'; name: string; why?: string; candidate?: string }
+    | { kind: 'support'; name: string }
+    | { kind: 'answer'; name: string; source?: string; candidate?: string; why?: string }
+    | { kind: 'doubt' | 'conclude'; name: string; why: string; confirm?: boolean }
+    | { kind: 'ask'; name: string; question: string; topic: Turn['topic']; key: string }
+    | { kind: 'react'; name: string; source: string; topic: string }
+    | { kind: 'claim'; name: string; role: 'seer' | 'medium'; wolf: boolean }
+  )
 
 export function suspects({ view }: Mind) {
   return view.players.filter(

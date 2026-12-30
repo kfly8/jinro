@@ -1,3 +1,4 @@
+import { reasonWords } from '../domain/npc/reasons'
 import { living } from '../domain/game'
 import { mind, type Session } from './session'
 import type { Clock } from './state'
@@ -28,6 +29,7 @@ function morning(r: Session, c: Clock) {
     s.ai = 'on'
     r.failures = 0
   }
+  r.voteWordings = []
   r.turns = []
   r.counts = {}
   r.hunches = {}
@@ -61,6 +63,10 @@ function precommit(r: Session, c: Clock) {
     const m = mind(r, p, c.now)
     const facts = s.phase === 'vote' || s.phase === 'runoff' ? evidence(m) : undefined
     p.choice = decide(m, c.random, facts)
-    if (p.choice && facts) r.reasons[p.id] = voteReason(m, facts, p.choice)
+    if (p.choice && facts) {
+      const chosen = reasonWords(m, voteReason(m, facts, p.choice), c.random, r.voteWordings)
+      r.reasons[p.id] = chosen.text
+      if (chosen.wording) (r.voteWordings ??= []).push(chosen.wording)
+    }
   }
 }

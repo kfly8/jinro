@@ -13,9 +13,13 @@ export async function speak(
     if (!id) return { kind: 'budget' }
     if (signal.aborted) return { kind: 'failure' }
     // The published types do not know 4.1 yet; the answer has the shape of 4.
-    const answer = (await ai.run('@cf/deepseek-ai/deepseek-v4.1-flash-1214', requestBody(job.m, job.i), {
-      signal,
-    })) as AiModels['@cf/deepseek-ai/deepseek-v4-flash-0731']['postProcessedOutputs']
+    const answer = (await ai.run(
+      '@cf/deepseek-ai/deepseek-v4.1-flash-1214',
+      requestBody(job.m, job.i, Math.random),
+      {
+        signal,
+      },
+    )) as AiModels['@cf/deepseek-ai/deepseek-v4-flash-0731']['postProcessedOutputs']
     const usage = answer.usage
     if (usage && 'neurons' in usage && typeof usage.neurons === 'number')
       await budget.settle(id, usage.neurons)

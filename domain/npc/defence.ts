@@ -1,3 +1,4 @@
+import { fact, named } from './reasons'
 import { personas } from './personas'
 import type { Random } from '../random'
 import type { Mind } from './mind'
@@ -69,14 +70,12 @@ export function favourable(m: Mind, id: string) {
     const to = vote.votes.find((t) => t.from === id && !t.random)?.to
     if (!to) continue
     if (m.claims.some((c) => c.role === 'medium' && c.result?.isWolf && c.result.playerId === to))
-      return '霊媒師が人狼と言った人に投票した'
-    if (vote.round === 1 && m.history?.[vote.day]?.said[id] === to) return '言った通りに投票した'
+      return named(m, to, 'namedExileWolf', fact('exileWolf')).reason
+    if (vote.round === 1 && m.history?.[vote.day]?.said[id] === to)
+      return named(m, to, 'namedConsistent', fact('consistent')).reason
   }
-  if (
-    m.claims.some(
-      (c) =>
-        c.result?.playerId === id && !c.result.isWolf && credibility(m, c, true) >= 1 && c.role === 'seer',
-    )
+  const clear = m.claims.find(
+    (c) => c.result?.playerId === id && !c.result.isWolf && credibility(m, c, true) >= 1 && c.role === 'seer',
   )
-    return '占い師に人狼じゃないと言われた'
+  if (clear) return named(m, clear.from, 'namedClear', fact('seerClear')).reason
 }

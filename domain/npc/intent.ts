@@ -1,6 +1,7 @@
+import { reasonOf, reasonWords } from './reasons'
 import { question } from './questions'
 import { personas } from './personas'
-import { roomReply, consequence } from './reactions'
+import { roomReply, reaction } from './reactions'
 import { discussion, late } from './conversation'
 import { directQuestion } from './mentions'
 import { stance, suspects, type Mind, type Intent } from './mind'
@@ -19,6 +20,15 @@ function owesResult(day: number, claims: PublicClaim[], p: Pick<GamePlayer, 'id'
   )
 }
 
+const needsSpeech = new Set([
+  'mismatch',
+  'namedMismatch',
+  'unanswered',
+  'trustWolf',
+  'namedTrustWolf',
+  'claimed',
+  'conflict',
+])
 export function assess(m: Mind) {
   const v = m.view
   const self = v.players.find((p) => p.id === v.you.id)!
@@ -40,9 +50,7 @@ export function assess(m: Mind) {
     ? undefined
     : ranked.find(
         (t) =>
-          t.why &&
-          t.value > 0 &&
-          (chat.spoken.has(t.p.id) || !/言ったこと|質問に答えて|信じた人|名乗った|結果を出した/.test(t.why)),
+          t.why && t.value > 0 && (chat.spoken.has(t.p.id) || !needsSpeech.has(reasonOf(t.why)?.kind ?? '')),
       )
   const after = chat.lines.findLast((e) => e.from === self.id)?.id ?? 0
   const accusations = m.claims.filter((c) => c.result?.playerId === self.id && c.result.isWolf)
@@ -108,7 +116,8 @@ function defend({ m, v, random, facts, chat }: Context): Intent | undefined {
       m.claims.some((c) => c.from === m.accuser && c.result?.playerId === v.you.id && c.result.isWolf)
     )
       return { kind: 'doubt', name: speaker.name, why }
-    const fact = favourable(m, v.you.id) ?? (m.accuserWhy === gut ? '相手の理由はただの勘だった' : '')
+    const fact =
+      favourable(m, v.you.id) ?? (reasonOf(m.accuserWhy)?.kind === 'gut' ? '相手の理由はただの勘だった' : '')
     return fact ? { kind: 'defend', why: fact } : { kind: 'defend' }
   }
 }
@@ -152,8 +161,8 @@ function fakeReading(m: Mind, others: Context['others'], random: Random): Intent
     }
   }
 }
-function react({ m, chat, after, self }: Context, repeat: boolean): Intent | undefined {
-  const response = roomReply(m, chat)
+function react({ m, chat, after, self, random }: Context, repeat: boolean): Intent | undefined {
+  const response = roomReply(m, chat, random)
   if (response) return response
   const reply = chat.replies.findLast(
     (r) =>
@@ -165,7 +174,7 @@ function react({ m, chat, after, self }: Context, repeat: boolean): Intent | und
     reply &&
     !m.turns?.some((t) => t.kind === 'react' && t.line > reply.line.id && t.name === reply.speaker.name)
   )
-    return { kind: 'react', name: reply.speaker.name, source: reply.line.text, topic: consequence(m, reply) }
+    return reaction(m, reply, random)
 
   if (repeat) {
     const other = chat.replies.findLast(
@@ -174,13 +183,7 @@ function react({ m, chat, after, self }: Context, repeat: boolean): Intent | und
         r.speaker.id !== self.id &&
         !m.turns?.some((t) => t.kind === 'react' && t.name === r.speaker.name && t.line > r.line.id),
     )
-    if (other)
-      return {
-        kind: 'react',
-        name: other.speaker.name,
-        source: other.line.text,
-        topic: consequence(m, other),
-      }
+    if (other) return reaction(m, other, random)
   }
 }
 function doubt({ top, chat, previous }: Context): Intent | undefined {
@@ -232,6 +235,11 @@ function objection(context: Context): Intent | undefined {
   }
 }
 
+function sameReason(previous: NonNullable<ReturnType<typeof stance>>, why: string) {
+  const prior = reasonOf(previous.why)
+  const next = reasonOf(why)
+  return (previous.reasonKind ?? prior?.kind) === next?.kind && prior?.slot === next?.slot
+}
 function discuss(context: Context): Intent {
   const { chat, v, random, closing, previous, m } = context
 
@@ -241,12 +249,12 @@ function discuss(context: Context): Intent {
   const repeat =
     previous &&
     previous.target === v.players.find((p) => p.name === candidate.name)?.id &&
-    previous.why === candidate.why
+    sameReason(previous, candidate.why)
   if (closing && !repeat) return { kind: 'conclude', ...candidate }
 
   const reaction = react(context, !!repeat)
   if (reaction) return reaction
-  const ask = closing ? undefined : question(m, chat)
+  const ask = closing ? undefined : question(m, chat, random)
   if (!chat.lines.length && v.day === 1 && random() < 0.5) return { kind: 'greet' }
   if (ask && ask.score > 4) return ask.intent
 
@@ -257,7 +265,7 @@ function discuss(context: Context): Intent {
   return { kind: 'conclude', ...candidate }
 }
 
-export function intent(
+function decideIntent(
   m: Mind,
   random: Random,
   second: boolean,
@@ -272,4 +280,16 @@ export function intent(
   }
   if (!context.others.length) return { kind: 'greet' }
   return discuss(context)
+}
+
+export function intent(
+  m: Mind,
+  random: Random,
+  second: boolean,
+  assessment?: ReturnType<typeof assess>,
+): Intent {
+  const i = decideIntent(m, random, second, assessment)
+  if (!('why' in i && i.why)) return i
+  const { text, ...meta } = reasonWords(m, i.why, random)
+  return { ...i, ...meta, why: text }
 }

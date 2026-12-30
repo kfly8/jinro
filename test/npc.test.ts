@@ -335,7 +335,7 @@ it('sends compact Japanese direction, persona, public history and no private rea
   expect(personas.every((p) => p.who && p.style && p.examples.length === 2)).toBe(true)
   s.players[0].results.push({ id: '1', wolf: true, day: 1 })
   expect(requestBody(mind(s), { kind: 'doubt', name: 'ゲン', why: '占い師に人狼と言われた' })).toEqual(body)
-  expect(body.messages.reduce((n, m) => n + m.content.length, 0)).toBeLessThan(1300)
+  expect(body.messages.reduce((n, m) => n + m.content.length, 0)).toBeLessThan(1600)
 })
 function nextDay(r: Session) {
   r.state.phase = 'morning'
@@ -716,6 +716,7 @@ it('omits empty facts and drops oldest conversation first under the combined bud
     '例',
     '長さ',
     '意図',
+    '今回の話し方',
     '日',
     '生存者',
   ])
@@ -730,7 +731,7 @@ it('omits empty facts and drops oldest conversation first under the combined bud
       text: '話'.repeat(75) + id,
     })
   const messages = prompt(mind(s), greet)
-  expect(messages[0].content.length + messages[1].content.length).toBeLessThan(1300)
+  expect(messages[0].content.length + messages[1].content.length).toBeLessThan(1600)
   const history = JSON.parse(messages[1].content).引用会話
   expect(history.length).toBeLessThan(20)
   expect(history.at(-1)).toMatch(/話19$/)
@@ -894,7 +895,7 @@ it('preserves public reasons across roles and precommits only a fitting public v
     apply(r, { type: 'tick' }, { ...clock, now: r.state.endsAt! })
     const vote = r.state.lastVote!.votes.find((t) => t.from === '0')!
     expect(vote).toMatchObject({ to: target, reason: expected })
-    if (target === '3') expect(vote.reason).toBe('占い師に人狼と言われた')
+    if (target === '3') expect(vote.reason).toBe('あきさんの占いで人狼と出た')
     for (const t of r.state.lastVote!.votes) {
       if (t.from === '1') expect(t.reason).toBeUndefined()
       else expect(t.reason).toMatch(/^.{1,24}$/u)
@@ -920,7 +921,7 @@ it('connects an earlier exile to a medium report, without confusing it with a ni
   m.votes = [{ day: 1, round: 1, exiled: '3', votes: [{ from: '2', to: '3' }] }]
   expect(suspicion(m, '2')).toBeLessThan(0)
   s.claims[0].result!.isWolf = false
-  expect(publicReason(evidence(m).get('2'))).toBe('霊媒師が白と言った人に投票した')
+  expect(publicReason(evidence(m).get('2'))).toBe('霊媒師が白と見たココさんに投票した')
 })
 
 it('asks a human once, waits, reacts to the actual answer, then narrows down', () => {
@@ -962,7 +963,7 @@ it('asks a human once, waits, reacts to the actual answer, then narrows down', (
   expect(intent(end, zero, true)).toMatchObject({
     kind: 'conclude',
     name: 'ゲン',
-    why: '話し合いで疑われている',
+    why: 'あきさんも疑っている',
   })
 })
 
@@ -1054,7 +1055,7 @@ it('keeps the reaction source under the total prompt limit with long names and a
     source,
     topic: 'まだ迷ってるんだね',
   })
-  expect(messages.reduce((n, m) => n + m.content.length, 0)).toBeLessThan(1300)
+  expect(messages.reduce((n, m) => n + m.content.length, 0)).toBeLessThan(1600)
   expect(JSON.parse(messages[1].content).返す発言).toBe(source)
 })
 
@@ -1086,7 +1087,7 @@ it('keeps a daily feeling, names evidence when available and never invents an ob
   chatLine(r.state, 'ソラさん、だれがあやしいと思う？')
   const m = buildMind(r, self, 12)
   const answer = intent(m, () => 0.7, false)
-  expect(answer).toMatchObject({ kind: 'answer', candidate: 'ゲン', why: 'ただの勘' })
+  expect(answer).toMatchObject({ kind: 'answer', candidate: 'ゲン', why: 'ただの直感' })
   chatLine(r.state, 'おはよう', '2')
   expect(
     check('{"say":"ただの勘だけどゲンさんがさっき笑ったから"}', buildMind(r, self, 13), answer),
@@ -1099,7 +1100,7 @@ it('keeps a daily feeling, names evidence when available and never invents an ob
   expect(intent(buildMind(r, self, 14), zero, false)).toMatchObject({
     kind: 'answer',
     candidate: 'ココ',
-    why: '話し合いで疑われている',
+    why: 'あきさんも疑っている',
   })
 })
 
@@ -1178,7 +1179,8 @@ it('records both human and NPC reversals and caps small clues across days', () =
     expect(evidence(m).get(id)).toContainEqual({
       public: true,
       weight: 0.35,
-      reason: '言ったことと投票がちがう',
+      kind: 'namedMismatch',
+      reason: '言ったのと違ってココさんに入れた',
     })
   m.history![2] = m.history![1]
   m.votes!.push({ ...m.votes![0], day: 2 })
@@ -1281,6 +1283,6 @@ it('neither asks about nor holds against anybody a vote drawn at random', () => 
     s.lastVote!.votes[0].random = random
     return (evidence(mind(s)).get('1') ?? []).map((e) => e.reason)
   }
-  expect(why(false)).toContain('きのうの投票が気になる')
-  expect(why(true)).not.toContain('きのうの投票が気になる')
+  expect(why(false)).toContain('きのうソラさんに入れた')
+  expect(why(true)).not.toContain('きのうソラさんに入れた')
 })

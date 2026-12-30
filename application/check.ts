@@ -1,8 +1,14 @@
+import { personas } from '../domain/npc/personas'
 import { names } from '../domain/roles'
 import { suspects, type Mind, type Intent } from '../domain/npc/mind'
 import { speakersToday, today } from '../domain/npc/conversation'
 import { latestMention } from '../domain/npc/mentions'
-import { gut } from '../domain/npc/strategy'
+import { reasons, reasonOf } from '../domain/npc/reasons'
+import { questionRules } from '../domain/npc/questions'
+import { reactions, roomTopics } from '../domain/npc/reactions'
+import { identify, conveys } from '../domain/npc/wording'
+import { repeats } from './repetition'
+import { builtLines } from './fallback'
 import { record } from './validate'
 
 const roleWord =
@@ -91,11 +97,14 @@ function echoesQuestion({ say, m, i, mention }: Line) {
           (e) => e.day === m.view.day && e.channel === 'public' && e.kind === 'chat' && e.from === asker.id,
         )
       : mention
-  if (!source) return false
+  if ('source' in i && i.source && echoes(say, i.source)) return true
+  return !!source && echoes(say, source.text)
+}
+function echoes(say: string, source: string) {
   const compact = (line: string) => line.replace(/[\p{P}\s]/gu, '')
-  const whole = compact(source.text)
+  const whole = compact(source)
   if ([...whole].length >= 5 && compact(say).includes(whole)) return true
-  const chars = [...source.text]
+  const chars = [...source]
   for (let j = 0; j + 10 <= chars.length; j++) {
     if (say.includes(chars.slice(j, j + 10).join(''))) return true
   }
@@ -110,16 +119,25 @@ function intendedTarget(i: Intent) {
       : undefined
 }
 function* mentions(m: Mind, compact: string) {
-  for (const p of m.view.players) {
-    const name = p.name.normalize('NFKC').replace(/\s/g, '')
-    if (!name || !compact.includes(name)) continue
-    const parts = compact.split(name)
-    for (let j = 1; j < parts.length; j++) {
-      const after = parts[j].split(/[。!?]/)[0]
-      const before = parts[j - 1].split(/[。!?]/).at(-1)!
-
-      yield { p, after, before }
+  const roster = m.view.players
+    .map((p) => ({ p, name: p.name.normalize('NFKC').replace(/\s/g, '') }))
+    .filter((x) => x.name)
+    .sort((a, b) => b.name.length - a.name.length)
+  for (let start = 0; start < compact.length; start++) {
+    const match = roster.find((x) => compact.startsWith(x.name, start))
+    if (!match) continue
+    const end = start + match.name.length
+    yield {
+      p: match.p,
+      start,
+      end,
+      after: compact.slice(end).split(/[。!?]/)[0],
+      before: compact
+        .slice(0, start)
+        .split(/[。!?]/)
+        .at(-1)!,
     }
+    start = end - 1
   }
 }
 function prepare(raw: string, m: Mind, i: Intent) {
@@ -129,6 +147,7 @@ function prepare(raw: string, m: Mind, i: Intent) {
   const text = compact.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96))
   return {
     raw,
+    compact,
     say,
     mention: latestMention(m, lines),
     mentions: [...mentions(m, compact)],
@@ -144,7 +163,7 @@ function silentAttribution({ mentions, spoken }: Line) {
   for (const { p, after, before } of mentions) {
     if (
       !spoken.has(p.id) &&
-      (/はなし|話(?:が|は|に)|の話|(?:筋|すじ)が通|言って|いってた|意見|賛成|言うこと|の考え|考えに|主張|発言|言った/.test(
+      (/はなし|話(?:が|は|に)|の話|(?:筋|すじ)が通|言って|いってた|意見|賛成|言うこと|の考え|考えに|主張|発言(?!がな)|言った|笑った|うなずいた|話していた|しゃべってた/.test(
         after.slice(0, 15),
       ) ||
         /(?:賛成|筋が通|意見|言ってた).{0,8}$/.test(before))
@@ -153,11 +172,19 @@ function silentAttribution({ mentions, spoken }: Line) {
   }
   return false
 }
-function wrongTarget({ mentions, target }: Line) {
+function attributedSuspicion(i: Intent, name: string, after: string) {
+  return (
+    'why' in i &&
+    i.why?.includes(name + 'さんも') &&
+    /^(?:さん)?(?:が|も)(?:疑って|うたがって|怪しん)/.test(after)
+  )
+}
+function wrongTarget({ mentions, target, i }: Line) {
   for (const { p, after, before } of mentions) {
     if (
       p.name !== target &&
-      (/^(?:さん|くん|ちゃん)?(?:のこと)?(?:って|は|が|を|も|、)?(?:なんか|ちょっと|少し|一番|いちばん|すごく|やっぱり|かなり|とても|どうも|絶対|きっと)*(?:怪し|あやし|疑|うたが|人狼(?!じゃ|では)|黒|狼|気になる)/.test(
+      !attributedSuspicion(i, p.name, after) &&
+      (/^(?:さん|くん|ちゃん)?(?:のこと)?(?:って|は|が|を|も|、)?(?:なんか|ちょっと|少し|一番|いちばん|すごく|やっぱり|かなり|とても|どうも|絶対|きっと)*(?:怪し|あやし|疑|うたが|人狼(?!じゃ|では)|黒|狼|気になる|が候補|に(?:入れる|投票する|一票))/.test(
         after,
       ) ||
         /(?:怪しい|あやしい|人狼|疑ってる|うたがってる)(?:の)?は$/.test(before))
@@ -173,24 +200,112 @@ function silentSubject({ i, m, spoken }: Line) {
   }
   return false
 }
-function inventedObservation({ i, target, say }: Line) {
-  if ('why' in i && i.why === gut && target) {
-    // A feeling cannot contain an observation, even with a disclaimer.
-    const rest = say
-      .replace(target, '')
-      .replace('ただの勘', '')
-      // Elsewhere a sentence ending can be the name of a player.
-      .replace(/(?:ワン|だべ|だなあ|っす|にゃ)(?=[。！!♪…]|$)/g, '')
-    const extra = rest
-      .replace(/[\p{P}\s♪〜]/gu, '')
-      .replace(
-        /あのね|だから|理由|入れよう|入れる|投票する|票|一|する|よって|の|ねえねえ|ホッホウ|月の夜|クスクス|ふむ|あわわ|ほんとに|だけどなあ|だけど|なんだけど|であります|ですぅ|ですわ|なのだ|だと思う|と思う|わたくし|わたし|あたしゃ|あたし|アタシ|オイラ|おら|うち|アタイ|ぼく|ボク|わし|本官|ワガハイ|候補|さん|かねえ|かしら|かなあ|かも|かのう|かな|じゃが|じゃ|だよ|だが|だぜ|です|勘で|気になる|あやしい|怪しい|[はがになぞよねださぁう]/g,
-        '',
-      )
-    return !!extra
+function isFeelingTemplate({ i, m, say }: Line) {
+  const name = m.view.players.find((p) => p.id === m.view.you.id)!.name
+  return personas.some((_, avatar) => builtLines(i, { name, avatar }).includes(say))
+}
+const firstPerson =
+  /私|わたし|あたし|アタシ|ワガハイ|わし|ぼく|僕|ボク|オイラ|おれ|本官|自分|うち|おら|アタイ|あたしゃ|わたくし/
+function hasName({ m, say, mentions }: Line, name: string) {
+  return m.view.players.some((p) => p.name === name)
+    ? mentions.some((x) => x.p.name === name)
+    : say.includes(name)
+}
+function refersTo(line: Line, name: string) {
+  return (
+    hasName(line, name) ||
+    (line.m.view.players.some((p) => p.id === line.m.view.you.id && p.name === name) &&
+      firstPerson.test(line.say))
+  )
+}
+function requiredNames(line: Line, content: string) {
+  const expected = [...mentions(line.m, content.normalize('NFKC').replace(/\s/g, ''))]
+  return expected.every(({ p, after }) => !after.startsWith('さん') || refersTo(line, p.name))
+}
+function incompleteQuestion(line: Line) {
+  const { i, say } = line
+  if (i.kind !== 'ask') return false
+  if (i.name && !hasName(line, i.name)) return true
+  if (!requiredNames(line, i.question) || changedFact(line, i.question)) return true
+  if (!i.topic) return !say.includes(i.question)
+  if (
+    i.topic === 'claim' &&
+    !say.includes(i.question.includes('占った') ? '占' : i.question.split(/と名乗|を名乗/)[0])
+  )
+    return true
+  return !questionRules[i.topic].every((r) => r.test(say)) || !/[?？]|かのう|教えて|聞かせて/.test(say)
+}
+function incompleteReaction(line: Line) {
+  const { i, say } = line
+  if (i.kind !== 'react') return false
+  const kind = i.reactionKind ?? identify(reactions, i.topic)?.kind
+  if (!kind) return !hasName(line, i.name) || !say.includes(i.topic)
+  if (!roomTopics.has(kind) && !hasName(line, i.name)) return true
+  return !requiredNames(line, i.topic) || changedFact(line, i.topic) || !conveys(reactions[kind], say)
+}
+function changedFact(line: Line, content: string) {
+  const { i, mentions: found, target } = line
+  const expected = new Set([target, 'name' in i ? i.name : undefined])
+  for (const { p } of mentions(line.m, content.normalize('NFKC'))) expected.add(p.name)
+  return found.some(({ p, after }) => !expected.has(p.name) && /^(?:さん|くん|ちゃん)/.test(after))
+}
+function wrongBallotDirection({ target, mentions }: Line) {
+  return mentions.some(
+    ({ p, after }) =>
+      p.name === target && /^(?:さん|くん|ちゃん)?に(?:一?票を入れた|投票した|入れた)/.test(after),
+  )
+}
+function missingReason(line: Line) {
+  const { i, say } = line
+  if (!('why' in i)) return i.kind === 'answer' && !!i.candidate
+  if (line.target && (!hasName(line, line.target) || !i.why)) return true
+  if (!i.why) return false
+  const fact = reasonOf(i.why)
+  const kind = i.reasonKind ?? fact?.kind
+  if (!kind) return !say.includes(i.why)
+  if (!requiredNames(line, i.why)) return true
+  if (kind !== 'gut' && changedFact(line, i.why)) return true
+  if (kind === 'yesterday' && wrongBallotDirection(line)) return true
+  if (fact?.slot && /^(占い師|霊媒師)$/.test(fact.slot) && !say.includes(fact.slot)) return true
+  return !conveys(reasons[kind], withoutNames(line))
+}
+function extraQuestion({ i, say }: Line) {
+  const marks = say.match(/[?？]/g)?.length ?? 0
+  const asks = say.match(/だれ|誰|どっち|どちら|どうして|なぜ|なんで|どう思|どうやって/g)?.length ?? 0
+  if (i.kind === 'ask')
+    return marks > 1 || asks > 1 || /[?？].+(?:教えて|聞かせて|かな|かい|ですか)/.test(say)
+  return (
+    marks > 1 ||
+    /(?:だれ|誰)が(?:あやしい|怪しい)と思う/.test(say) ||
+    (!!marks && asks > 0 && i.kind !== 'greet')
+  )
+}
+function withoutNames({ mentions, compact }: Line) {
+  let rest = '',
+    cursor = 0
+  for (const { start, end } of mentions) {
+    rest += compact.slice(cursor, start)
+    cursor = end
   }
+  return rest + compact.slice(cursor)
+}
+function inventedObservation(line: Line) {
+  const { i, target, mentions } = line
+  if (!('why' in i) || !target || (i.reasonKind ?? reasonOf(i.why)?.kind) !== 'gut') return false
+  // Resolve roster names before consuming first persons, including repeated names.
+  if (mentions.some(({ p }) => p.name !== target && !(i.kind === 'answer' && p.name === i.name))) return true
+  let rest = withoutNames(line)
+  if (!mentions.some((x) => x.p.name === target)) rest = rest.replaceAll(target, '')
 
-  return false
+  if (/(?:ワン|だべ|っす|にゃ)さん/.test(rest)) return true
+  const extra = rest
+    .replace(/気になって(?:夜も)?(?:パン|ごはん|おやつ)が(?:喉|のど)を通らない(?:んだ)?/g, '')
+    .replace(/[\p{P}\s♪〜]/gu, '')
+    .replace(
+      /ふぉっふぉ|ただの|直感|カン|勘|だけだよ|あのね|だから|理由|入れよう|入れる|投票する|一票|票|する|よって|ねえねえ|ホッホウ|月の夜|クスクス|ふむ|あわわ|ほんとに|だけどなあ|だけど|なんだけど|であります|ですぅ|ですわ|なのだ|だと思う|と思う|わたくし|わたし|あたしゃ|あたし|アタシ|オイラ|おら|うち|アタイ|ぼく|ボク|わし|本官|ワガハイ|候補|さん|かねえ|かしら|かなあ|かも|かのう|かな|じゃが|じゃ|だよ|だが|だぜ|です|気になる|あやしい|怪しい|ワン|だべ|だなあ|っす|にゃ|[のはがになぞよねださぁうもで]/g,
+      '',
+    )
+  return !!extra && !isFeelingTemplate(line)
 }
 function invalidResult({ i, say, text }: Line) {
   if (i.kind !== 'claim') return false
@@ -206,12 +321,13 @@ function invalidResult({ i, say, text }: Line) {
   if (i.wolf && /ない|ません|じゃな|なかった/.test(text)) return true
   // Trailing off is part of some voices, but a bare 「人狼…」 leaves the result open.
   if (!match[1] && /\.[。!♪.]*$/.test(result)) return true
-  if (i.wolf ? !affirmative.has(match[1]) : !negative.test(match[1])) return true
+  if (i.wolf ? !affirmative.has(match[1]) : !negative.test(match[1].replace(/、なのだ$/, ''))) return true
   return false
 }
 const rules = {
   hearsay: ({ text }) => text.includes('とのこと'),
   echo: echoesQuestion,
+  repeated: ({ m, say }) => repeats(m, say),
   missingJapanese: ({ say }) => !/[ぁ-んァ-ヶ一-龯]/u.test(say),
   controlCharacter: ({ raw }) => /[\p{Cc}\p{Cf}\p{Cs}]/u.test(raw),
   unsafe: ({ text }) =>
@@ -226,33 +342,46 @@ const rules = {
   silentAttribution,
   wrongTarget,
   silentSubject,
-  incompleteDefence: ({ i, say }) => i.kind === 'defend' && !!i.why && !say.includes(i.why),
-  incompleteObjection: ({ i, say, mentions }) =>
-    i.kind === 'object' &&
-    (!say.includes(i.name) ||
-      !/(早|はや|待|まって|まだ|決めつけ)/.test(say) ||
-      mentions.some(
-        ({ p, after }) =>
-          p.name === i.name &&
-          /^(?:さん|くん|ちゃん)?(?:に(?:投票|入れ|一票)|を(?:追放|疑)|で決まり|が候補)/.test(after),
-      ) ||
-      (!!i.why && !say.includes(i.why)) ||
-      (!!i.candidate && (i.candidate === i.name || !say.includes(i.candidate) || !i.why))),
-  incompleteAnswer: ({ i, say }) =>
-    i.kind === 'answer' && !!i.candidate && (!say.includes(i.candidate) || !i.why || !say.includes(i.why)),
+  missingReason,
+  // Both count as a defence, so they must not agree with the accusers.
+  missingDenial: ({ i, say }) =>
+    i.kind === 'defend' &&
+    !i.why &&
+    !/ちが|違|じゃな|じゃね|ではな|ではあり|じゃあり|やってな|勘ちがい|早とちり|誤解|信じ|決めつけ|早い|待|まって|疑|うたが|だまされ|落ちつ|よく考え|見て|聞いて/.test(
+      say,
+    ),
+  concession: ({ i, say }) =>
+    (i.kind === 'defend' || i.kind === 'object') &&
+    /(?:疑い|疑う|うたがう|意見)[^。!！]{0,6}(?:正しい|当たり|もっとも)|(?:追放|投票)(?:したい|しよう|すべき|だ(?:$|[。!！]))/.test(
+      say,
+    ),
+  incompleteObjection: (line) => {
+    const { i, say, mentions } = line
+    return (
+      i.kind === 'object' &&
+      (!hasName(line, i.name) ||
+        !/(早|はや|待|まって|まだ|決めつけ)/.test(say) ||
+        mentions.some(
+          ({ p, after }) =>
+            p.name === i.name &&
+            /^(?:さん|くん|ちゃん)?(?:に(?:投票|入れ|一票)|を(?:追放|疑)|で決まり|が候補)/.test(after),
+        ) ||
+        (!!i.candidate && (i.candidate === i.name || !i.why)))
+    )
+  },
   inventedObservation,
-  missingSupport: ({ i, say }) =>
-    i.kind === 'support' &&
-    (!say.includes(i.name) ||
-      !/(?:信じ|しんじ)(?:る|て|たい|ます)/.test(say) ||
-      /(?:信じ|しんじ)[^。!！]{0,5}(?:な[いかく]|ません|にくい|わけ)/.test(say)),
-  incompleteReaction: ({ i, say }) => i.kind === 'react' && (!say.includes(i.topic) || !say.includes(i.name)),
-  incompleteQuestion: ({ i, say }) =>
-    i.kind === 'ask' && (!say.includes(i.name) || !say.includes(i.question)),
-  extraQuestion: ({ i, say }) =>
-    /(だれ|誰)が(あやしい|怪しい)と思う/.test(i.kind === 'ask' ? say.replace(i.question, '') : say),
-  missingReason: ({ i, say }) =>
-    (i.kind === 'doubt' || i.kind === 'conclude') && (!say.includes(i.name) || !say.includes(i.why)),
+  missingSupport: (line) => {
+    const { i, say } = line
+    return (
+      i.kind === 'support' &&
+      (!hasName(line, i.name) ||
+        !/(?:信じ|しんじ)(?:る|て|たい|ます|られる)/.test(say) ||
+        /(?:信じ|しんじ)[^。!！]{0,5}(?:な[いかく]|ません|にくい|わけ)/.test(say))
+    )
+  },
+  incompleteReaction,
+  incompleteQuestion,
+  extraQuestion,
   missingIntroduction: ({ i, say, m }) =>
     i.kind === 'hello' && !say.includes(m.view.players.find((p) => p.id === m.view.you.id)!.name),
   unauthorizedClaim: ({ i, text }) => i.kind !== 'claim' && (selfClaim.test(text) || bareClaim.test(text)),
