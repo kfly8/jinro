@@ -101,8 +101,15 @@ function unusedOptions(m: Mind, c: PublicClaim, canAsk: boolean, used: Turn[], r
   const reactions: Option[] = all.filter((o) => 'react' in o)
   return reactions.length ? reactions : [{ react: c.role }]
 }
-export function followup(m: Mind, chat: Chat, closing: boolean, random: Random): Intent | undefined {
+export function followup(
+  m: Mind,
+  chat: Chat,
+  closing: boolean,
+  random: Random,
+  from?: string,
+): Intent | undefined {
   for (const c of latest(m.claims, m.view.day)) {
+    if (from && c.from !== from) continue
     const choices = followupOptions(m, c, chat, closing)
     if (!choices.length) continue
     const choice = pick(choices, random)

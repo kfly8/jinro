@@ -31,7 +31,12 @@ export type DayRecord = {
 export type Defence = { id: string; line: number; convinced: string[]; objection?: boolean; missed?: boolean }
 // What a person's chat line told, decided once when it was said.
 export type Told = { line: number; reports: string[]; topic?: Topic; about?: string; subject?: string }
+export type Owed = { line: number; from: string; text: string }
 export type Mind = {
+  // Raw public id. null reserves an ordinary turn for the room.
+  owed?: Owed | null
+  // No regular line is left after this one.
+  last?: boolean
   told?: Told[]
   persuaded?: Record<string, { line: number; raw: number; renewed?: boolean; missed?: boolean }>
   independent?: boolean
@@ -63,6 +68,7 @@ type Wording = {
   reactionKind?: ReactionKind
 }
 export type Turn = Wording & {
+  answered?: number
   seen?: number
   line: number
   from: string
@@ -84,6 +90,7 @@ export type Intent = Wording &
     | { kind: 'answer'; name: string; source?: string; candidate?: string; why?: string }
     | { kind: 'doubt' | 'conclude'; name: string; why: string; confirm?: boolean }
     | { kind: 'ask'; name: string; question: string; topic: Turn['topic']; key: string }
+    | { kind: 'reply'; name: string; source: string; topic: string }
     | { kind: 'react'; name: string; source: string; topic: string }
     | { kind: 'declare'; role: RoleId; name: string; fellow: boolean }
     | { kind: 'claim'; name: string; role: 'seer' | 'medium'; wolf: boolean }

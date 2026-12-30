@@ -1,11 +1,13 @@
+import { about } from './claims'
 import { reasonOf, reasonWords } from './reasons'
 import { followup, declare } from './followups'
 import { question } from './questions'
 import { personas } from './personas'
 import { roomReply, reaction } from './reactions'
-import { discussion, late } from './conversation'
-import { directQuestion } from './mentions'
-import { stance, suspects, type Mind, type Intent } from './mind'
+import { discussion, late, opinion, projectedLine } from './conversation'
+import { smalltalkReply } from './smalltalk'
+import { invitesClaim, namedQuestion, opinionQuestion } from './mentions'
+import { stance, suspects, type Mind, type Intent, type Owed } from './mind'
 import { evidence, publicReason, total, scores } from './evidence'
 import { exposesPack } from './credibility'
 import { favourable } from './defence'
@@ -96,7 +98,9 @@ function answer(context: Context): Intent | undefined {
   )
   const source =
     (addressed && chat.lines.find((e) => e.id === addressed.line)) ??
-    directQuestion(v, self.id, chat.lines, m.turns)
+    (m.owed === undefined ? namedQuestion(v, self.id, chat.lines, m.turns) : undefined)
+  if (source && !addressed && !opinionQuestion(source.text))
+    return smalltalkReply(m, { line: source.id, from: source.from!, text: source.text }, random)
   if (source) {
     const answer = {
       kind: 'answer' as const,
@@ -108,6 +112,50 @@ function answer(context: Context): Intent | undefined {
     const { name, why } = position(context)
     return { ...answer, candidate: name, why }
   }
+}
+function opinionAnswer(context: Context, owed: Owed): Intent {
+  const name = context.v.players.find((p) => p.id === owed.from)!.name
+  const answer = { kind: 'answer' as const, name, source: owed.text }
+  if (!context.others.length) return answer
+  const { name: candidate, why } = position(context)
+  return { ...answer, candidate, why }
+}
+function respond(context: Context, owed: Owed): Intent {
+  const { m, v, self, random } = context
+  const claim = m.claims.find((c) => c.from === owed.from && c.line === owed.line)
+  const accused = claim?.result?.playerId === self.id && claim.result.isWolf
+  if (accused || opinion(owed.text, self.name, v.players) > 0) {
+    const why = favourable(m, self.id)
+    return why ? { kind: 'defend', why } : { kind: 'defend' }
+  }
+  const response = declaration(context, owed, claim)
+  if (response) return response
+  if (opinionQuestion(owed.text)) return opinionAnswer(context, owed)
+  return smalltalkReply(m, owed, random, claim)
+}
+// A due report may take a regular line when asked for, or when no other is left today.
+function declaration(context: Context, owed: Owed, claim?: PublicClaim) {
+  const { m, self } = context
+  const mayReport =
+    m.available?.includes(self.id) &&
+    (m.last || ((claim || invitesClaim(owed.text)) && m.turns?.findLast((t) => !t.human)?.kind !== 'claim'))
+  return (
+    (mayReport ? report(context) : undefined) ??
+    claimResponse(context, owed, claim) ??
+    // A bluffer may do the same, so that the order is no proof of a real seer.
+    (mayReport && !claim ? bluff({ ...context, second: false }) : undefined)
+  )
+}
+function claimResponse(context: Context, owed: Owed, claim?: PublicClaim) {
+  const { m, chat, closing, random } = context
+  const line = projectedLine(m, owed.line)
+  const plan = chat.replies.find((r) => r.line.id === line)?.about
+  if (!claim && !plan) return
+  if (claim) {
+    const rival = counterclaim(context)
+    if (rival?.about === about(claim)) return rival
+  }
+  return followup(m, chat, !!closing, random, owed.from)
 }
 function defend({ m, v, random, facts, chat }: Context): Intent | undefined {
   if (m.accuser) {
@@ -291,6 +339,7 @@ function decideIntent(
 ): Intent {
   if (!m.view.day) return { kind: 'greet' }
   const context = { ...(assessment ?? assess(m)), random, second }
+  if (m.owed) return respond(context, m.owed)
   const moves = second
     ? [answer, report, counterclaim, bluff, defend]
     : [answer, defend, report, counterclaim, protectPack, bluff]

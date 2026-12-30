@@ -197,6 +197,7 @@ export function projectedLine(m: Mind, line = 0) {
 export function unanswered(m: Mind, chat: ReturnType<typeof discussion>) {
   const missed = new Set<string>()
   for (const t of m.turns ?? []) {
+    if (t.human && m.turns?.some((a) => a.answered && projectedLine(m, a.answered) === t.line)) continue
     if (t.kind !== 'ask' || !t.name || t.at === undefined || m.view.now - t.at < 20000) continue
     const id = m.view.players.find((p) => p.name === t.name)?.id
     if (!id || chat.replies.some((r) => r.speaker.id === id && r.askedBy === t.from && r.line.id > t.line))

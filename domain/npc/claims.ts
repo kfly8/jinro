@@ -40,7 +40,8 @@ const bare = new RegExp(
   '^(?:ただの)?(?:役職は(' + rolePattern + ')' + end + '?|(' + rolePattern + ')' + end + ')' + boundary,
   'i',
 )
-const compact = (s: string) => s.normalize('NFKC').replace(/\s/g, '')
+const hiragana = (s: string) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96))
+export const compact = (s: string) => s.normalize('NFKC').replace(/\s/g, '')
 // Children draw out and cut off their endings: 「占い師だよー」「占い師だよ〜ん」「占い師だよっ」.
 // Words in quotation marks belong to whoever is quoted.
 const plain = (s: string) =>
@@ -95,18 +96,25 @@ type Context = {
   previous?: string
 }
 type Claim = Pick<PublicClaim, 'role' | 'result'>
-export function namedPlayers(text: string, players: Player[]) {
+export function namedPlayers<P extends Player>(text: string, players: P[]) {
   const s = compact(text)
   const roster = players
     .map((p) => ({ p, name: compact(p.name) }))
     .filter((x) => x.name)
     .sort((a, b) => b.name.length - a.name.length)
-  const found: { player: Player; end: number }[] = []
+  const found: { player: P; start: number; end: number }[] = []
   for (let i = 0; i < s.length; i++) {
-    const match = roster.find((x) => s.startsWith(x.name, i))
+    // 「みけさん」 is ミケ. Without an honorific, 「うた」 is also the start of 「うたがう」.
+    const match = roster.find(
+      (x) =>
+        s.startsWith(x.name, i) ||
+        (hiragana(s).startsWith(hiragana(x.name), i) &&
+          /^(?:さん|くん|ちゃん)/.test(s.slice(i + x.name.length))),
+    )
     if (!match) continue
-    i += match.name.length - 1
-    found.push({ player: match.p, end: i + 1 })
+    const end = i + match.name.length
+    found.push({ player: match.p, start: i, end })
+    i = end - 1
   }
   return found
 }

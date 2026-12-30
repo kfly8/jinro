@@ -22,7 +22,7 @@ export interface Persona {
     | 'vote'
     | 'hunch'
     | 'justify'
-    | 'reply',
+    | 'candidate',
     string[]
   > & {
     wolf: string
@@ -74,7 +74,8 @@ export const personas: Persona[] = [
         'うーん、ぼくはまだ考え中だぜ。',
         'あと少し待ってくれ！まだ選べないぞ！',
       ],
-      reply: [
+      reply: ['{n}、{topic}！', '{n}、{topic}。', '{topic}。'],
+      candidate: [
         'ぼくなら{candidate}だな！{why}！',
         '答えるぜ！{why}。だから{candidate}だ！',
         'ズバリ、{candidate}！理由は{why}！',
@@ -155,7 +156,8 @@ export const personas: Persona[] = [
         'えーっとね、ひとりに決めるのむずかしいよ！',
         'あれもこれも気になっちゃって、まだ考え中！',
       ],
-      reply: [
+      reply: ['ねえ、{n}。{topic}。', '{n}、{topic}。', '{topic}。'],
+      candidate: [
         'あたしの答えは{candidate}！だってね、{why}！',
         'えっとね、{why}。それで{candidate}かなあ！',
         '聞いてくれてうれしい！{candidate}だよ！{why}！',
@@ -230,7 +232,8 @@ export const personas: Persona[] = [
         '急かすでない。まだ考え中じゃ。',
         'ううむ、ひとりには決められんのう。',
       ],
-      reply: [
+      reply: ['ふむ、{n}。{topic}。', '{n}、{topic}。', '{topic}。'],
+      candidate: [
         'わしなら{candidate}と答えるぞ。{why}。',
         'ふぉっふぉ、{why}。そこで{candidate}じゃよ。',
         'そうさのう、{candidate}かのう。{why}。',
@@ -301,7 +304,8 @@ export const personas: Persona[] = [
         'ホッホウ、まだ考える材料が足りないぞ。',
         '順に調べているのだ。答えはまだだ。',
       ],
-      reply: [
+      reply: ['ホッホウ、{n}。{topic}。', '{n}、{topic}。', '{topic}。'],
+      candidate: [
         '答えは{candidate}なのだ。{why}。',
         'まずはここだ。{why}。だから{candidate}なのだ。',
         'ホッホウ、ワガハイなら{candidate}だぞ。{why}。',
@@ -344,7 +348,8 @@ export const personas: Persona[] = [
       ask: ['……{n}。{question}', '……聞くぞ。{n}、{question}', '……{n}、ひとつ。{question}'],
       react: ['……{n}。{topic}。', '……うむ。{n}、{topic}。', '……なら、{n}。{topic}。'],
       answer: ['……まだ、わからん。', '……考え中。', '……まだ、決まらん。'],
-      reply: ['……{candidate}。{why}。', '……おれなら{candidate}。{why}。', '……{why}。だから{candidate}。'],
+      reply: ['……{n}。{topic}。', '{n}、{topic}。', '{topic}。'],
+      candidate: ['……{candidate}。{why}。', '……おれなら{candidate}。{why}。', '……{why}。だから{candidate}。'],
       object: ['……{n}はまだだ。{extra}', '……待て。{n}か。{extra}', '……早いぞ。{n}は後だ。{extra}'],
       justify: ['……ちがう。{why}。', '……{why}。おれじゃない。', '……聞け。{why}。ちがうぞ。'],
       wolf: '……{r}だ。……{n}は人狼だった。',
@@ -391,7 +396,8 @@ export const personas: Persona[] = [
       ],
       react: ['{n}、{topic}♪', 'いい調子だね、{n}♪ {topic}。', '続きを歌うよ♪ {n}、{topic}。'],
       answer: ['アタシはまだ迷ってるのさ♪', 'まだ答えが歌にならないねえ♪', 'もう一曲ぶん考えさせておくれ♪'],
-      reply: [
+      reply: ['{n}、{topic}♪', '{n}、{topic}。', '{topic}。'],
+      candidate: [
         'アタシなら{candidate}さ♪ {why}。',
         '一息で答えるよ♪ {why}。だから{candidate}！',
         '歌にのせて、{candidate}だよ♪ {why}。',
@@ -466,7 +472,8 @@ export const personas: Persona[] = [
         '答えはね……まだ決めてないんだ。',
         'うーん、ボクにもまだ読めないなあ。',
       ],
-      reply: [
+      reply: ['ふふっ、{n}。{topic}。', '{n}、{topic}。', '{topic}。'],
+      candidate: [
         '教えちゃうよ。{candidate}かな。{why}。',
         'クスクス、{why}。だから{candidate}だよ。',
         'ボクの答えはね……{candidate}。{why}。',
@@ -540,7 +547,8 @@ export const personas: Persona[] = [
         'もう少し、お茶一杯ぶん考えたいねえ。',
         'あらまあ、まだひとりは選べないよ。',
       ],
-      reply: [
+      reply: ['{n}や、{topic}。', '{n}、{topic}。', '{topic}。'],
+      candidate: [
         'あたしゃ{candidate}と答えるよ。{why}。',
         'そうさねえ、{why}。だから{candidate}かねえ。',
         'お待たせしたね。{candidate}だよ。{why}。',
@@ -614,7 +622,8 @@ export const personas: Persona[] = [
         'ただいま確認中、答えは少々お待ちください！',
         '候補はまだ決まらぬのであります！',
       ],
-      reply: [
+      reply: ['{n}、{topic}！', '{n}、{topic}。', '{topic}。'],
+      candidate: [
         '本官なら{candidate}であります！{why}。',
         'お答えします！{why}。よって{candidate}です！',
         '候補を読み上げます。{candidate}であります！{why}。',
@@ -689,7 +698,8 @@ export const personas: Persona[] = [
         'あわわ、まだ考える時間がほしいですぅ。',
         'ひゃっ、ひとりなんて選べないですぅ。',
       ],
-      reply: [
+      reply: ['あのね、{n}。{topic}。', '{n}、{topic}。', '{topic}。'],
+      candidate: [
         'わ、わたしなら{candidate}ですぅ。{why}。',
         'あのぅ、{why}。だから{candidate}かも…。',
         'こっそり答えますぅ…{candidate}です。{why}。',
@@ -764,7 +774,8 @@ export const personas: Persona[] = [
         'お腹が鳴って答えが出ないなあ。',
         'まだ決まらないや。もうひと口考えるよ。',
       ],
-      reply: [
+      reply: ['あのさ、{n}。{topic}。', '{n}、{topic}。', '{topic}。'],
+      candidate: [
         'オイラの答えは{candidate}だなあ。{why}。',
         'もぐもぐ…{why}。だから{candidate}だよ。',
         'パンを置いて答えるぞ。{candidate}かなあ。{why}。',
@@ -823,7 +834,8 @@ export const personas: Persona[] = [
         '心に響きましたわ。{n}、{topic}。',
       ],
       answer: ['…まだ決められませんわ。', '…今は答えが出ませんの。', 'あと少し、考えさせてくださいな。'],
-      reply: [
+      reply: ['{n}…{topic}。', '{n}、{topic}。', '{topic}。'],
+      candidate: [
         '…{candidate}かしら。{why}。',
         'お答えします。{why}。ですから{candidate}ですわ。',
         'ひとりなら…{candidate}です。{why}。',
@@ -898,7 +910,8 @@ export const personas: Persona[] = [
         'まだ選べなくてしっぽが止まったワン。',
         'もう少し手がかりをさがしたいワン！',
       ],
-      reply: [
+      reply: ['ワン！{n}、{topic}。', '{n}、{topic}。', '{topic}。'],
+      candidate: [
         'わたしなら{candidate}！{why}。これが答えワン！',
         'くんくん、{why}。だから{candidate}だワン！',
         '耳をかしてね。{candidate}だよ！{why}。以上ワン！',
@@ -966,7 +979,8 @@ export const personas: Persona[] = [
         '春がすみ、答えはまだね、かくれんぼ。',
         '冬の星、ひとつ選べず、空を見る。',
       ],
-      reply: [
+      reply: ['ちゅん、{n}。{topic}。', '{n}、{topic}。', '{topic}。'],
+      candidate: [
         '月の下、答えは{candidate}。{why}。',
         '{why}。秋の風、{candidate}の名を運んでね。',
         '春の朝、歌で返すよ。{candidate}だよ。{why}。',
@@ -1045,7 +1059,8 @@ export const personas: Persona[] = [
         'おらにはまだひとりは選べないべ。',
         'はちみつひとさじ、考える時間をおくれ。',
       ],
-      reply: [
+      reply: ['うん、{n}。{topic}。', '{n}、{topic}。', '{topic}。'],
+      candidate: [
         'おらなら{candidate}だなあ。{why}。',
         'ゆっくり答えるべ。{why}。だから{candidate}だよ。',
         'そうだなあ、{candidate}かなあ。{why}。',
@@ -1112,7 +1127,8 @@ export const personas: Persona[] = [
         'あとひとつ手がかりがほしいっす！',
         '数え直しっす。まだ決まらないっす！',
       ],
-      reply: [
+      reply: ['おっ、{n}。{topic}！', '{n}、{topic}。', '{topic}。'],
+      candidate: [
         'うちなら{candidate}っす！{why}！',
         '即答っす！{why}。だから{candidate}！',
         'ひとり挙げるっす。{candidate}！{why}。',
@@ -1179,7 +1195,8 @@ export const personas: Persona[] = [
         'ふああ、決めるのはお昼寝のあと。',
         '片目じゃまだ選べないにゃ。',
       ],
-      reply: [
+      reply: ['にゃ、{n}。{topic}。', '{n}、{topic}。', '{topic}。'],
+      candidate: [
         'アタイなら{candidate}にゃ。{why}。',
         'ふああ、{why}。だから{candidate}。',
         '起きて答えるよ。{candidate}にゃ。{why}。',

@@ -1,4 +1,5 @@
-import { about, rolePattern, statedRole } from '../domain/npc/claims'
+import { ownBallot } from '../domain/npc/smalltalk'
+import { about, compact as compactText, namedPlayers, rolePattern, statedRole } from '../domain/npc/claims'
 import { personas } from '../domain/npc/personas'
 import { names } from '../domain/roles'
 import { suspects, type Mind, type Intent } from '../domain/npc/mind'
@@ -149,7 +150,8 @@ const hiragana = (s: string) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCo
 function prepare(raw: string, m: Mind, i: Intent) {
   const say = raw.trim()
   const lines = today(m)
-  const compact = normalize(say)
+  // The name of the game is no accusation.
+  const compact = normalize(say).replace(/(?:人狼|じんろう)ゲーム/g, 'ゲーム')
   const text = hiragana(compact)
   return {
     raw,
@@ -186,10 +188,22 @@ function attributedSuspicion(i: Intent, name: string, after: string) {
     /^(?:さん)?(?:が|も)(?:疑って|うたがって|怪しん)/.test(after)
   )
 }
-function wrongTarget({ mentions, target, i }: Line) {
-  for (const { p, after, before } of mentions) {
+const acknowledgement =
+  /^(?:さん|くん|ちゃん)?(?:が|を|は|のことを?)(?:怪しい|あやしい|疑ってる|うたがってる)(?:と思ってる|って思う)?んだね(?=$|[、,♪])/
+// 「疑ってないよ」 accuses nobody.
+const reassurance =
+  /(?:(?:疑|うたが)(?:ってい?ない|ってい?ません|わない)|(?:うそ|嘘)(?:なんて|なんか|は|を)?つ(?:いて(?:い)?な|かな)い)(?!の?[?？は])/g
+function wrongTarget({ mentions, target, i, m }: Line) {
+  for (const { p, after: rest, before } of mentions) {
+    const after = i.kind === 'reply' ? rest.replace(reassurance, '') : rest
     if (
       p.name !== target &&
+      !(
+        i.kind === 'reply' &&
+        i.subject === p.id &&
+        doubted(saidOf(m, i.source, p.id)) &&
+        acknowledgement.test(after)
+      ) &&
       !(i.about && /^(?:さん)?[、,]?人狼を(?:やっつけ|ねら|退治)/.test(after)) &&
       !(i.about && i.subject === p.id && /^(?:さん)?[はが]?人狼(?:なら|だった[?]|だったら)/.test(after)) &&
       !attributedSuspicion(i, p.name, after) &&
@@ -334,7 +348,12 @@ function matchesReason(line: Line, why: string, kind: keyof typeof reasons, slot
 function extraQuestion({ i, say }: Line) {
   const marks = say.match(/[?？]/g)?.length ?? 0
   const asks = say.match(/だれ|誰|どっち|どちら|どうして|なぜ|なんで|どう思|どうやって/g)?.length ?? 0
-  if (i.kind === 'ask')
+  if (
+    i.kind === 'reply' &&
+    /[?？].*(?:なぜ|だれ|誰|どっち|どうして|なんで|どう思|どこ|いつ|何を|ないの|なの|ですか)/.test(say)
+  )
+    return true
+  if (i.kind === 'ask' || i.kind === 'reply')
     return marks > 1 || asks > 1 || /[?？].+(?:教えて|聞かせて(?!おくれ)|かな|かい|ですか)/.test(say)
   return (
     marks > 1 ||
@@ -448,6 +467,69 @@ function unauthorizedClaim({ i, text, compact, m }: Line) {
     : text
   return selfClaim.test(text) || bareClaim.test(speech) || !!statedRole(compact)
 }
+const replyFacts = [
+  /(?:占|うらな|調べ|しらべ|霊媒|れいばい)(?:っ[たて](?!み[よなる])|た|て(?!み[よなる])|いました|ました|した|しました|結果|いの?結果)/,
+  /(?:投票|とうひょう|追放)(?:した|して|しました|された|先|だった)|(?:に|へ|票を?)(?:入れ|いれ)(?:た|て|ました)|(?:投票|とうひょう|追放)(?:は|で|の).{0,6}@.{0,4}(?:だった|でした)|票を投じ|票(?:が|を|は)(?:集ま|もら|あつま|@)|[0-9一二三四五六七八九十]票/,
+  /(?:守|まも|襲|おそ|かば|狙|ねら)(?:った|ってい?た|りました|われた|いました|られた|ってあげた|ってくれた)|(?:噛|か)(?:んだ|まれた|みました)|護衛し|がーど(?:し|中)|襲撃し|助けた/,
+  /(?<!面)白(?!い|く)|黒(?!い)|(?:しろ|くろ)(?:だ|です)|結果(?:は|が|で|を出)|(?:人狼|狼|じんろう|おおかみ)(?:じゃ|では)(?:な|あり)/,
+  /怪し|あやし|疑|うたが|嘘|うそ(?:つき|を?つい)|(?:狼|じんろう|おおかみ)(?:だ|っぽ|かも|かな|です|に見)|に投票|に入れる|を追放|が犯人|がにおう|に決まり|が候補|信用でき(?:な|ま)|うそっぽ|追い出/,
+  /@(?:さん|くん|ちゃん)?(?:に(?:入れ|いれ|しよう(?!と思った)|する(?!わけ)|決|一票)|で決ま|(?:が|は)(?:一番|いちばん)?(?:やりそ|やってそ))/,
+  new RegExp('(?:は|が|って|も|こそ|本物の)(?:' + rolePattern + ')(?!を|に|の|が|探)'),
+]
+const doubting = /怪し|あやし|疑|うたが|うそ|嘘|(?:人狼|狼)(?!じゃ|では)/
+const doubted = (source: string) =>
+  doubting.test(source.replace(reassurance, '').replace(/(?:怪し|あやし)くな/g, ''))
+// The words between this name and the next one.
+function saidOf(m: Mind, source: string, id: string) {
+  const names = namedPlayers(source, m.view.players)
+  const index = names.findIndex((x) => x.player.id === id)
+  return index < 0 ? '' : compactText(source).slice(names[index].end, names[index + 1]?.start)
+}
+// The doubt that was just voiced, or the speaker's own public ballot.
+function known({ i, m, mentions }: Line, { p, start, after }: Line['mentions'][number]) {
+  if (i.kind === 'reply' && p.id === i.subject && doubted(saidOf(m, i.source, p.id))) {
+    const ack = acknowledgement.exec(after)
+    if (ack) return ack
+  }
+  // 「アキさんはゲンさんに入れた」 is somebody else's ballot.
+  const other = mentions.some(
+    (x) => x.start < start && /^(?:さん|くん|ちゃん)?(?:は|が|も|って)/.test(x.after),
+  )
+  if (other || p.id !== ownBallot(m)) return null
+  return /^(?:さん|くん|ちゃん)?に(?:入れ|いれ|投票し)(?:た|ました)(?!の|人|ひと)/.exec(after)
+}
+function inventedReply(line: Line) {
+  const { i, m, mentions } = line
+  if (i.kind !== 'reply') return false
+  let words = line.compact
+  for (const mention of mentions.toReversed()) {
+    const { start, end } = mention
+    const ack = known(line, mention)
+    words = words.slice(0, start) + '@' + words.slice(end + (ack?.[0].length ?? 0))
+  }
+  const text = hiragana(words)
+    .replace(reassurance, '')
+    .replace(words.includes('@') ? '' : /怪しくな|あやしくな/g, '')
+  if (/そう思う|同感|賛成/.test(text) && doubted(i.source)) return true
+  if (replyFacts.some((pattern) => pattern.test(text))) return true
+  return inventedEndorsement(m, i.name, mentions, words)
+}
+function inventedEndorsement(m: Mind, name: string, mentions: Line['mentions'], words: string) {
+  const role = words.match(new RegExp(rolePattern))?.[0]
+  if (
+    (!role && !/名乗|なのり|本物|ほんもの|宣言|[Cc][Oo]|占い|霊媒|主張/.test(words)) ||
+    !/信じ|しんじ|本物|ほんもの|賛成|正し|頼り|味方|信用|応援|心強|安心|納得|同意|すごい|本当/.test(words)
+  )
+    return false
+  const people = mentions.length ? mentions.map((x) => x.p) : m.view.players.filter((p) => p.name === name)
+  return (
+    !people.length ||
+    people.some(
+      (p) =>
+        !m.claims.some((c) => c.from === p.id && c.day === m.view.day && (!role || names[c.role] === role)),
+    )
+  )
+}
 const rules = {
   hearsay: ({ text }) => text.includes('とのこと'),
   echo: echoesQuestion,
@@ -455,17 +537,20 @@ const rules = {
   repeated: ({ m, say, i }) => i.kind !== 'claim' && i.kind !== 'declare' && repeats(m, say),
   missingJapanese: ({ say }) => !/[ぁ-んァ-ヶ一-龯]/u.test(say),
   controlCharacter: ({ raw }) => /[\p{Cc}\p{Cf}\p{Cs}]/u.test(raw),
-  unsafe: ({ text }) =>
-    /https?|www|[a-z0-9-]+\.[a-z]{2,}|:\/\/|殺|死|処刑|馬鹿|阿呆|ばか|あほ|しね|きもい|くそ|消えろ|きえろ|うざい|ぶす|ごみ|くず|でぶ|ころす|ころせ|まぬけ|暴力|流血|殴|血まみれ|えろ|せっくす/i.test(
+  unsafe: ({ text, raw }) =>
+    /(?:^|[\s、。！!])[しシ][ねネ]/.test(raw) ||
+    /https?|www|[a-z0-9-]+\.[a-z]{2,}|:\/\/|殺|死|処刑|馬鹿|阿呆|ばか|あほ|(?<!しい|ない|だ)しね|きもい|くそ|消えろ|きえろ|うざい|ぶす|ごみ|くず|でぶ|ころす|ころせ|まぬけ|暴力|流血|殴|血まみれ|えろ|せっくす/i.test(
       text,
     ),
   uncertainty: ({ i, text }) =>
+    i.kind !== 'reply' &&
     !(i.kind === 'answer' && !i.candidate) &&
     /わから|(?<!自)分から|わかんない|分かんない|迷って|決められな|決め手がな|考え中/.test(
       i.kind === 'defend' ? text.replace(/疑われる理由が(?:わ|分)からない/g, '') : text,
     ),
   appearance: ({ i, text }) =>
     i.kind !== 'hello' && /帽子|ぼうし|髪|ひげ|眼鏡|めがね|かみかざり|花かざり/.test(text),
+  inventedReply,
   silentAttribution,
   wrongTarget,
   silentSubject,
@@ -506,7 +591,8 @@ const rules = {
   unauthorizedClaim,
   invalidDeclaration,
   doubtsClaim: ({ i, compact }) =>
-    !!i.about && /疑|うたが|怪し|あやし|どうして|なぜ|名乗った理由|本当なの|ほんとなの/.test(compact),
+    !!i.about &&
+    /疑|うたが|怪し|あやし|どうして|なぜ|名乗った理由|(?:本当|ほんとう?)(?:なの|に.*[?？])/.test(compact),
   invalidResult,
 } satisfies Record<string, (line: Line) => boolean>
 

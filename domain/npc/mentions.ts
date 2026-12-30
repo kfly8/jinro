@@ -1,5 +1,6 @@
 import type { Mind, Told, Turn } from './mind'
 import type { Game } from '../game'
+import { namedPlayers, rolePattern } from './claims'
 import { today, opinion } from './conversation'
 export function latestMention(m: Mind, lines = today(m)) {
   const v = m.view
@@ -7,7 +8,28 @@ export function latestMention(m: Mind, lines = today(m)) {
   return lines.findLast((e) => e.kind === 'chat' && e.from !== self.id && e.text.includes(self.name))
 }
 
-export function directQuestion(
+const suspicion =
+  /あやし|怪し|疑|うたが|人狼|じんろう|おおかみ|狼|投票|とうひょう|票|入れ|いれ|追放|吊|うそ|嘘/
+// 「人狼と村人、どっち？」 asks about a role.
+const eitherRole = new RegExp(`(?:${rolePattern})(?:と|か|、)+(?:${rolePattern})`)
+// A claim answers these, so it may come instead of a reply.
+export function invitesClaim(text: string) {
+  return (
+    opinionQuestion(text) ||
+    /(?:占い師|うらないし|霊媒師).{0,3}(?:いる|いま|いな|どこ|だれ|誰|出て|名乗)/.test(text)
+  )
+}
+// Whom to suspect or vote for. Whom to trust is another question: its answer is no suspect.
+export function opinionQuestion(text: string) {
+  if (/信じ|しんじ|信用|信頼|味方/.test(text)) return false
+  if (/投票した(?!い|ら)|投票しました|入れた(?!い|ら)|いれた(?!い|ら)|票をもらった/.test(text)) return false
+  if (eitherRole.test(text)) return false
+  if (/(?:^|は|こと|さん|くん|ちゃん|[、,。!！?？\s])どう(?:思|おも)う/.test(text)) return true
+  if (/(?:怪しい|あやしい)(?:人|ひと|やつ|子)(?:って|は|、)?(?:いる|いない|いそう)/.test(text)) return true
+  return /(?:だれ|誰)(?!も)|どの人|どっち|どちら/.test(text) && suspicion.test(text)
+}
+
+export function namedQuestion(
   view: Pick<Mind['view'], 'players' | 'day' | 'log'>,
   id: string,
   lines = today({ view }),
@@ -22,14 +44,15 @@ export function directQuestion(
     (e) =>
       e.id > last &&
       e.kind === 'chat' &&
-      e.text.includes(self.name) &&
-      !view.players.some(
-        (p) =>
-          p.alive && p.isNpc && e.text.includes(p.name) && e.text.indexOf(p.name) < e.text.indexOf(self.name),
-      ) &&
-      /[?？]|どう思う|教えて|なぜ|どうして/.test(e.text) &&
+      (opinionQuestion(e.text) || /[?？]|教えて|なぜ|どうして|なんで/.test(e.text)) &&
+      namedPlayers(e.text, view.players).find((x) => x.player.alive && x.player.isNpc)?.player.id === id &&
       view.players.some((p) => p.id === e.from && p.alive && !p.isNpc),
   )
+}
+
+export function directQuestion(...args: Parameters<typeof namedQuestion>) {
+  const question = namedQuestion(...args)
+  return question && opinionQuestion(question.text) ? question : undefined
 }
 
 type PublicDay = Pick<Game, 'day' | 'log' | 'claims' | 'players'>
