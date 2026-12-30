@@ -42,9 +42,9 @@ function reading(m: Mind, self: Mind['view']['players'][number]) {
   const told = m.claims.filter((c) => c.from === id && c.result)
   if (told.some((c) => c.day === day || c.result?.playerId === result.id)) return
   if (m.counter || self.claim || overdue(m, result)) return result
-  if (day === 1 && !result.wolf) return
   const chance = readiness(m.traits)
-  if ((m.reportDraw ?? 1) < (result.wolf ? chance.wolf : chance.clear)) return result
+  if ((m.reportDraw ?? 1) < (result.wolf ? chance.wolf : day === 1 ? chance.opening : chance.clear))
+    return result
 }
 
 function owesResult(day: number, claims: PublicClaim[], p: Pick<GamePlayer, 'id' | 'role' | 'results'>) {

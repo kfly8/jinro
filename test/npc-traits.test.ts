@@ -489,3 +489,12 @@ it('remembers a counter when the rival adds a result', () => {
   expect(r.state.claims).toHaveLength(2)
   expect(intent(speaker(r), high, false)).toMatchObject({ kind: 'declare', role: 'seer' })
 })
+
+it('opens the first day with a harmless result as a real seer may, not only as a liar', () => {
+  const r = room('seer')
+  r.state.players[1].results = [{ day: 0, id: '2', wolf: false }]
+  r.reportDraws![1] = 0.3
+  expect(intent(speaker(r), zero, false)).toMatchObject({ kind: 'claim', wolf: false })
+  r.traits![1] = quiet
+  expect(intent(speaker(r), zero, false).kind).not.toBe('claim')
+})

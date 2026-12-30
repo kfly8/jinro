@@ -101,12 +101,14 @@ function planned({ told, state }: Session) {
   return !!last?.topic && last.line === state.log.at(-1)?.id
 }
 // An unprompted first claim must not turn into a counterclaim nobody drew.
-function overtaken({ pending, state, counters }: Session) {
+function overtaken({ pending, state, counters, traits }: Session) {
   const i = pending?.intent
-  if ((i?.kind !== 'claim' && i?.kind !== 'declare') || state.settings.roles[i.role] !== 1) return false
+  if (!traits || (i?.kind !== 'claim' && i?.kind !== 'declare') || state.settings.roles[i.role] !== 1)
+    return false
   const id = pending!.speaker
-  if (counters?.[id] || state.claims.some((c) => c.from === id)) return false
-  return state.claims.some((c) => c.role === i.role)
+  if (state.claims.some((c) => c.from === id)) return false
+  const rivals = new Set(state.claims.filter((c) => c.role === i.role).map((c) => c.from)).size
+  return rivals > (counters?.[id] ? 2 : 0)
 }
 // Never ask what has just been told, even as the answer to an earlier line.
 function dropQuestion(r: Session, id: string, c: Clock) {

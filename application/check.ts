@@ -600,7 +600,7 @@ const rules = {
   },
   borrowedReading: ({ m, i, compact, text }) =>
     i.kind === 'claim' &&
-    (/なら|だったら|ければ|すれば|としたら|もし|(?:別|ほか|他)の.{0,8}(?:によると|では|が言)/.test(text) ||
+    (/なら|だったら|ければ|すれば|としたら|もし|(?:別|ほか|他)の(?:占|霊|人|ひと|み)/.test(text) ||
       namedPlayers(compact, m.view.players).some(({ player }) => player.name !== i.name)),
   invalidResult,
 } satisfies Record<string, (line: Line) => boolean>

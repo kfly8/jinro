@@ -12,8 +12,9 @@ export type Traits = {
 export const rates = {
   axis: 0.5,
   careless: 0.2,
-  outgoing: { counter: 0.81, clear: 0.75, wolf: 1 },
-  cautious: { counter: 0.13, clear: 0.15, wolf: 1 },
+  // `opening`: a harmless first-day result, or every such result would come from a liar.
+  outgoing: { counter: 0.72, opening: 0.45, clear: 0.75, wolf: 1 },
+  cautious: { counter: 0.13, opening: 0.1, clear: 0.15, wolf: 1 },
   // A liar answers a rival: with the role already planned, or on the spot.
   rival: { planned: 0.85, bold: { werewolf: 0.22, madman: 0.4 }, honest: { werewolf: 0.04, madman: 0.15 } },
   bold: { werewolf: 0.22, madman: 0.72, villager: 0.11 },
