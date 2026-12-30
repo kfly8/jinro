@@ -228,14 +228,30 @@ export function Village({ preview }: { preview: boolean }) {
         </div>
         <Roster view={view()} send={send} />
         <Ending view={view()} send={send} />
-        <footer>
-          <button onClick={() => openDialog('leave')}>部屋を出る</button>
-        </footer>
+        {view()?.phase === 'ended' && (
+          <footer>
+            <button onClick={() => openDialog('leave')}>部屋を出る</button>
+          </footer>
+        )}
+        <dialog id="menu" aria-label="メニュー">
+          <form method="dialog" className="row">
+            <h2>メニュー</h2>
+            <button>閉じる</button>
+          </form>
+          <button
+            onClick={() => {
+              closeDialog('menu')
+              openDialog('leave')
+            }}
+          >
+            部屋を出る
+          </button>
+        </dialog>
         <dialog id="leave" aria-label="部屋を出ますか？">
           <h2>部屋を出ますか？</h2>
-          <form method="dialog">
-            <button onClick={() => send({ type: 'leave' })}>部屋を出る</button>
+          <form method="dialog" className="row">
             <button>やめる</button>
+            <button onClick={() => send({ type: 'leave' })}>部屋を出る</button>
           </form>
         </dialog>
       </main>

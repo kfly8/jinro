@@ -125,11 +125,11 @@ function readings(phase: Phase, role: RoleId): RoomView['results'] {
   return []
 }
 
-function channels(phase: Phase, role: RoleId, left: boolean): RoomView['chat'] {
+function channels(phase: Phase, role: RoleId, left: boolean, first: boolean): RoomView['chat'] {
   if (phase === 'ended') return ['public']
   if (left) return ['ghosts']
   if (phase === 'day') return ['public']
-  if (phase === 'night' && role === 'werewolf') return ['wolves']
+  if (phase === 'night' && role === 'werewolf' && !first) return ['wolves']
   return []
 }
 
@@ -228,7 +228,7 @@ export function fixture(
     settings: { seats: 8, roles: preset(8), daySeconds: 180, firstNightSeer: true },
     settingsErrors: [],
     prompts: prompts(phase, role, players, first),
-    chat: channels(phase, role, left),
+    chat: channels(phase, role, left, first),
     log: history(phase),
     ai: 'on',
     lastVote: lastVote(phase, players),
