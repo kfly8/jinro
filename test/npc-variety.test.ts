@@ -400,6 +400,7 @@ it.each([
   ['votedMe', 'ゲンさんがぼくに投票した。ありがとう'],
   ['gut', 'ゲンさん、ただの勘だよ'],
   ['gut', 'ゲンさんが笑ったから怪しい。勘だよ'],
+  ['gut', 'ゲンさんが怪しい。さっきこっそり逃げたよ。ただの勘だけど'],
 ] as [ReasonKind, string][])('rejects a changed %s fact: %s', (kind, say) => {
   expect(rejection(say, village(), suspect('ゲン', kind))).toBeTruthy()
 })
@@ -409,6 +410,15 @@ it.each([
   [suspect('モカ', 'votedMe'), 'ぼくは昨日モカさんへ投票した'],
   [suspect('モカ', 'gut'), 'モカさんが気になるのう。勘じゃが、しっぽのゆれが妙に見えたわい。'],
   [switched, 'まめさん、ゲンさんからアオさんに変えたのはなぜ？'],
+  [ask('vote', questionLines.vote('ゲン')[0], 'こむぎ'), 'ゲンさん、こむぎさんに投票したのはどうして？'],
+  [
+    { kind: 'conclude', name: 'ゲン', why: '1日目に自分に入れられた' },
+    'ゲンさんがきのうぼくに投票したのが気になる',
+  ],
+  [
+    { kind: 'react', name: 'まめ', source: '', topic: fill(reactions.changed.lines[0], 'ゲンさん') },
+    'ゲンさんに投票した時から考えは変わってないね',
+  ],
   [
     { kind: 'react', name: 'まめ', source: '', topic: fill(reactions.agrees.lines[0], 'ゲンさん') },
     'まめさん、票にも注目。ゲンさんの結果と同じじゃない',
@@ -428,6 +438,10 @@ it.each([
     'ゲンさんは白だよ。まだ早い。候補はモカさん。アオさんの占いで人狼と出た。',
   ],
   [objection, 'ゲンさんは占い師だから、まだ早いよ'],
+  [
+    { ...objection, candidate: 'モカ', why: example('namedWolf', 0) },
+    'ゲンさんはきっと占い師だよ。まだ早い。候補はモカさん。アオさんの占いで人狼と出た。',
+  ],
 ] as [Intent, string][])('rejects a reversal of %j: %s', (i, say) => {
   expect(rejection(say, village(), i)).toBeTruthy()
 })
@@ -437,6 +451,7 @@ it.each([
   'ぼくは人狼かも',
   'ぼくは怪しいかも',
   'ぼくに投票していいよ',
+  'ぼくに投票してね',
 ])('rejects a concession: %s', (say) => {
   expect(rejection(say, village(), { kind: 'defend' })).toBeTruthy()
 })
@@ -457,6 +472,21 @@ it.each([
     'ホッホウ、票が集まったら、みんなの理由を見比べてみるのだ。',
   ],
   [{ kind: 'defend' }, '疑われる理由がわからないワン'],
+  [{ kind: 'defend' }, 'ぼくに投票しているのは、まめさんだけだよ。ちがうよ'],
+  [
+    ask('switch', questionLines.switch('ソラ', 'ゲン')[0], 'まめ'),
+    'まめさん、ぼくからゲンさんに変えたのはなぜ？',
+  ],
+  [
+    ask('vote', questionLines.vote('ソラ')[0], 'こむぎ'),
+    'こむぎさん、きのうわしに入れたのはどうしてかのう？',
+  ],
+  [ask('vote', questionLines.vote('ゲン')[0], 'こむぎ'), 'こむぎさん、ゲンさんに投票したのはどうして？'],
+  [suspect('モカ', 'result'), 'モカさんの占いの結果が気になるだべ。'],
+  [
+    { kind: 'react', name: 'まめ', source: '', topic: fill(reactions.listen.lines[1], 'ゲンさん') },
+    'ふぉっふぉ、ゲンさんに票が集まったら、そのわけを聞いてみようかのう。',
+  ],
   [suspect('ゲン', 'namedMismatch'), 'ゲンさんは言ったのと違ってアオさんへ投票した'],
   [suspect('ゲン', 'votedMe'), 'ゲンさんがぼくへ投票した'],
   [{ ...objection, why: example('seerClear', 0) }, 'ゲンさんは占い師に人狼じゃないと言われた。まだ早いよ'],
@@ -488,4 +518,11 @@ it('allows a new claim even when its wording repeats', () => {
   const say = '占い師だよ。ゲンさんは人狼だったよ。'
   chat(m, '0', say, 2)
   expect(rejection(say, m, { kind: 'claim', name: 'ゲン', role: 'seer', wolf: true })).toBeUndefined()
+})
+it('keeps the announced role in a later report', () => {
+  const m = village()
+  m.claims = [{ from: '0', day: 2, role: 'seer' }]
+  const i: Intent = { kind: 'claim', role: 'seer', name: 'ゲン', wolf: true }
+  expect(rejection('占いによるとゲンさんは人狼だったよ', m, i)).toBeUndefined()
+  expect(rejection('ぼくは霊媒師だよ。占いによるとゲンさんは人狼だったよ', m, i)).toBe('invalidResult')
 })

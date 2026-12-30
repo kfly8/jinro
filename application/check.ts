@@ -140,6 +140,7 @@ function* mentions(m: Mind, compact: string) {
     start = end - 1
   }
 }
+const literal = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 function normalize(value: string) {
   return value.normalize('NFKC').replace(/\s/g, '')
 }
@@ -225,14 +226,24 @@ function requiredNames(line: Line, content: string) {
   const expected = [...mentions(line.m, normalize(content))]
   return expected.every(({ p, after }) => !after.startsWith('さん') || refersTo(line, p.name))
 }
-function switchOrder(line: Line, content: string) {
-  const [from, to] = [...mentions(line.m, normalize(content))]
-  return line.mentions.some(
-    (x, index) =>
-      x.p.id === from?.p.id &&
-      x.after.startsWith('さんから') &&
-      line.mentions.slice(index + 1).some((y) => y.p.id === to?.p.id && /^さん[にへ]/.test(y.after)),
-  )
+// Who changed from whom to whom, or voted for whom, is part of the question.
+function rolesSwapped(line: Line, content: string) {
+  const { i, m, compact } = line
+  if (i.kind !== 'ask') return false
+  if (i.topic === 'vote')
+    return line.mentions.some(
+      ({ p, after }) => p.name === i.name && /^さん[にへ].{0,4}(?:票|入れ)/.test(after),
+    )
+  if (i.topic !== 'switch') return false
+  const [from, to] = [...mentions(m, normalize(content))].map(({ p }) => p)
+  const place = (p: typeof from | undefined, particle: string) => {
+    if (!p) return -1
+    const named = compact.search(new RegExp(literal(normalize(p.name)) + 'さん' + particle))
+    if (named >= 0 || p.id !== m.view.you.id) return named
+    return compact.search(new RegExp('(?:' + firstPerson.source + ')' + particle))
+  }
+  const start = place(from, 'から')
+  return start < 0 || place(to, '[にへ]') < start
 }
 function incompleteQuestion(line: Line) {
   const { i, say } = line
@@ -240,7 +251,7 @@ function incompleteQuestion(line: Line) {
   if (i.name && !hasName(line, i.name)) return true
   if (!requiredNames(line, i.question) || changedFact(line, i.question)) return true
   if (negated(withoutNames(line))) return true
-  if (i.topic === 'switch' && !switchOrder(line, i.question)) return true
+  if (rolesSwapped(line, i.question)) return true
   if (!i.topic) return !say.includes(i.question)
   if (
     i.topic === 'claim' &&
@@ -308,7 +319,8 @@ function missingReason(line: Line) {
 function matchesReason(line: Line, why: string, kind: keyof typeof reasons, slot = '') {
   if (kind !== 'gut' && changedFact(line, why)) return false
   if (kind === 'votedMe' && wrongBallotDirection(line)) return false
-  if (/^(占い師|霊媒師)$/.test(slot) && !line.say.includes(slot)) return false
+  if (/^(占い師|霊媒師)$/.test(slot) && !line.say.includes(slot.slice(0, 2))) return false
+  if (slot.includes('日目') && /きのう|昨日|前回/.test(line.say)) return false
   const rule = reasons[kind]
   if (rule.slotPattern && !matchesSlot(line, rule.slotPattern, slot)) return false
   return conveys(rule, withoutNames(line))
@@ -334,8 +346,8 @@ function withoutNames({ mentions, compact }: Line) {
   return rest + compact.slice(cursor)
 }
 const observations = [
-  /票|入れた|流れ|見え|見た|見て|言っ|言う|言葉|話|発言|結果|占い|霊媒|きのう|昨日|前回/,
-  /黙|静か|行動|様子|顔|目|しっぽ|賛成|反対|意見|声|態度|動き|笑|うなず|返事|質問/,
+  /票|入れた|流れ|見え|見た|見て|言っ|言う|言葉|話|発言|結果|占い|霊媒|きのう|昨日|前回|さっき|ゆうべ|昨夜/,
+  /こっそり|逃げ|隠|黙|静か|行動|様子|顔|目|しっぽ|賛成|反対|意見|声|態度|動き|笑|うなず|返事|質問/,
   /さん(?:が|は|の)[^。!?、]{1,15}(?:から|ので|せい|ため)/,
 ]
 const choice =
@@ -354,7 +366,7 @@ function invalidResult({ m, i, say, text }: Line) {
   const start = say.indexOf(i.name)
   const known = m.claims.some((c) => c.from === m.view.you.id && c.role === i.role)
   const announced = known ? (i.role === 'seer' ? /占/ : /霊媒/).test(say) : say.includes(names[i.role])
-  if (start < 0 || !announced) return true
+  if (start < 0 || !announced || say.includes(names[i.role === 'seer' ? 'medium' : 'seer'])) return true
   const result = say
     .slice(start + i.name.length)
     .normalize('NFKC')
@@ -370,9 +382,11 @@ function invalidResult({ m, i, say, text }: Line) {
 const concessions = [
   /(?:疑|うたが|意見|あやし|怪し)[^。!]{0,10}(?:正しい|当たり|当たって|もっとも)/,
   /(?:人狼|怪しい|あやしい)かも|に決めた|(?:追放|投票)(?:したい|しよう|すべき|していい|だ(?:$|[。!]))/,
+  new RegExp('(?:' + firstPerson.source + ')[にへ](?:投票し|入れ)て(?!い|る|た|き)'),
 ]
 const roleOrResult = new RegExp('白|黒|' + roleWord)
-const aboutPlayer = /^(?:さん|くん|ちゃん)?(?:は|が|も|って)?[、,]?(?:実は|本物の)?/
+const aboutPlayer =
+  /^(?:さん|くん|ちゃん)?(?:は|が|も|って)?[、,]?(?:(?:実は|本物の|きっと|たぶん|絶対|もちろん)[、,]?)*/
 const directRole = new RegExp('^(?:' + roleOrResult.source + ')(?!に|の|が|と見|と名乗)')
 function unsupportedProtection(line: Line) {
   const { i, mentions } = line
