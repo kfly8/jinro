@@ -1,3 +1,4 @@
+import { reasonOf } from './reasons'
 import type { Choice } from '../game'
 import type { Random } from '../random'
 import { stance, suspects, type Mind, type Participant } from './mind'
@@ -14,7 +15,11 @@ export function chooseHunch(m: Mind, random: Random, facts = evidence(m)) {
 
 export function voteReason(m: Mind, facts: Facts, id: string) {
   const last = stance(m)
-  if (last?.target === id && last.why === gut && scores(facts)[id] - (last.scores?.[id] ?? 0) < 0.1)
+  if (
+    last?.target === id &&
+    (last.reasonKind ?? reasonOf(last.why)?.kind) === 'gut' &&
+    scores(facts)[id] - (last.scores?.[id] ?? 0) < 0.1
+  )
     return '勘で選んだ'
   if (m.claims.some((c) => c.from === m.view.you.id && c.result?.playerId === id && c.result.isWolf))
     return '占いで人狼と伝えたから'

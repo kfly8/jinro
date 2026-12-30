@@ -1,63 +1,50 @@
-import { personas } from '../domain/npc/personas'
+import { personas, type Persona } from '../domain/npc/personas'
 import { names } from '../domain/roles'
 import { pick, type Random } from '../domain/random'
-import type { Intent } from '../domain/npc/mind'
-import { gut } from '../domain/npc/strategy'
+import type { Intent, Mind } from '../domain/npc/mind'
+import { reasonOf } from '../domain/npc/reasons'
+import { previousLines, repeats } from './repetition'
 
-function fieldsFor(i: Intent, self: { name: string }) {
+type Speaker = { name: string; avatar: number }
+function fieldsFor(i: Intent, self: Speaker) {
   return {
     r: i.kind === 'claim' ? names[i.role] : '',
     me: self.name,
     n: 'name' in i ? (i.name ? i.name + 'さん' : 'みんな') : '',
     why: 'why' in i ? (i.why ?? '') : '',
+    candidate: 'candidate' in i && i.candidate ? i.candidate + 'さん' : '',
     question: i.kind === 'ask' ? i.question : '',
     topic: i.kind === 'react' ? i.topic : '',
   }
 }
-function rebuttal(i: Extract<Intent, { kind: 'object' | 'defend' }>, avatar: number) {
-  const [start, end] = [
-    ['', 'んだぞ！'],
-    ['ねえねえ、', 'んだよ！'],
-    ['ふむ、', 'のじゃ。'],
-    ['ホッホウ、', 'のだ。'],
-    ['……', '。'],
-    ['', 'んだよ♪'],
-    ['クスクス、', 'よ。'],
-    ['あらあら、', 'よ。'],
-    ['', 'のであります！'],
-    ['あわわ、', 'んですぅ。'],
-    ['', 'んだなあ。'],
-    ['…', 'んですわ。'],
-    ['', 'んだワン。'],
-    ['月の夜、', '。'],
-    ['おら、', 'んだべ。'],
-    ['うち、', 'っす！'],
-    ['アタイ、', 'にゃ。'],
-  ][avatar]
-  if (i.kind === 'defend') return start + '人狼じゃない。' + i.why + end
-  const extra = i.why ? (i.candidate ? i.candidate + 'さんは' : '') + i.why + '。' : ''
-  const line = start + i.name + 'さんに決めるのはまだ早い' + end + extra
-  return [...line].length <= 60 ? line : i.name + 'さんはまだ早い。' + extra
+function templates(i: Intent, built: Persona['built']) {
+  if (i.kind === 'claim') return [i.wolf ? built.wolf : built.clear]
+  if (i.kind === 'defend' && i.why) return built.justify
+  if (i.kind === 'answer' && i.candidate) return built.reply
+  if (i.kind === 'conclude' && i.confirm) return built.vote
+  if (i.kind === 'conclude' && (i.reasonKind ?? reasonOf(i.why)?.kind) === 'gut') return built.hunch
+  return built[i.kind]
 }
-
-function shorten(i: Intent, say: string, name: string) {
-  if ([...say].length <= 60) return say
-  if (i.kind === 'ask') return name + '、' + i.question
-  if (i.kind === 'react') return name + '、' + i.topic + '。'
-  return say
-}
-
-export function fallback(i: Intent, self: { name: string; avatar: number }, random: Random) {
-  if (i.kind === 'object' || (i.kind === 'defend' && i.why)) return rebuttal(i, self.avatar)
-  const built = personas[self.avatar].built
-  if (i.kind === 'answer' && i.candidate && i.why)
-    return fallback({ kind: 'conclude', name: i.candidate, why: i.why }, self, random)
-  if (i.kind === 'conclude' && i.confirm)
-    return personas[self.avatar].vote.replace('{why}', i.why).replace('{n}', () => i.name + 'さん')
-  if (i.kind === 'conclude' && i.why === gut)
-    return personas[self.avatar].hunch.replace('{n}', () => i.name + 'さん')
-  const line = i.kind === 'claim' ? (i.wolf ? built.wolf : built.clear) : pick(built[i.kind], random)
+export function builtLines(i: Intent, self: Speaker) {
   const fields: Record<string, string> = fieldsFor(i, self)
-  const say = line.replace(/\{(\w+)\}/g, (_, key) => fields[key])
-  return shorten(i, say, fields.n)
+  if (i.kind === 'object' && i.why)
+    fields.extra = (fields.candidate ? '候補は' + fields.candidate + '。' : '') + fields.why + '。'
+  else fields.extra = ''
+  return templates(i, personas[self.avatar].built).map((line) => {
+    const say = line.replace(/\{(\w+)\}/g, (_, key) => fields[key])
+    if ([...say].length <= 60) return say
+    if (i.kind === 'ask') return fields.n + '、' + i.question
+    if (i.kind === 'react') return fields.n + '、' + i.topic + '。'
+    if (i.kind === 'object') return fields.n + 'はまだ。' + fields.extra
+    return say
+  })
+}
+export function fallback(i: Intent, self: Speaker, random: Random, m?: Mind) {
+  const options = builtLines(i, self)
+  if (!m) return pick(options, random)
+  const fresh = options.filter((say) => !repeats(m, say))
+  if (fresh.length) return pick(fresh, random)
+  const previous = previousLines(m)
+  const unused = options.filter((say) => !previous.includes(say))
+  return pick(unused.length ? unused : options, random)
 }

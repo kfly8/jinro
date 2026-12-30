@@ -29,6 +29,7 @@ export interface Session {
   hints: Record<string, string>
   counts: Record<string, number>
   votes?: NonNullable<State['lastVote']>[]
+  voteWordings?: string[]
   reasons?: Record<string, string>
   turns?: Turn[]
   asked?: string[]

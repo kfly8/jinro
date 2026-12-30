@@ -211,6 +211,7 @@ it('discounts only earlier talk and readings, preserving contradictions and priv
   )
   expect(evidence(m).get('2')).toContainEqual({
     weight: 2,
+    kind: 'conflict',
     reason: '同じ人にちがう結果を出した',
     public: true,
   })
@@ -253,7 +254,7 @@ it('uses only public reports and deliberate ballots for favourable facts', () =>
   m.votes[0].votes[0].random = true
   expect(favourable(m, '2')).toBeUndefined()
   m.claims.push({ from: '3', day: 2, role: 'seer', result: { playerId: '2', isWolf: false } })
-  expect(favourable(m, '2')).toContain('占い師')
+  expect(favourable(m, '2')).toBe('ゲンさんの占いで人狼じゃないと出た')
 })
 
 it('objects to a pile-on with a different grounded candidate and records the weak defence', () => {
@@ -276,7 +277,7 @@ it('objects to a pile-on with a different grounded candidate and records the wea
     kind: 'object',
     name: 'こむぎ',
     candidate: 'まめ',
-    why: '話し合いで疑われている',
+    why: 'こむぎさんも疑っている',
   })
   complete(r, clock)
   expect(r.defences?.at(-1)).toMatchObject({ id: '2', objection: true, convinced: ['0', '3', '4'] })
@@ -438,7 +439,7 @@ it.each(['human', 'NPC'])(
     const reading = (target: string) =>
       evidence(m)
         .get(target)!
-        .find((e) => e.reason === '占い師に人狼と言われた')!.weight
+        .find((e) => e.kind === 'namedWolf')!.weight
     expect(reading(id)).toBeCloseTo(0.95 * 0.6)
     expect(reading('1')).toBeCloseTo(0.95)
     if (kind === 'human') {
