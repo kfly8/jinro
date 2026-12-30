@@ -28,7 +28,7 @@ export function prompts(s: State, p: Player): ActionPrompt[] {
   return p.unseen && wanted.length ? [{ type: 'confirmRole' }] : wanted
 }
 export function channels(s: State, p: Player): RoomView['chat'] {
-  if (p.unseen && p.alive && s.phase !== 'ended') return []
+  if (p.unseen && p.alive) return []
   return chatChannels(s, p)
 }
 export function project(s: State, id: string, now: number): RoomView {

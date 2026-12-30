@@ -1348,6 +1348,10 @@ body:not([data-light='night']) .game .howl {
 .votes {
   margin: 0;
 }
+.votes h2 {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 .votes summary {
   padding-inline: 12px;
 }
@@ -1439,6 +1443,10 @@ body:not([data-light='night']) .game .howl {
 [data-phase='ended'] .play {
   grid-column: 1/-1;
   order: 4;
+}
+/* Only a record now, with the room the composer left. */
+[data-phase='ended'] .log {
+  max-height: 50dvh;
 }
 [data-phase='ended'] footer {
   order: 5;
