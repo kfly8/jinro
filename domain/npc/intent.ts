@@ -122,19 +122,27 @@ function opinionAnswer(context: Context, owed: Owed): Intent {
 }
 function respond(context: Context, owed: Owed): Intent {
   const { m, v, self, random } = context
-  if (opinionQuestion(owed.text)) return opinionAnswer(context, owed)
   const claim = m.claims.find((c) => c.from === owed.from && c.line === owed.line)
   const accused = claim?.result?.playerId === self.id && claim.result.isWolf
   if (accused || opinion(owed.text, self.name, v.players) > 0) {
     const why = favourable(m, self.id)
     return why ? { kind: 'defend', why } : { kind: 'defend' }
   }
-  // A due report may precede a reply once, using a regular line only.
-  if (m.available?.includes(self.id) && m.turns?.findLast((t) => !t.human)?.kind !== 'claim') {
-    const due = report(context)
-    if (due) return due
-  }
-  return claimResponse(context, owed, claim) ?? smalltalkReply(m, owed, random)
+  const response = declaration(context, owed, claim)
+  if (response) return response
+  if (opinionQuestion(owed.text)) return opinionAnswer(context, owed)
+  return smalltalkReply(m, owed, random, claim)
+}
+// A due report may precede a reply once, using a regular line only.
+function declaration(context: Context, owed: Owed, claim?: PublicClaim) {
+  const { m, self } = context
+  const mayReport = m.available?.includes(self.id) && m.turns?.findLast((t) => !t.human)?.kind !== 'claim'
+  return (
+    (mayReport ? report(context) : undefined) ??
+    claimResponse(context, owed, claim) ??
+    // A bluffer may do the same, so that the order is no proof of a real seer.
+    (mayReport && !claim ? bluff(context) : undefined)
+  )
 }
 function claimResponse(context: Context, owed: Owed, claim?: PublicClaim) {
   const { m, chat, closing, random } = context

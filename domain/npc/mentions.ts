@@ -8,15 +8,15 @@ export function latestMention(m: Mind, lines = today(m)) {
   return lines.findLast((e) => e.kind === 'chat' && e.from !== self.id && e.text.includes(self.name))
 }
 
+const suspicion =
+  /あやし|怪し|疑|うたが|人狼|じんろう|おおかみ|狼|投票|とうひょう|票|入れ|いれ|追放|吊|うそ|嘘/
+// Whom to suspect or vote for. Whom to trust is another question: its answer is no suspect.
 export function opinionQuestion(text: string) {
-  if (/どう思う|どうおもう|どっち|どちら/.test(text)) return true
+  if (/信じ|しんじ|信用|信頼|味方/.test(text)) return false
   if (/投票した|投票しました|入れた|いれた|票をもらった/.test(text)) return false
-  return (
-    /だれ|誰|どの人/.test(text) &&
-    /あやし|怪し|疑|うたが|人狼|じんろう|おおかみ|狼|投票|とうひょう|票|入れ|いれ|信じ|しんじ|信用|信頼|味方|追放/.test(
-      text,
-    )
-  )
+  if (/(?:^|は|こと|さん|くん|ちゃん|[、,。!！?？\s])どう(?:思|おも)う/.test(text)) return true
+  if (/(?:怪しい|あやしい)(?:人|ひと|やつ|子)(?:って|は|、)?(?:いる|いない|いそう)/.test(text)) return true
+  return /だれ|誰|どの人|どっち|どちら/.test(text) && suspicion.test(text)
 }
 
 export function namedQuestion(

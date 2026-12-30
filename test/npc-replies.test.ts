@@ -223,7 +223,10 @@ it('answers the last line from each person through the last half minute, within 
   )
 })
 
-const examples: Record<keyof typeof smalltalk, string[]> = {
+const examples: Record<Exclude<keyof typeof smalltalk, 'claim'>, string[]> = {
+  ballot: ['昨日だれに入れたの？', 'なんでゲンに入れたの？', 'ゲンはどうしてココに投票したの'],
+  believe: ['だれを信じる？', 'ムギさん、だれを信用してる？', 'だれが味方？'],
+  accused: ['おまえが人狼だろ', 'きみ、あやしいよ', 'あなた、うそついてるでしょ'],
   greeting: ['おはよう！', 'やっほー', 'こんにちは'],
   fear: ['こわいよー', 'ドキドキする', '怖いな'],
   role: ['ムギさん、占い師なの？', '役職を教えて', 'ムギは人狼？'],
@@ -238,7 +241,16 @@ const examples: Record<keyof typeof smalltalk, string[]> = {
   disagree: ['それはちがうと思う', '違うよ', '反対だよ'],
   why: ['えっ、どうして？', 'なぜ？', 'なんでそうなるの'],
   vote: ['ゲンさんに入れるね', 'ゲンに投票する', 'ゲンに一票'],
-  doubt: ['ゲンはうそをついてる気がする', 'ゲンが怪しい', 'ゲンを疑ってる'],
+  doubt: [
+    'ゲンは人狼？',
+    'ゲンがずっと笑ってるのがあやしい',
+    'ゲンはすごいあやしい',
+    'ゲンは静かだからあやしい',
+    'ゲンは信じられない',
+    'ゲンはうそをついてる気がする',
+    'ゲンが怪しい',
+    'ゲンを疑ってる',
+  ],
   trust: ['ゲンさんは人狼じゃないと思う', 'ゲンさんを信じる', 'ゲンは味方だよ'],
   night: ['昨日の夜、こわい音がしたよ', '足音がした', '夜に影を見たよ'],
   seer: ['占い師さんいる？', 'うらないしはいますか', '占い師はだれ？'],
@@ -246,10 +258,17 @@ const examples: Record<keyof typeof smalltalk, string[]> = {
   question: ['好きな色は？', '元気？', '遊びに行く?'],
   statement: ['今日は晴れだね', '楽しいね', 'やったー'],
 }
+const ballot = {
+  day: 1,
+  counts: {},
+  exiled: null,
+  votes: [{ from: 'm', to: 'g', random: false }],
+} as unknown as NonNullable<ReturnType<typeof mind>['view']['lastVote']>
 it.each(Object.entries(examples))('recognizes %s and rotates its wordings', (kind, samples) => {
   for (const text of samples) {
     const r = room()
     const m = mind(r, r.state.players[4], 1)
+    if (kind === 'ballot') m.view.lastVote = ballot
     m.turns = []
     for (let n = 0; n < 3; n++) {
       const i = smalltalkReply(m, { text, line: 1, from: 'h' }, zero)
@@ -262,6 +281,7 @@ it('checks every built-in wording and frame for all personas and roles', async (
   const r = room()
   const self = r.state.players[4]
   const m = mind(r, self, 1)
+  m.view.lastVote = ballot
   const variants = Object.values(examples).flatMap(([text]) =>
     [0, 0.4, 0.9].map((value) => smalltalkReply(m, { text, line: 1, from: 'h' }, () => value)),
   )
@@ -292,9 +312,11 @@ it('chooses the same duty, speaker and move under private role permutations', as
         }
         chat(r, line.replace('{a}', 'ムギ').replace('{b}', 'ゲン'))
         const j = begin(r, { now: 1, random: rng(seed) })!
-        return [j.m.view.you.id, j.i.kind, r.publish]
+        return { who: j.m.view.you.id + ' ' + r.publish, kind: j.i.kind }
       })
-      expect(new Set(choices.map((x) => x.join()))).toHaveLength(1)
+      expect(new Set(choices.map((x) => x.who))).toHaveLength(1)
+      // Only a claim, true or false, may take the place of the common reply.
+      expect(new Set(choices.map((x) => x.kind).filter((k) => k !== 'claim')).size).toBeLessThan(2)
     }),
   )
 })
@@ -321,6 +343,10 @@ it('gives the model freedom, never a fallback script or a hint', () => {
     'ゲンさんが怪しいんだね',
     'ひみつだよ、ふふっ',
     'まめさん、疑ってないよ。落ち着いてね',
+    '人狼ゲームは初めて？',
+    '怪しくないよ、信じて',
+    'いっしょに調べてみようよ',
+    '楽しいしね',
   ]) {
     expect(check(JSON.stringify({ say, suspect: 'ゲン' }), m, reply)).toEqual({ say, hint: undefined })
   }
@@ -344,6 +370,13 @@ it.each([
   'ぼくは村人だよ',
   'ばか',
   'ゲンを疑ってるよ',
+  'ゲンさんは信用できないなあ',
+  'ゲンさんに入れちゃおうかな',
+  'ゲンさんを追い出そうよ',
+  'ゲンさんで決まりかな',
+  'ゲンさんがうそっぽいよね',
+  'ぼくもそう思うよ',
+  '昨日の投票はゲンさんだったよ',
   'まめさんは疑ってないよ。ゲンが怪しいよ',
   'あ'.repeat(61),
 ])('refuses %s in a free reply', (say) => {
@@ -365,7 +398,7 @@ it('keeps an unrelated greeting owed when a report comes first', () => {
 })
 it('keeps a new question for the named speaker and excludes the previous speaker from ordinary draws', () => {
   const r = room()
-  chat(r, 'ゲンさん、だれを信じる？')
+  chat(r, 'ゲンさん、だれが怪しい？')
   expect(speak(r).i).toMatchObject({ kind: 'answer', candidate: expect.any(String) })
   chat(r, 'わかんないよ')
   expect(speak(r).m.view.you.id).not.toBe('g')
@@ -403,4 +436,48 @@ it('accepts support only for an actual public claim and rejects repeated free re
   expect(rejection('まめさんの騎士の名乗りを信じるよ', mind(r, self, 1), reply)).toBeTruthy()
   log(r.state, say, 'chat', self.id)
   expect(rejection(say, mind(r, self, 2), reply)).toBe('repeated')
+})
+
+it('acknowledges a doubt only when it was voiced, and tells only its own ballot', () => {
+  const r = room()
+  chat(r, reply.source)
+  const m = mind(r, r.state.players[4], 1)
+  const trusted = { ...reply, source: 'ムギさん、ゲンを信じてるよ' } as Intent
+  expect(rejection('ゲンさんが怪しいんだね', m, trusted)).toBeTruthy()
+  expect(rejection('ゲンさんに入れたよ', m, reply)).toBeTruthy()
+  m.view.lastVote = ballot
+  expect(rejection('ゲンさんに入れたよ', m, reply)).toBeUndefined()
+  expect(rejection('ココさんに入れたよ', m, reply)).toBeTruthy()
+})
+it.each([
+  ['ムギ、犬と猫どっち好き？', 'reply'],
+  ['ムギさん、占い師と騎士のどっち？', 'reply'],
+  ['このゲームどう思う？', 'reply'],
+  ['だれを信じる？', 'reply'],
+  ['ムギさんはどう思う？', 'answer'],
+  ['怪しい人いる？', 'answer'],
+  ['ゲンとココ、どっちが怪しい？', 'answer'],
+])('answers %s with %s', (text, kind) => {
+  const r = room()
+  chat(r, text)
+  expect(speak(r).i.kind).toBe(kind)
+})
+it('hears a name in kana with an honorific only', () => {
+  const r = room()
+  chat(r, 'むぎさん、元気？')
+  expect(speak(r).m.view.you.id).toBe('m')
+})
+it('never doubts a claim once nothing is left to ask, and drops a question just answered', () => {
+  const r = room()
+  chat(r, '占い師です')
+  const m = mind(r, r.state.players[4], 1)
+  const i = smalltalkReply(m, { text: '占い師です', line: 1, from: 'h' }, zero, r.state.claims.at(-1))
+  expect(i.wording).toBe('reply/claim/0')
+  expect(rejection('本当に占い師なの？', m, i)).toBeTruthy()
+  const j = begin(r, { now: 0, random: zero })!
+  expect(j.i).toMatchObject({ kind: 'ask', topic: 'reading' })
+  chat(r, 'ココを占ったよ。人狼じゃなかった', 100)
+  expect(r.pending).toBeUndefined()
+  expect(r.publish).toBeGreaterThanOrEqual(3100)
+  expect(speak(r, 3100).i).not.toMatchObject({ topic: 'reading' })
 })

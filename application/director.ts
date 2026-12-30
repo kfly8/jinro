@@ -28,7 +28,7 @@ export function apply(r: Session, cmd: Parameters<typeof step>[1], c: Clock) {
     humanLine(r, chat.id, chat.text, c, claims)
     interrupt(r, c)
   }
-  if (claim?.from) dropQuestion(r, claim.from)
+  if (claim?.from || claims.length || (chat && planned(r))) dropQuestion(r, claim?.from ?? chat!.id, c)
   if (old.serial !== s.serial) return enterPhase(r, old, c)
   if (cmd.type === 'message' && s.phase === 'day' && !r.pending && r.next === undefined) schedule(r, c)
 }
@@ -67,8 +67,12 @@ function chatClaims(r: Session, cmd: Parameters<typeof step>[1]) {
     previous: last?.text,
   })
 }
-function dropQuestion(r: Session, id: string) {
-  if (r.pending?.answered !== undefined) return
+function planned({ told, state }: Session) {
+  const last = told?.at(-1)
+  return !!last?.topic && last.line === state.log.at(-1)?.id
+}
+// Never ask what has just been told, even as the answer to an earlier line.
+function dropQuestion(r: Session, id: string, c: Clock) {
   const i = r.pending?.intent
   const reveal =
     i?.kind === 'react' && i.reactionKind === 'reveal' && r.state.claims.some((c) => c.role === 'seer')
@@ -77,7 +81,8 @@ function dropQuestion(r: Session, id: string) {
     (i?.kind === 'ask' && (!i.name || r.state.players.some((p) => p.id === id && p.name === i.name)))
   ) {
     r.pending = undefined
-    r.next = r.publish = undefined
+    r.publish = Math.max(r.publish ?? 0, c.now + 3000)
+    r.next = canSpeak(r) ? c.now : r.publish
   }
 }
 export function begin(r: Session, c: Clock) {

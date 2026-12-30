@@ -1,4 +1,4 @@
-import { namedPlayers, onlyOther } from '../domain/npc/claims'
+import { compact, namedPlayers, onlyOther } from '../domain/npc/claims'
 import { today } from '../domain/npc/conversation'
 import type { Owed } from '../domain/npc/mind'
 import { personas } from '../domain/npc/personas'
@@ -74,6 +74,10 @@ function readingSubject(r: Session, owed: Owed, called: Player) {
   if (ask?.topic !== 'reading' || ask.line >= owed.line || /[?？]/.test(owed.text)) return false
   if (r.state.claims.some((c) => c.from === owed.from && (c.line ?? 0) > ask.line)) return false
   const subject = onlyOther(owed.text, owed.from, r.state.players)
-  const tail = owed.text.slice(owed.text.indexOf(called.name) + called.name.length)
-  return subject === called.id && /^(?:さん|くん|ちゃん)?(?:だよ?|です|を占ったよ?)?[。！!]*$/.test(tail)
+  const end = namedPlayers(owed.text, [called])[0]?.end ?? 0
+  const tail = compact(owed.text).slice(end)
+  return (
+    subject === called.id &&
+    /^(?:さん|くん|ちゃん)?(?:だよ?|です|を占(?:ったよ?|いました))?[。！!]*$/.test(tail)
+  )
 }
