@@ -1,0 +1,297 @@
+import * as fc from 'fast-check'
+import { expect, it } from 'vitest'
+import { apply, begin, complete, mind, type Session } from '../application/director'
+import { lobby, seat } from '../application/state'
+import { enterPhase } from '../application/phases'
+import { fallback, prompt } from '../application/speech'
+import { rejection } from '../application/check'
+import { ROLE_IDS } from '../domain/game'
+import { denial, favourable, listeners } from '../domain/npc/defence'
+import { evidence, suspicion } from '../domain/npc/evidence'
+import { intent } from '../domain/npc/intent'
+import { freshAccuser } from '../domain/npc/mentions'
+import type { Intent, Mind } from '../domain/npc/mind'
+import { personas } from '../domain/npc/personas'
+import { decide, gut } from '../domain/npc/strategy'
+
+const zero = () => 0
+const clock = { now: 10, random: zero }
+function room(): Session {
+  const state = lobby('へや')
+  state.phase = 'day'
+  state.day = 1
+  state.endsAt = 120000
+  state.players = ['ソラ', 'まめ', 'こむぎ', 'ゲン', 'ココ'].map((name, i) => ({
+    ...seat(String(i), name, i, i !== 1 && i !== 2),
+    connected: true,
+    role: 'villager' as const,
+  }))
+  return { state, hints: {}, counts: {}, game: 'g' }
+}
+function say(r: Session, id: string, text: string, random = zero) {
+  apply(r, { type: 'message', id, message: { type: 'chat', channel: 'public', text } }, { ...clock, random })
+}
+function observer(r: Session) {
+  return mind(r, r.state.players[0], clock.now)
+}
+function ballot(m: Mind) {
+  m.view.prompts = [{ type: 'vote', candidates: ['1', '2', '3', '4'], chosen: null }]
+  return decide(m, zero)
+}
+
+it('recognizes personal denials and separates reasons from questions and third-party denials', () => {
+  const read = (text: string) => denial(text, ['ゲン'])
+  for (const text of ['ちがう！', '違うよ', 'ぼくじゃない', 'やってない', 'うそだ', '信じて'])
+    expect(read(text)).toBe('bare')
+  for (const text of [
+    '違うよ、だって見てた',
+    'やってない。票を見て',
+    '信じて。ゲンに聞いて',
+    'ちがう。理由がある',
+  ])
+    expect(read(text)).toBe('reason')
+  for (const text of [
+    '違うの？',
+    'ゲンは人狼じゃない',
+    'ゲンさんは、違うよ',
+    'ゲンを信じて',
+    '信じてる',
+    'あの子じゃない',
+  ])
+    expect(read(text)).toBeUndefined()
+})
+
+it('draws only twice under suspicion, survives JSON and resets each morning and rematch', () => {
+  const r = room()
+  say(r, '2', 'ちがうよ')
+  expect(r.defences ?? []).toHaveLength(0)
+  say(r, '1', 'こむぎは怪しい')
+  say(r, '2', 'ぼくじゃない', () => 0.46)
+  say(r, '2', 'ぼくじゃない。票を見て', () => 0.46)
+  say(r, '2', '信じて')
+  expect(r.defences?.map((d) => d.convinced)).toEqual([[], ['0', '3', '4']])
+  expect(observer(JSON.parse(JSON.stringify(r))).persuaded?.['2']).toBeDefined()
+  for (const phase of ['day', 'role'] as const) {
+    r.state.phase = phase
+    r.defences = [{ id: '2', line: 1, convinced: ['0'] }]
+    enterPhase(r, structuredClone(r.state), clock)
+    expect(r.defences).toEqual([])
+  }
+})
+
+it('discounts only earlier talk and readings, preserving contradictions and private certainty', () => {
+  const r = room()
+  say(r, '1', 'こむぎが怪しい')
+  say(r, '2', 'ちがうよ')
+  expect(suspicion(observer(r), '2')).toBeCloseTo(0.35 / 3)
+  say(r, '1', 'こむぎが怪しい')
+  const m = observer(r)
+  expect(suspicion(m, '2')).toBeCloseTo(0.35)
+  m.claims.push({ from: '1', role: 'seer', day: 1, line: 1, result: { playerId: '2', isWolf: true } })
+  expect(suspicion(m, '2')).toBeCloseTo(0.35 + 1.9 * 0.6)
+  m.claims[0].line = 99
+  expect(suspicion(m, '2')).toBeCloseTo(0.35 + 1.9)
+  m.results = [{ id: '2', day: 1, wolf: true }]
+  expect(suspicion(m, '2')).toBe(10)
+  m.view.you.role = 'werewolf'
+  m.view.players[2].role = 'werewolf'
+  expect(suspicion(m, '2')).toBe(-20)
+  m.claims.push(
+    ...[true, false].map((isWolf) => ({
+      from: '2',
+      role: 'seer' as const,
+      day: 1,
+      result: { playerId: '3', isWolf },
+    })),
+  )
+  expect(evidence(m).get('2')).toContainEqual({
+    weight: 2,
+    reason: '同じ人にちがう結果を出した',
+    public: true,
+  })
+})
+
+it('gives the accused the next turn even at the allowance, only once beyond it', () => {
+  const r = room()
+  r.counts['0'] = personas[0].lines
+  say(r, '1', 'ソラさんが怪しい')
+  expect(begin(r, clock)?.i).toEqual({ kind: 'defend' })
+  expect(r.pending?.speaker).toBe('0')
+  complete(r, clock)
+  expect(r.defences?.[0].id).toBe('0')
+  expect(observer(r).accuser).toBeUndefined()
+  say(r, '1', 'ソラが怪しい')
+  begin(r, clock)
+  expect(r.pending?.speaker).not.toBe('0')
+})
+
+it('needs two distinct NPCs since the reply and can cite their public hunch', () => {
+  const r = room()
+  r.turns = ['3', '3'].map((from, line) => ({ from, line: line + 1, kind: 'answer', target: '0', why: gut }))
+  expect(freshAccuser(r.state, '0', r.turns)).toBeUndefined()
+  r.turns[1].from = '4'
+  expect(intent(observer(r), zero, false)).toMatchObject({
+    kind: 'defend',
+    why: expect.stringContaining(gut),
+  })
+})
+
+it('uses only public reports and deliberate ballots for favourable facts', () => {
+  const m = observer(room())
+  m.results = [{ day: 1, id: '2', wolf: false }]
+  expect(favourable(m, '2')).toBeUndefined()
+  m.votes = [{ day: 1, round: 1, exiled: '1', votes: [{ from: '2', to: '1' }] }]
+  m.history = { 1: { said: { 2: '1' }, trusted: {}, missed: [] } }
+  expect(favourable(m, '2')).toContain('言った通り')
+  m.claims.push({ from: '4', day: 2, role: 'medium', result: { playerId: '1', isWolf: true } })
+  expect(favourable(m, '2')).toContain('霊媒師')
+  m.votes[0].votes[0].random = true
+  expect(favourable(m, '2')).toBeUndefined()
+  m.claims.push({ from: '3', day: 2, role: 'seer', result: { playerId: '2', isWolf: false } })
+  expect(favourable(m, '2')).toContain('占い師')
+})
+
+it('objects to a pile-on with a different grounded candidate and records the weak defence', () => {
+  const r = room()
+  r.turns = ['3', '4'].map((from, line) => ({
+    from,
+    line: line + 1,
+    kind: 'doubt',
+    target: '2',
+    name: 'こむぎ',
+  }))
+  say(r, '2', 'まめが怪しい')
+  r.preferred = '0'
+  const job = begin(r, clock)!
+  expect(job.i).toMatchObject({
+    kind: 'object',
+    name: 'こむぎ',
+    candidate: 'まめ',
+    why: '話し合いで疑われている',
+  })
+  complete(r, clock)
+  expect(r.defences?.at(-1)).toMatchObject({ id: '2', objection: true, convinced: ['0', '3', '4'] })
+  expect(r.history?.[1].said['0']).toBe('1')
+  const m = observer(r)
+  expect(ballot(m)).toBe('1')
+  m.turns!.find((t) => t.kind === 'object')!.name = 'ゲン'
+  expect(intent(m, zero, true).kind).not.toBe('object')
+  m.turns!.push({ kind: 'object', from: '4', line: 5, name: 'ソラ' })
+  m.turns!.find((t) => t.kind === 'object')!.from = '3'
+  expect(intent(m, zero, false).kind).not.toBe('object')
+  m.turns!.pop()
+  expect(intent(m, zero, false).kind).toBe('object')
+})
+
+it('uses the same daily preference for weak talk and voting, then reconsiders after a defence', () => {
+  const r = room()
+  r.hunches = { 0: '3' }
+  say(r, '1', 'こむぎが怪しい')
+  r.independent = ['0']
+  const independent = observer(r)
+  independent.closing = true
+  expect(intent(independent, zero, false)).toMatchObject({ kind: 'conclude', name: 'ゲン', why: gut })
+  expect(ballot(independent)).toBe('3')
+  r.independent = []
+  expect(ballot(observer(r))).toBe('2')
+  r.turns = [{ from: '0', kind: 'conclude', line: 1, target: '2' }]
+  say(r, '2', 'やってない。票を見て')
+  expect(ballot(observer(r))).toBe('3')
+  say(r, '1', 'こむぎが怪しい')
+  expect(ballot(observer(r))).toBe('2')
+})
+
+it('keeps a bare objection out of the ballot even when the previous stance named that player', () => {
+  const m = observer(room())
+  m.turns = [
+    { kind: 'doubt', from: '0', line: 1, target: '1' },
+    { kind: 'object', from: '0', line: 2, name: 'まめ' },
+  ]
+  expect(ballot(m)).not.toBe('1')
+})
+
+it('reduces previous ballot and mismatch clues but keeps new medium evidence', () => {
+  const m = observer(room())
+  m.view.day = 2
+  m.votes = [{ day: 1, round: 1, exiled: '0', votes: [{ from: '2', to: '0' }] }]
+  m.history = { 1: { said: { 2: '1' }, trusted: {}, missed: [] } }
+  m.persuaded = { '2': { raw: 10, line: 8 } }
+  expect(suspicion(m, '2')).toBeCloseTo((0.8 + 0.35) / 3)
+  m.claims.push({ day: 2, line: 11, from: '4', role: 'medium', result: { playerId: '0', isWolf: false } })
+  expect(suspicion(m, '2')).toBeCloseTo((0.8 + 0.35) / 3 + 0.22)
+})
+
+it('lets the owl favour ballots and the talkative girl favour chat', () => {
+  const r = room()
+  say(r, '1', 'こむぎが怪しい')
+  const m = observer(r)
+  m.view.day = 2
+  m.view.log.forEach((e) => (e.day = 2))
+  m.votes = [{ day: 1, round: 1, exiled: null, votes: [{ from: '3', to: '0' }] }]
+  function weights(avatar: number) {
+    m.view.players[0].avatar = avatar
+    return { talk: suspicion(m, '2'), vote: suspicion(m, '3') }
+  }
+  expect(weights(3).vote).toBeGreaterThan(weights(1).vote)
+  expect(weights(3).talk).toBeLessThan(weights(1).talk)
+})
+
+it('voices every rebuttal and rejects missing names and accusations against the protected player', () => {
+  const m = observer(room())
+  const name = (m.view.players[2].name = 'あ'.repeat(10))
+  const candidate = (m.view.players[1].name = 'い'.repeat(10))
+  const why = '霊媒師が人狼と言った人に投票した'
+  const object: Intent = { kind: 'object', name, candidate, why: '話し合いで疑われている' }
+  const lines: Intent[] = [
+    object,
+    { kind: 'object', name, why },
+    { kind: 'defend', why },
+    { kind: 'object', name },
+  ]
+  for (const [avatar] of personas.entries())
+    for (const i of lines) {
+      const line = fallback(i, { name: 'ソラ', avatar }, zero)
+      expect(rejection(line, m, i), line).toBeUndefined()
+      expect(prompt(m, i)[1].content).toContain(i.kind === 'defend' ? '否定' : '早い')
+    }
+  expect(rejection('まだ早いよ', m, { kind: 'object', name })).toBeTruthy()
+  expect(rejection(name + 'さんが怪しい。まだ早いけど', m, { kind: 'object', name })).toBeTruthy()
+  expect(
+    rejection(name + 'さんに決めるのは早い。ゲンさんが怪しい。', m, { kind: 'object', name }),
+  ).toBeTruthy()
+})
+
+it('keeps listeners and all public evidence independent of role assignments', async () => {
+  await fc.assert(
+    fc.property(
+      fc.array(fc.constantFrom(...ROLE_IDS), { minLength: 5, maxLength: 5 }),
+      fc.integer({ min: 0, max: personas.length - 1 }),
+      fc.integer({ min: 0, max: 99 }),
+      (roles, avatar, roll) => {
+        const r = room()
+        r.state.players[0].avatar = avatar
+        function run(s: Session) {
+          const random = () => roll / 100
+          say(s, '1', 'こむぎが怪しい')
+          say(s, '2', 'ちがうよ。理由がある', random)
+          s.state.claims.push({
+            from: '1',
+            day: 1,
+            role: 'seer',
+            line: 1,
+            result: { playerId: '2', isWolf: true },
+          })
+          const m = observer(s)
+          return {
+            defences: s.defences,
+            objects: listeners(s.state.players, 'object', random),
+            facts: [...evidence(m)].map(([id, items]) => [id, items.filter((e) => e.public)]),
+          }
+        }
+        const baseline = run(structuredClone(r))
+        r.state.players.forEach((p, i) => (p.role = roles[i]))
+        expect(run(r)).toEqual(baseline)
+      },
+    ),
+  )
+})

@@ -4,9 +4,10 @@ import { roomReply, consequence } from './reactions'
 import { discussion, late } from './conversation'
 import { directQuestion } from './mentions'
 import { stance, suspects, type Mind, type Intent } from './mind'
-import { evidence, publicReason, total } from './evidence'
+import { evidence, publicReason, total, scores } from './evidence'
 import { exposesPack } from './credibility'
-import { chooseHunch, gut } from './strategy'
+import { favourable } from './defence'
+import { chooseHunch, gut, keepsHunch } from './strategy'
 import { pick, type Random } from '../random'
 import type { PublicClaim, GamePlayer } from '../game'
 function owesResult(day: number, claims: PublicClaim[], p: Pick<GamePlayer, 'id' | 'role' | 'results'>) {
@@ -35,12 +36,14 @@ export function assess(m: Mind) {
       return { p, why: reported ? '占いで人狼と伝えたから' : publicReason(items), value: total(items) }
     })
     .sort((a, b) => b.value - a.value)
-  const top = ranked.find(
-    (t) =>
-      t.why &&
-      t.value > 0 &&
-      (chat.spoken.has(t.p.id) || !/言ったこと|質問に答えて|信じた人|名乗った|結果を出した/.test(t.why)),
-  )
+  const top = keepsHunch(m, others, facts)
+    ? undefined
+    : ranked.find(
+        (t) =>
+          t.why &&
+          t.value > 0 &&
+          (chat.spoken.has(t.p.id) || !/言ったこと|質問に答えて|信じた人|名乗った|結果を出した/.test(t.why)),
+      )
   const after = chat.lines.findLast((e) => e.from === self.id)?.id ?? 0
   const accusations = m.claims.filter((c) => c.result?.playerId === self.id && c.result.isWolf)
   const accusedBy = new Set(accusations.map((c) => c.from))
@@ -94,12 +97,20 @@ function answer(context: Context): Intent | undefined {
   }
 }
 function defend({ m, v, second, due, random, facts, chat }: Context): Intent | undefined {
-  if (m.accuser && !(second && due) && random() < 0.85) {
+  if (m.accuser && !(second && due)) {
     const speaker = v.players.find((p) => p.id === m.accuser && p.alive)
     const why = publicReason(facts.get(m.accuser))
-    return speaker && why && chat.spoken.has(speaker.id) && random() < 0.5
-      ? { kind: 'doubt', name: speaker.name, why }
-      : { kind: 'defend' }
+    if (
+      speaker &&
+      why &&
+      chat.spoken.has(speaker.id) &&
+      random() < 0.5 &&
+      m.claims.some((c) => c.from === m.accuser && c.result?.playerId === v.you.id && c.result.isWolf)
+    )
+      return { kind: 'doubt', name: speaker.name, why }
+    const last = m.turns?.findLast((t) => t.from === m.accuser && t.target === v.you.id)
+    const fact = favourable(m, v.you.id) ?? (last?.why === gut ? '相手の理由はただの勘だった' : '')
+    return fact ? { kind: 'defend', why: fact } : { kind: 'defend' }
   }
 }
 function report({ due, last, role, self, v, m }: Context): Intent | undefined {
@@ -194,9 +205,39 @@ function support({ ranked, accusedBy, m, v, chat }: Context): Intent | undefined
   if (ally && !m.turns?.some((t) => t.kind === 'support' && t.name === ally.p.name))
     return { kind: 'support', name: ally.p.name }
 }
+function pileOn({ m, v, chat }: Context, id: string) {
+  const voices = new Set(m.turns?.filter((t) => t.target === id).map((t) => t.from))
+  for (const [from, o] of chat.opinions.get(id) ?? []) if (o.value > 0) voices.add(from)
+  for (const c of m.claims)
+    if (c.day === v.day && c.result?.playerId === id && c.result.isWolf) voices.add(c.from)
+  return voices.size >= 2
+}
+function objection(context: Context): Intent | undefined {
+  const { m, self, chat, facts, top, random } = context
+  const previous = m.turns?.filter((t) => t.kind === 'object') ?? []
+  if (previous.length >= 2 || previous.some((t) => t.from === self.id)) return
+  const publicScores = scores(facts)
+  for (const p of chat.players) {
+    if (
+      p.id === self.id ||
+      top?.p.id === p.id ||
+      m.hunch === p.id ||
+      publicScores[p.id] >= 0.5 ||
+      total(facts.get(p.id)) >= 5
+    )
+      continue
+    if (previous.some((t) => t.name === p.name)) continue
+    if (!pileOn(context, p.id) || random() >= 0.14) continue
+    if (top?.why) return { kind: 'object', name: p.name, candidate: top.p.name, why: top.why }
+    return { kind: 'object', name: p.name, why: favourable(m, p.id) }
+  }
+}
+
 function discuss(context: Context): Intent {
   const { chat, v, random, closing, previous, m } = context
 
+  const protest = objection(context)
+  if (protest) return protest
   const candidate = position(context)
   const repeat =
     previous &&

@@ -2,7 +2,9 @@ import { credibility, exposesPack, known } from './credibility'
 import { discussion, late, unanswered } from './conversation'
 import type { Mind, Participant, DayRecord } from './mind'
 import type { PublicClaim } from '../game'
+import { personas } from './personas'
 import { names } from '../roles'
+export const silence = '今日はまだ話していない'
 export type Evidence = { weight: number; reason: string; public: boolean }
 export function total(items: Evidence[] = []) {
   return items.reduce((sum, item) => sum + item.weight, 0)
@@ -39,6 +41,7 @@ function prepare(m: Mind, chat: ReturnType<typeof discussion>) {
     reports.filter((c) => c.role === 'medium').map((c) => [c.result!.playerId, c]),
   )
   return {
+    taste: personas[v.players.find((p) => p.id === v.you.id)!.avatar].taste ?? [1, 1, 1],
     mediumByTarget,
     m,
     chat,
@@ -60,7 +63,7 @@ type Add = (weight: number, reason: string, visible?: boolean) => void
 type Rule = (context: Context, player: Participant, add: Add, items: Evidence[]) => void
 
 const claim: Rule = (
-  { m, ownBySpeaker, exposedBy, trust: publicTrust, personal: privateTrust },
+  { m, taste, ownBySpeaker, exposedBy, trust: publicTrust, personal: privateTrust },
   { id },
   add,
   items,
@@ -74,17 +77,17 @@ const claim: Rule = (
   if (!trust) add(2, '同じ人にちがう結果を出した')
   else if (reader) {
     add(
-      rival ? 0.25 : 0.05,
+      (rival ? 0.25 : 0.05) * taste[1],
       rival
         ? names[own.role] + 'がふたり以上いる'
         : names[own.role] + (own.result ? 'の結果が気になる' : 'と名乗ったのが気になる'),
     )
-    add(-0.5 * trust, names[own.role] + 'と名乗った')
+    add(-0.5 * trust * taste[1], names[own.role] + 'と名乗った')
   }
   if (exposedBy.has(id)) add(2.5 - total(items), '仲間を見つけた', false)
   else if (!personal && trust) add(2 - total(items), '自分の知っていることと合わない', false)
 }
-const readings: Rule = ({ latestByTarget, trust, personal }, { id }, add) => {
+const readings: Rule = ({ m, taste, latestByTarget, trust, personal }, { id }, add) => {
   const latest = latestByTarget.get(id)
   if (!latest) return
   const cap = (n: number) => Math.max(-2.8, Math.min(2.8, n))
@@ -92,7 +95,8 @@ const readings: Rule = ({ latestByTarget, trust, personal }, { id }, add) => {
   let believed = 0
   for (const c of latest.values()) {
     const wolf = c.result!.isWolf
-    const weight = wolf ? 1.9 : -1.2
+    const older = (c.line ?? 0) < (m.persuaded?.[id]?.raw ?? 0)
+    const weight = (wolf ? 1.9 * (older ? 0.6 : 1) : -1.2) * taste[1]
     const next = seen + trust.get(c)! * weight
     add(cap(next) - cap(seen), names[c.role] + (wolf ? 'に人狼と言われた' : 'に人狼じゃないと言われた'))
     seen = next
@@ -107,7 +111,13 @@ function exileReading(medium: PublicClaim | undefined, trust: Context['trust'], 
       medium.result!.isWolf ? '霊媒師が人狼と言った人に投票した' : '霊媒師が白と言った人に投票した',
     )
 }
-const ballots: Rule = ({ m, votes, mediumByTarget, trust }, { id }, add) => {
+function ballotWeight(push: Add, factor: number, cutoff: number) {
+  return (weight: number, reason: string, line = 0) =>
+    push(weight * factor * (weight > 0 && line < cutoff ? 1 / 3 : 1), reason)
+}
+const ballots: Rule = ({ m, taste, votes, mediumByTarget, trust }, { id }, push) => {
+  const cutoff = m.persuaded?.[id]?.raw ?? 0
+  const add = ballotWeight(push, taste[0], cutoff)
   const v = m.view
   for (const vote of votes) {
     if (vote.day >= v.day) continue
@@ -117,51 +127,73 @@ const ballots: Rule = ({ m, votes, mediumByTarget, trust }, { id }, add) => {
     if (to === v.you.id) add(0.8, when + 'の投票が気になる')
     if (m.departures.some((d) => d.night && d.id === to && d.day >= vote.day))
       add(0.18, '夜にいなくなった人に投票した')
-    if (vote.exiled === to) exileReading(mediumByTarget.get(to), trust, add)
+    if (vote.exiled === to) {
+      const medium = mediumByTarget.get(to)
+      exileReading(medium, trust, (w, r) => add(w, r, medium?.line))
+    }
   }
 }
 function misplacedTrust(reliable: PublicClaim[], record: DayRecord, id: string) {
-  return reliable.some((c) => {
+  return reliable.findLast((c) => {
     const line = record.trusted[id]?.[c.result!.playerId]
     return line !== undefined && (c.line ?? 0) > line
   })
 }
 const consistency: Rule = ({ m, history, missed, reliable }, { id }, add) => {
   // Bound the combined effect over the entire game, including runoffs.
+  const defence = m.persuaded?.[id]
+  const alreadyMissed = !!defence?.missed
   let remaining = 0.6
-  function small(weight: number, reason: string) {
+  function small(weight: number, reason: string, older: boolean) {
     const used = Math.min(remaining, weight)
-    add(used, reason)
+    add(older ? used / 3 : used, reason)
     remaining -= used
   }
-  if (missed.has(id)) small(0.15, '質問に答えていない')
+  if (missed.has(id)) small(0.15, '質問に答えていない', alreadyMissed)
 
   for (const { day, record, first } of history) {
+    const oldDay = day < m.view.day && !!defence
     const said = record.said[id]
     const ballot = first?.votes.find((t) => t.from === id && !t.random)
-    if (said && ballot && ballot.to !== said) small(0.35, '言ったことと投票がちがう')
+    if (said && ballot && ballot.to !== said) small(0.35, '言ったことと投票がちがう', oldDay)
     if (record.missed.includes(id) && !(day === m.view.day && missed.has(id)))
-      small(0.15, '質問に答えていない')
+      small(0.15, '質問に答えていない', oldDay || alreadyMissed)
 
-    if (misplacedTrust(reliable, record, id)) small(0.15, '信じた人が人狼と言われた')
+    const report = misplacedTrust(reliable, record, id)
+    if (report) small(0.15, '信じた人が人狼と言われた', (report.line ?? 0) < (m.persuaded?.[id]?.raw ?? 0))
   }
 }
-const discussionClues: Rule = ({ chat, majority }, { id }, add) => {
+const discussionClues: Rule = ({ m, taste, chat, majority }, { id }, add) => {
   const voices = [...(chat.opinions.get(id)?.values() ?? [])]
-  const bias = Math.max(-0.6, Math.min(0.6, voices.reduce((a, b) => a + b, 0) * 0.35))
-  add(bias, bias > 0 ? '話し合いで疑われている' : '信じる人がいる')
-  if (majority && !chat.spoken.has(id)) add(0.06, '今日はまだ話していない')
+  const bias = Math.max(
+    -0.6,
+    Math.min(
+      0.6,
+      voices.reduce(
+        (a, b) => a + (b.value > 0 && b.line < (m.persuaded?.[id]?.line ?? 0) ? 1 / 3 : b.value),
+        0,
+      ) * 0.35,
+    ),
+  )
+  add(bias * taste[2], bias > 0 ? '話し合いで疑われている' : '信じる人がいる')
+  if (majority && !chat.spoken.has(id)) add(0.06, silence)
 }
-const corroboration: Rule = ({ m }, { name }, add, items) => {
+const corroboration: Rule = ({ m }, { id, name }, add, items) => {
   if (publicReason(items)) {
-    const doubters = new Set(
+    const doubters = new Map(
       m.turns
         ?.filter(
           (t) => t.from !== m.view.you.id && t.name === name && (t.kind === 'doubt' || t.kind === 'conclude'),
         )
-        .map((t) => t.from),
+        .map((t) => [t.from, t.line]),
     )
-    add(Math.min(2, doubters.size) * 0.04, 'ほかにも疑う人がいる')
+    add(
+      [...doubters.values()]
+        .sort((a, b) => b - a)
+        .slice(0, 2)
+        .reduce((sum, line) => sum + (line < (m.persuaded?.[id]?.line ?? 0) ? 0.04 / 3 : 0.04), 0),
+      'ほかにも疑う人がいる',
+    )
   }
 }
 const privateKnowledge: Rule = ({ m }, { id }, add, items) => {

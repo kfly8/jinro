@@ -19,7 +19,7 @@ export function apply(r: Session, cmd: Parameters<typeof step>[1], c: Clock) {
     cmd.type === 'message' && cmd.message.type === 'chat' && cmd.message.channel === 'public'
       ? { id: cmd.id, text: cmd.message.text }
       : undefined
-  if (chat && old.phase === 'day') humanLine(r, chat.id, chat.text, c.now)
+  if (chat && old.phase === 'day') humanLine(r, chat.id, chat.text, c)
   if (old.serial !== s.serial) return enterPhase(r, old, c)
   if (chat) preferMention(r, chat.text, c)
   if (cmd.type === 'message' && s.phase === 'day' && !r.pending && r.next === undefined) schedule(r, c)
@@ -37,7 +37,7 @@ export function begin(r: Session, c: Clock) {
   m.closing = closing
   const assessment = introduction ? undefined : assess(m)
   const i: Intent = assessment ? intent(m, c.random, !!r.counts[p.id], assessment) : { kind: 'hello' }
-  const committed = i.kind === 'conclude' || i.kind === 'doubt' || (i.kind === 'answer' && i.candidate)
+  const committed = i.kind === 'conclude' || i.kind === 'doubt' || ('candidate' in i && i.candidate)
   r.pending = {
     scores: committed && assessment ? scores(assessment.facts) : undefined,
     key: c.id?.() ?? [r.game, r.state.serial, p.id, c.now].join('-'),
@@ -95,6 +95,6 @@ export function complete(r: Session, c: Clock, reply?: Reply) {
     c,
   )
 
-  recordLine(r, job, c.now)
+  recordLine(r, job, c)
   schedule(r, c)
 }

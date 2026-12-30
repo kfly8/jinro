@@ -2,6 +2,7 @@ import type { Intent } from './mind'
 
 // One entry per avatar, in avatar order. The way of speaking follows the picture in components/woodcuts.ts.
 export interface Persona {
+  taste?: [ballots: number, claims: number, talk: number]
   who: string
   character: string
   first: string
@@ -15,10 +16,11 @@ export interface Persona {
   // Built-in lines, used when the model is unavailable or its line is rejected. {me} is the speaker, {n} the other player, {r} a role.
   vote: string
   hunch: string
-  built: Record<Exclude<Intent['kind'], 'claim'>, string[]> & { wolf: string; clear: string }
+  built: Record<Exclude<Intent['kind'], 'claim' | 'object'>, string[]> & { wolf: string; clear: string }
 }
 export const personas: Persona[] = [
   {
+    taste: [1, 1, 1],
     who: '赤い帽子の元気な男の子',
     character: '元気な男の子',
     vote: '{why}。だからぼくは{n}に入れるぞ！',
@@ -44,6 +46,7 @@ export const personas: Persona[] = [
     },
   },
   {
+    taste: [0.7, 0.9, 1.4],
     who: 'おだんご髪のおしゃべりな女の子',
     character: 'おしゃべりな女の子',
     vote: 'あのね、あたしの票は{n}にする！理由はね、{why}！',
@@ -75,6 +78,7 @@ export const personas: Persona[] = [
     },
   },
   {
+    taste: [1, 1.25, 1.15],
     who: '白ひげで丸めがねのおじいさん',
     character: 'おじいさん',
     vote: '{why}。わしの一票は{n}じゃ。',
@@ -100,6 +104,7 @@ export const personas: Persona[] = [
     },
   },
   {
+    taste: [1.5, 1, 0.6],
     who: '物知りなフクロウ',
     character: '物知りなフクロウ',
     vote: '{why}。よって{n}に投票するのだ。',
@@ -128,6 +133,7 @@ export const personas: Persona[] = [
     },
   },
   {
+    taste: [1.3, 0.95, 0.9],
     who: '麦わら帽子の無口な農家',
     character: '無口な農家',
     vote: '……{why}。票は{n}。',
@@ -153,6 +159,7 @@ export const personas: Persona[] = [
     },
   },
   {
+    taste: [0.8, 1, 1.2],
     who: '星の髪かざりの陽気な歌い手',
     character: '陽気な歌い手',
     vote: '{why}。アタシの一票は{n}さ♪',
@@ -178,6 +185,7 @@ export const personas: Persona[] = [
     },
   },
   {
+    taste: [1.2, 0.75, 1.15],
     who: 'いたずら好きなキツネ',
     character: 'いたずら好きなキツネ',
     vote: 'クスクス、票は{n}かな。{why}だよ。',
@@ -203,6 +211,7 @@ export const personas: Persona[] = [
     },
   },
   {
+    taste: [0.9, 1.1, 1.15],
     who: '丸めがねのやさしいおばあちゃん',
     character: 'やさしいおばあちゃん',
     vote: '{why}。あたしゃ{n}に入れるよ。',
@@ -231,6 +240,7 @@ export const personas: Persona[] = [
     },
   },
   {
+    taste: [1.4, 1.1, 1.05],
     who: '口ひげのまじめな車掌',
     character: 'まじめな車掌',
     vote: '{why}。{n}に一票であります！',
@@ -259,6 +269,7 @@ export const personas: Persona[] = [
     },
   },
   {
+    taste: [0.7, 1.15, 1.35],
     who: 'こわがりな白ウサギ',
     character: 'こわがりなウサギ',
     vote: 'あわわ、{why}。{n}に一票ですぅ。',
@@ -284,6 +295,7 @@ export const personas: Persona[] = [
     },
   },
   {
+    taste: [0.95, 0.9, 1.2],
     who: '羽根帽子の食いしん坊な旅人',
     character: '食いしん坊な旅人',
     vote: '{why}。オイラは{n}に入れようかなあ。',
@@ -309,6 +321,7 @@ export const personas: Persona[] = [
     },
   },
   {
+    taste: [1.2, 1.3, 0.65],
     who: '花かざりの物静かな女の子',
     character: '物静かな女の子',
     vote: '…{why}。{n}に一票ですわ。',
@@ -334,6 +347,7 @@ export const personas: Persona[] = [
     },
   },
   {
+    taste: [0.8, 1, 1.4],
     who: 'ココア色の人なつこい子犬',
     character: 'しっぽをふってすぐ人を信じる子犬。鼻をたよりにする',
     vote: '{why}。だから{n}に一票だワン！',
@@ -359,6 +373,7 @@ export const personas: Persona[] = [
     },
   },
   {
+    taste: [0.9, 1.2, 1.15],
     who: '詩を口ずさむ青い小鳥',
     character: '和歌が好きな小鳥の詩人',
     vote: '月の夜、{why}。{n}に一票。',

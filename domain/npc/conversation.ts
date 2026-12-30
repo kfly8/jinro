@@ -68,7 +68,7 @@ type Reply = {
 function humanOpinions(
   players: Participant[],
   line: Reply['line'],
-  opinions: Map<string, Map<string, number>>,
+  opinions: Map<string, Map<string, { value: number; line: number }>>,
 ) {
   const from = line.from!
   let subject
@@ -77,7 +77,10 @@ function humanOpinions(
     const value = opinion(line.text, p.name, players)
     if (!value || p.id === from) continue
     if (!opinions.has(p.id)) opinions.set(p.id, new Map())
-    opinions.get(p.id)!.set(from, value)
+    if (value > 0) {
+      for (const previous of opinions.values()) if (previous.get(from)?.value === 1) previous.delete(from)
+    }
+    opinions.get(p.id)!.set(from, { value, line: line.id })
     subject = p
     sign = value
   }
@@ -120,7 +123,7 @@ function npcOpinion(players: Participant[], turn?: Turn) {
 export function discussion(m: Mind) {
   const players = m.view.players.filter((p) => p.alive)
   const lines = today(m)
-  const opinions = new Map<string, Map<string, number>>()
+  const opinions = new Map<string, Map<string, { value: number; line: number }>>()
   const turns = m.turns ?? []
 
   const replies: Reply[] = []

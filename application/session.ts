@@ -2,8 +2,8 @@ import { project } from './view'
 import { publicDepartures } from '../domain/visibility'
 import { living } from '../domain/game'
 import type { State, Player } from './state'
-import type { DayRecord, Turn, Intent, Mind } from '../domain/npc/mind'
-import { freshAccuser } from '../domain/npc/mentions'
+import type { Defence, DayRecord, Turn, Intent, Mind } from '../domain/npc/mind'
+import { accusations, freshAccuser } from '../domain/npc/mentions'
 import { personas } from '../domain/npc/personas'
 import type { check } from './check'
 
@@ -22,6 +22,8 @@ export interface Session {
   game: string
   state: State
   history?: Record<number, DayRecord>
+  defences?: Defence[]
+  independent?: string[]
   hunches?: Record<string, string>
   hints: Record<string, string>
   counts: Record<string, number>
@@ -50,6 +52,20 @@ export function mind(r: Session, p: Player, now: number): Mind {
     duration: (view.endsAt ?? now) - r.state.started,
     votes: r.votes,
     history: r.history,
+    independent: r.independent?.includes(p.id),
+    persuaded: Object.fromEntries(
+      (r.defences ?? [])
+        .filter((d) => d.convinced.includes(p.id))
+        .map((d) => [
+          d.id,
+          {
+            line: ids.get(d.line) ?? 0,
+            raw: d.line,
+            renewed: accusations(r.state, d.id).some((a) => a.line > d.line),
+            missed: d.missed,
+          },
+        ]),
+    ),
     hunch: r.hunches?.[p.id],
     available: living(r.state)
       .filter((q) => q.isNpc && (r.counts[q.id] ?? 0) < personas[q.avatar].lines)
@@ -60,6 +76,6 @@ export function mind(r: Session, p: Player, now: number): Mind {
     claims: r.state.claims,
     departures: publicDepartures(r.state),
     hint: r.hints[p.id],
-    accuser: freshAccuser(r.state, p.id),
+    accuser: freshAccuser(r.state, p.id, r.turns),
   }
 }

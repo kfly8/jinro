@@ -3,7 +3,7 @@ import { mind, type Session } from './session'
 import type { Clock } from './state'
 import { humans, type Player } from './state'
 import { pick } from '../domain/random'
-import { directQuestion } from '../domain/npc/mentions'
+import { directQuestion, freshAccuser } from '../domain/npc/mentions'
 import { personas } from '../domain/npc/personas'
 
 function speakers(r: Session) {
@@ -14,8 +14,11 @@ function speakers(r: Session) {
     const used = r.counts[p.id] ?? 0
     const lines = personas[p.avatar].lines
     if (used < lines) return Array<Player>(lines - used).fill(p)
-    if (r.preferred === p.id && used === lines && directQuestion(mind(r, p, s.started))) return [p]
-    if (lines !== 1 || used !== 1) return []
+    if (used > lines) return []
+    if (freshAccuser(s, p.id, r.turns) || r.turns?.some((t) => t.from === p.id && t.kind === 'defend'))
+      return [p]
+    if (r.preferred === p.id && directQuestion(mind(r, p, s.started))) return [p]
+    if (lines !== 1) return []
     // The same for every role, so that a second turn does not prove a real seer.
     const accused = s.claims.some((c) => c.day === s.day && c.result?.playerId === p.id && c.result.isWolf)
     const extra = r.preferred === p.id || accused
@@ -53,7 +56,12 @@ export function nextSpeaker(r: Session, c: Clock) {
   const owed =
     ask &&
     pool.find((p) => p.name === ask.name && !r.turns?.some((t) => t.from === p.id && t.line > ask.line))
-  const preferred = owed ?? pool.find((p) => p.id === r.preferred)
+  const question = pool.find((p) => p.id === r.preferred && directQuestion(mind(r, p, c.now)))
+  const preferred =
+    owed ??
+    question ??
+    pool.find((p) => freshAccuser(r.state, p.id, r.turns)) ??
+    pool.find((p) => p.id === r.preferred)
   const greeted = r.greeted ?? []
   const greeters =
     !preferred && r.state.day === 1 && greeted.length < 2
