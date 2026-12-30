@@ -203,6 +203,27 @@ it('shows a living player the same view whatever the secrets of the others are',
   )
 })
 
+it('closes every chat once the game is over', async () => {
+  await fc.assert(
+    fc.property(game, (g) => {
+      play(g, (s, now) => {
+        if (s.phase !== 'ended') return
+        for (const [id, view] of views(s, now)) {
+          expect(view.chat).toEqual([])
+          for (const channel of ['public', 'wolves', 'ghosts'] as const)
+            expect(() =>
+              step(
+                s,
+                { type: 'message', id, message: { type: 'chat', channel, text: 'やあ' } },
+                { now, random: () => 0 },
+              ),
+            ).toThrow(Invalid)
+        }
+      })
+    }),
+  )
+})
+
 it('opens the wolf chat only to living wolves with another person to talk to, after the first night', async () => {
   await fc.assert(
     fc.property(game, (g) => {

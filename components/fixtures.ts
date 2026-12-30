@@ -126,7 +126,7 @@ function readings(phase: Phase, role: RoleId): RoomView['results'] {
 }
 
 function channels(phase: Phase, role: RoleId, left: boolean, first: boolean): RoomView['chat'] {
-  if (phase === 'ended') return ['public']
+  if (phase === 'lobby' || phase === 'ended') return []
   if (left) return ['ghosts']
   if (phase === 'day') return ['public']
   if (phase === 'night' && role === 'werewolf' && !first) return ['wolves']

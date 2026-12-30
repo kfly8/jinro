@@ -13,7 +13,7 @@ Run `node scripts/icons.mjs` after editing `public/favicon.svg` to regenerate th
 ## Flow
 
 1. Top page: 「部屋をつくる」 or 「合言葉で入る」. The player enters a nickname and, when joining, the shared passphrase. A note says 「AIの村人もいっしょに遊びます。」 and links to 「おやくそく」. The passphrase has one box per word, so nobody types 「・」. Typing a separator or Enter moves to the next empty box; pasting a whole passphrase into any box, or opening a link, fills all three.
-2. Creating shows a read-only suggestion of three words separated by 「・」. 「別の候補」 requests another. The server silently generates a replacement if the suggestion is missing, malformed or taken. The lobby shows the assigned passphrase in large type and a QR code / link that fills it in. Chat is disabled in the lobby. Public chat is available during the day and after the game.
+2. Creating shows a read-only suggestion of three words separated by 「・」. 「別の候補」 requests another. The server silently generates a replacement if the suggestion is missing, malformed or taken. The lobby shows the assigned passphrase in large type and a QR code / link that fills it in. Chat is disabled in the lobby and after the game, when the log is only a record. Public chat is available during the day.
 3. The host picks the seats and roles. A preset is filled in for each seat count. NPCs fill the empty seats.
 4. Role card → night → morning → day → vote → … → result with all roles revealed and a summary of what happened each night → rematch.
 

@@ -128,17 +128,21 @@ describe('votes and resolution', () => {
     expect(tick(s, 60000).players[1].isHost).toBe(true)
   })
 })
-it('refuses lobby chat and allows public chat during the day and after the game', () => {
+it('allows public chat during the day, but not in the lobby or after the game', () => {
   const s = game('villager', 'werewolf', 'villager')
   const chat = { type: 'chat', channel: 'public', text: 'やあ' } as const
-  s.phase = 'lobby'
-  expect(project(s, '0', 0).chat).toEqual([])
-  expect(() => act(s, 0, chat)).toThrow(Invalid)
-  for (const phase of ['day', 'ended'] as const) {
+  for (const phase of ['lobby', 'ended'] as const) {
     s.phase = phase
-    expect(project(s, '0', 0).chat).toEqual(['public'])
-    expect(act(s, 0, chat).log.at(-1)?.text).toBe(chat.text)
+    s.players[2].alive = phase !== 'ended'
+    for (const id of [0, 2]) {
+      expect(project(s, String(id), 0).chat).toEqual([])
+      for (const channel of ['public', 'ghosts'] as const)
+        expect(() => act(s, id, { ...chat, channel })).toThrow(Invalid)
+    }
   }
+  s.phase = 'day'
+  expect(project(s, '0', 0).chat).toEqual(['public'])
+  expect(act(s, 0, chat).log.at(-1)?.text).toBe(chat.text)
 })
 
 it('opens the wolf chat only when another person can read it, and never on the first night', () => {

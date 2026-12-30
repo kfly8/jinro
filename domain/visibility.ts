@@ -10,8 +10,7 @@ function packListens(s: Game, p: GamePlayer) {
 }
 
 export function chatChannels(s: Game, p: GamePlayer): Exclude<LogChannel, 'private'>[] {
-  if (s.phase === 'lobby') return []
-  if (s.phase === 'ended') return ['public']
+  if (s.phase === 'lobby' || s.phase === 'ended') return []
   if (!p.alive) return ['ghosts']
   if (s.phase === 'night' && packListens(s, p)) return ['wolves']
   return s.phase === 'day' ? ['public'] : []
