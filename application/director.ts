@@ -30,6 +30,7 @@ export function apply(r: Session, cmd: Parameters<typeof step>[1], c: Clock) {
     cmd.type === 'message' && cmd.message.type === 'chat' && cmd.message.channel === 'public'
       ? { id: cmd.id, text: cmd.message.text }
       : undefined
+  wake(r, c, chat ?? claim)
   if (chat && old.phase === 'day') {
     humanLine(r, chat.id, chat.text, c, claims)
     interrupt(r, c)
@@ -63,9 +64,9 @@ function drawCounters(r: Session, start: number, c: Clock) {
 }
 const protectedKinds = new Set(['answer', 'reply', 'defend', 'claim', 'declare'])
 // 「ぼーっとしてた」 right after a newer line would sound like ignoring that line.
-function wake(r: Session, c: Clock) {
+function wake(r: Session, c: Clock, news?: object) {
   const job = r.pending
-  if (job?.intent.kind !== 'reply' || !job.intent.daydream) return
+  if (!news || job?.intent.kind !== 'reply' || !job.intent.daydream) return
   ;(r.daydreamed ??= []).push(job.speaker)
   prepareAgain(r, c)
 }
@@ -75,7 +76,6 @@ function prepareAgain(r: Session, c: Clock) {
   r.next = canSpeak(r) ? c.now : r.publish
 }
 function interrupt(r: Session, c: Clock) {
-  wake(r, c)
   const job = r.pending
   if (!job || job.answered !== undefined || protectedKinds.has(job.intent.kind) || intermission(r)) return
   if (!nextOwed(r) || !replyPool(r).length) return

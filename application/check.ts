@@ -430,8 +430,8 @@ function invalidDeclaration({ i, compact, text }: Line) {
   if (i.kind !== 'declare') return false
   const roles = compact.match(new RegExp(rolePattern + '|狐|きつね', 'gi')) ?? []
   if (roles.length !== 1 || roles[0] !== names[i.role]) return true
-  // Nobody else claimed it, so there is no false one to set oneself against.
-  if (!i.name && /本物|ほんもの/.test(text)) return true
+  // Only a rival is a false one to set oneself against.
+  if ((!i.name || i.fellow) && /本物|ほんもの/.test(text)) return true
   if (
     /[?]|かも|かな|だろ|思|たぶん|多分|っぽい|うたが|たら|かしら|もしか|結果|占っ|調べ|黒|白|嘘|うそ|冗談|なんちゃって|じゃな|ではな|ちが|違|疑|あやし|怪し|なら|だったら|だと思|本当[にか]/.test(
       text,

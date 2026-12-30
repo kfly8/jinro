@@ -15,7 +15,7 @@ function direction(i: Intent) {
 }
 const declarations = {
   fellow: '自分も{r}だと言う',
-  own: '自分から{r}だと打ち明ける。ほかに名乗った人はいない',
+  own: '自分から{r}だと打ち明ける。「本物」とは言わない',
   rival: '本物の{r}は自分だと言う',
 }
 function instruction(i: Intent) {
