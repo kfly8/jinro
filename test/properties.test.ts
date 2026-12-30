@@ -203,6 +203,23 @@ it('shows a living player the same view whatever the secrets of the others are',
   )
 })
 
+it('opens the wolf chat only to living wolves with another person to talk to, after the first night', async () => {
+  await fc.assert(
+    fc.property(game, (g) => {
+      play(g, (s, now) => {
+        for (const [id, view] of views(s, now)) {
+          if (!view.chat.includes('wolves')) continue
+          expect(s.phase).toBe('night')
+          expect(s.day).toBeGreaterThan(0)
+          const pack = humans(s).filter((p) => p.alive && p.role === 'werewolf')
+          expect(pack.map((p) => p.id)).toContain(id)
+          expect(pack.length).toBeGreaterThan(1)
+        }
+      })
+    }),
+  )
+})
+
 it('reads only werewolves as wolves and marks only missed human seer choices', async () => {
   await fc.assert(
     fc.property(game, (g) => {
