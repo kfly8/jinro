@@ -1,10 +1,19 @@
 import type { Game, GamePlayer, LogChannel } from './game'
 
+// There is nothing to plan on the first night, and AI wolves do not read the chat.
+function packListens(s: Game, p: GamePlayer) {
+  return (
+    s.day > 0 &&
+    p.role === 'werewolf' &&
+    s.players.some((q) => q !== p && q.alive && !q.isNpc && q.role === 'werewolf')
+  )
+}
+
 export function chatChannels(s: Game, p: GamePlayer): Exclude<LogChannel, 'private'>[] {
   if (s.phase === 'lobby') return []
   if (s.phase === 'ended') return ['public']
   if (!p.alive) return ['ghosts']
-  if (s.phase === 'night' && p.role === 'werewolf') return ['wolves']
+  if (s.phase === 'night' && packListens(s, p)) return ['wolves']
   return s.phase === 'day' ? ['public'] : []
 }
 

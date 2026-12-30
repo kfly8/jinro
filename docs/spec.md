@@ -52,10 +52,11 @@ A player who reloads or loses the connection gets the same seat back with the to
 
 ## Player steps
 
-- Role, night, vote, runoff and the active hunter have a single task card without the public log. Tap a face to select locally, then the named button to submit. Until the phase changes, a new submission replaces the previous one. Show confirmation while waiting. Night cards share a face grid and brightness, even for sleep. Wolf chat is below it.
+- Role, night, vote, runoff and the active hunter have a single task card without the public log. Tap a face to select locally, then the named button to submit. Until the phase changes, a new submission replaces the previous one. Show confirmation while waiting. Night cards share a face grid and brightness, even for sleep. Wolf chat is below it, from night 1 on and only while another living wolf is a person: AI wolves do not read it.
 - Show private readings behind a tap at morning (seer) or verdict (medium). Keep all personal readings under 「自分の役」. Never display them in the open chat. Below the readings, name the madman and fox as reading 「人狼ではなかった」 only for roles with seats in the public settings.
 - When a player picks a target for a seer or medium claim, preselect their private reading if they claim their own role and have read that target. Otherwise select 「人狼ではない」. Players can change the result to bluff. View updates preserve their choice.
 - Explain the vote count or tie first. Show voters for the exiled player and any public reasons, flag automatic human votes as 「時間切れ」 and collapse other ballots. The latest vote remains available the following day and at the end.
+- 「部屋を出る」 is in the 「⋯」 menu at the top, away from the buttons of the game, and asks for confirmation. After the game it is also at the bottom of the page.
 - In every chat, Enter inserts a line break or confirms composition. Only 「送る」 sends. Convert line breaks to spaces.
 
 ## Timers

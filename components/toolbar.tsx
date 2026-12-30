@@ -39,6 +39,11 @@ export function Toolbar(props: { view?: RoomView | null }) {
         音<span>{sound() ? '入' : '切'}</span>
       </button>
       <button onClick={() => openDialog('guide')}>遊び方</button>
+      {props.view && (
+        <button className="more" aria-label="メニュー" onClick={() => openDialog('menu')}>
+          ⋯
+        </button>
+      )}
     </nav>
   )
 }

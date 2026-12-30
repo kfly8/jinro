@@ -141,6 +141,24 @@ it('refuses lobby chat and allows public chat during the day and after the game'
   }
 })
 
+it('opens the wolf chat only when another person can read it, and never on the first night', () => {
+  const s = game('werewolf', 'werewolf', 'villager', 'villager', 'villager')
+  const open = () => project(s, '0', 0).chat
+  const chat = { type: 'chat', channel: 'wolves', text: '相談' } as const
+  expect(open()).toEqual(['wolves'])
+  s.day = 0
+  expect(open()).toEqual([])
+  expect(() => act(s, 0, chat)).toThrow(Invalid)
+  s.day = 1
+  s.players[1].isNpc = true
+  expect(open()).toEqual([])
+  s.players[1].isNpc = false
+  s.players[1].alive = false
+  expect(open()).toEqual([])
+  expect(() => act(s, 0, chat)).toThrow(Invalid)
+  expect(project(s, '1', 0).chat).toEqual(['ghosts'])
+})
+
 it('makes a secret action or chat invisible, even in log ids and readiness', () => {
   const s = game('werewolf', 'werewolf', 'madman', 'seer', 'villager', 'villager', 'villager')
   s.players[6].alive = false

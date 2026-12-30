@@ -291,6 +291,10 @@ nav button[aria-pressed] {
   padding: 7px 16px;
   font-size: 0.94rem;
 }
+nav .more {
+  padding-inline: 12px;
+  font-weight: bold;
+}
 nav button:hover {
   background: #215561;
 }
@@ -1479,10 +1483,6 @@ body:not([data-light='night']) .game .howl {
 [data-phase='day'] .compose {
   padding: 0;
 }
-[data-phase='day'] footer button {
-  padding: 4px 12px;
-  font-size: 0.89rem;
-}
 @media (max-width: 1080px) {
   .game header h1 {
     font-size: 24px;
@@ -1616,13 +1616,10 @@ body:not([data-light='night']) .game .howl {
     padding: 5px 9px;
     font-size: 14px;
   }
-  [data-phase='day'] [data-members='closed'] :is(.roster, footer),
+  [data-phase='day'] [data-members='closed'] .roster,
   [data-phase='day'] [data-members='open'] .play {
     visibility: hidden;
     pointer-events: none;
-  }
-  [data-phase='day'] [data-members='closed'] footer {
-    display: none;
   }
   body:not([data-phase='day']) [data-members='closed'] .roster,
   body:not([data-phase='day']) [data-members='open'] .play:not(:has(dialog[open])) {
@@ -1676,8 +1673,7 @@ body:not([data-light='night']) .game .howl {
   [data-phase='day'] .game .scene,
   [data-phase='day'] #switches,
   [data-phase='day'] .intro,
-  [data-phase='day'] [data-members='closed'] .members,
-  [data-phase='day'] footer {
+  [data-phase='day'] [data-members='closed'] .members {
     display: none;
   }
   [data-phase='day'] .game .shell {
@@ -1699,7 +1695,7 @@ body:not([data-light='night']) .game .howl {
 body.typing[data-phase='day'] .game .shell {
   padding-top: 0;
 }
-body.typing[data-phase='day'] .game :is(nav, .brand, .scene, #switches, .intro, .members, footer, header) {
+body.typing[data-phase='day'] .game :is(nav, .brand, .scene, #switches, .intro, .members, header) {
   display: none;
 }
 body.typing[data-phase='day'] .chips {
@@ -1822,7 +1818,9 @@ body.typing[data-phase='day'] .chips {
   font-size: clamp(21px, 5vw, 28px);
   line-height: 1.5;
   letter-spacing: 0.02em;
-  text-wrap: balance;
+  /* Break after punctuation, not inside a word. Safari splits 「あなたへ」 when it balances ruby. */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .taskCard p {
   margin: 4px 0 0;
@@ -1985,6 +1983,12 @@ body.typing[data-phase='day'] .chips {
 @media (max-width: 720px) {
   /* The header already names the phase; leave the room to the conversation. */
   [data-phase='day'] .game #stage[data-members='closed'] .intro strong {
+    display: none;
+  }
+}
+/* The four buttons at the top need the whole width of the smallest phones. */
+@media (max-width: 350px) {
+  .game .brand {
     display: none;
   }
 }
