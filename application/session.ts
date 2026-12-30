@@ -10,6 +10,7 @@ import type { check } from './check'
 export type Reply = { kind: 'failure' | 'budget' } | { kind: 'response'; output: ReturnType<typeof check> }
 export interface Pending {
   key: string
+  answered?: number
   seen?: number
   speaker: string
   intent: Intent

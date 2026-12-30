@@ -1,6 +1,6 @@
-import { living, type PublicClaim } from '../domain/game'
+import type { PublicClaim } from '../domain/game'
 import { mind, type Session, type Pending } from './session'
-import { onlyOther, volunteered } from '../domain/npc/claims'
+import { namedPlayers, onlyOther, volunteered } from '../domain/npc/claims'
 import { accusations } from '../domain/npc/mentions'
 import { denial, listeners } from '../domain/npc/defence'
 import type { Clock } from './state'
@@ -44,9 +44,9 @@ export function humanLine(
   const { now } = c
   const line = r.state.log.at(-1)!.id
   const day = record(r)
-  const others = living(r.state)
-    .filter((p) => p.id !== from && text.includes(p.name))
-    .sort((a, b) => text.indexOf(a.name) - text.indexOf(b.name))
+  const others = namedPlayers(text, r.state.players)
+    .map((x) => x.player)
+    .filter((p) => p.alive && p.id !== from)
   const kind = claims.length
     ? 'reason'
     : denial(
@@ -105,6 +105,7 @@ function recordTurn(r: Session, job: Pending, line: number, now: number, target?
   const { speaker: id, intent: i } = job
   ;(r.turns ??= []).push({
     line,
+    answered: job.answered,
     seen: job.seen,
     at: now,
     target,

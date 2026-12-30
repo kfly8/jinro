@@ -285,7 +285,7 @@ it('caps human chip influence and ignores NPC, stale, private and ambiguous mess
 })
 it('stores NPC claims and keeps false readings consistent across days', () => {
   const r = session(setup('madman'))
-  chatLine(r.state, 'おはよう')
+  chatLine(r.state, 'おはよう', '2')
   for (let day = 1; day <= 4; day++) {
     r.state.day = day
     r.preferred = '0'

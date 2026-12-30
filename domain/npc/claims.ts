@@ -95,18 +95,19 @@ type Context = {
   previous?: string
 }
 type Claim = Pick<PublicClaim, 'role' | 'result'>
-export function namedPlayers(text: string, players: Player[]) {
+export function namedPlayers<P extends Player>(text: string, players: P[]) {
   const s = compact(text)
   const roster = players
     .map((p) => ({ p, name: compact(p.name) }))
     .filter((x) => x.name)
     .sort((a, b) => b.name.length - a.name.length)
-  const found: { player: Player; end: number }[] = []
+  const found: { player: P; start: number; end: number }[] = []
   for (let i = 0; i < s.length; i++) {
     const match = roster.find((x) => s.startsWith(x.name, i))
     if (!match) continue
-    i += match.name.length - 1
-    found.push({ player: match.p, end: i + 1 })
+    const end = i + match.name.length
+    found.push({ player: match.p, start: i, end })
+    i = end - 1
   }
   return found
 }

@@ -328,7 +328,7 @@ it('cancels a pending reveal, then asks whom and what, preserving the raw chat l
   r.asked = [JSON.stringify(['0', 'opinion', '1']), JSON.stringify(['0', 'trust', '1'])]
   r.state.endsAt = 24000
   // Skip the optional opening and leave too little time for an NPC question.
-  log(r.state, 'おはよう', 'chat', '0')
+  log(r.state, 'おはよう', 'chat', '2')
   expect(begin(r, clock)!.i).toMatchObject({ topic: 'reveal' })
   say(r, '私は占い師です')
   expect(r.pending).toBeUndefined()

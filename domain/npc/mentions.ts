@@ -1,5 +1,6 @@
 import type { Mind, Told, Turn } from './mind'
 import type { Game } from '../game'
+import { namedPlayers } from './claims'
 import { today, opinion } from './conversation'
 export function latestMention(m: Mind, lines = today(m)) {
   const v = m.view
@@ -7,7 +8,18 @@ export function latestMention(m: Mind, lines = today(m)) {
   return lines.findLast((e) => e.kind === 'chat' && e.from !== self.id && e.text.includes(self.name))
 }
 
-export function directQuestion(
+export function opinionQuestion(text: string) {
+  if (/どう思う|どうおもう|どっち|どちら/.test(text)) return true
+  if (/投票した|投票しました|入れた|いれた|票をもらった/.test(text)) return false
+  return (
+    /だれ|誰|どの人/.test(text) &&
+    /あやし|怪し|疑|うたが|人狼|じんろう|おおかみ|狼|投票|とうひょう|票|入れ|いれ|信じ|しんじ|信用|信頼|味方|追放/.test(
+      text,
+    )
+  )
+}
+
+export function namedQuestion(
   view: Pick<Mind['view'], 'players' | 'day' | 'log'>,
   id: string,
   lines = today({ view }),
@@ -22,14 +34,15 @@ export function directQuestion(
     (e) =>
       e.id > last &&
       e.kind === 'chat' &&
-      e.text.includes(self.name) &&
-      !view.players.some(
-        (p) =>
-          p.alive && p.isNpc && e.text.includes(p.name) && e.text.indexOf(p.name) < e.text.indexOf(self.name),
-      ) &&
-      /[?？]|どう思う|教えて|なぜ|どうして/.test(e.text) &&
+      (opinionQuestion(e.text) || /[?？]|教えて|なぜ|どうして|なんで/.test(e.text)) &&
+      namedPlayers(e.text, view.players).find((x) => x.player.alive && x.player.isNpc)?.player.id === id &&
       view.players.some((p) => p.id === e.from && p.alive && !p.isNpc),
   )
+}
+
+export function directQuestion(...args: Parameters<typeof namedQuestion>) {
+  const question = namedQuestion(...args)
+  return question && opinionQuestion(question.text) ? question : undefined
 }
 
 type PublicDay = Pick<Game, 'day' | 'log' | 'claims' | 'players'>

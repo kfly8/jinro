@@ -131,13 +131,13 @@ it('keeps accusations made during generation pending until the next reply', () =
   expect(observer(r).accuser).toBeUndefined()
 })
 
-it('keeps an exhausted speaker’s question ahead of a later accusation and mention', () => {
+it('answers each person’s latest line in log order', () => {
   const r = room()
   r.counts['0'] = personas[0].lines
   say(r, '1', 'ソラはどう思う？')
   say(r, '2', 'ゲンが怪しい')
   say(r, '1', 'ココさん')
-  for (const id of ['0', '3', '4']) {
+  for (const id of ['3', '4']) {
     begin(r, clock)
     expect(r.pending?.speaker).toBe(id)
     complete(r, clock)
@@ -217,7 +217,7 @@ it('discounts only earlier talk and readings, preserving contradictions and priv
   })
 })
 
-it('gives the accused the next turn even at the allowance, only once beyond it', () => {
+it('gives the accused the next turn even at the allowance, then uses the room allowance', () => {
   const r = room()
   r.counts['0'] = personas[0].lines
   say(r, '1', 'ソラさんが怪しい')
@@ -228,7 +228,8 @@ it('gives the accused the next turn even at the allowance, only once beyond it',
   expect(observer(r).accuser).toBeUndefined()
   say(r, '1', 'ソラが怪しい')
   begin(r, clock)
-  expect(r.pending?.speaker).not.toBe('0')
+  expect(r.pending?.speaker).toBe('0')
+  expect(r.pending?.intent.kind).toBe('defend')
 })
 
 it('needs two distinct NPCs since the reply and can cite their public hunch', () => {

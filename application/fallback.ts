@@ -14,14 +14,14 @@ function fieldsFor(i: Intent, self: Speaker) {
     why: 'why' in i ? (i.why ?? '') : '',
     candidate: 'candidate' in i && i.candidate ? i.candidate + 'さん' : '',
     question: i.kind === 'ask' ? i.question : '',
-    topic: i.kind === 'react' ? i.topic : '',
+    topic: i.kind === 'react' || i.kind === 'reply' ? i.topic : '',
   }
 }
 function templates(i: Intent, built: Persona['built']) {
   if (i.kind === 'declare') return i.fellow ? built.fellow : built.rival
   if (i.kind === 'claim') return [i.wolf ? built.wolf : built.clear]
   if (i.kind === 'defend' && i.why) return built.justify
-  if (i.kind === 'answer' && i.candidate) return built.reply
+  if (i.kind === 'answer' && i.candidate) return built.candidate
   if (i.kind === 'conclude' && i.confirm) return built.vote
   if (i.kind === 'conclude' && (i.reasonKind ?? reasonOf(i.why)?.kind) === 'gut') return built.hunch
   return built[i.kind]

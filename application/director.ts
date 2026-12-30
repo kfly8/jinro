@@ -3,7 +3,8 @@ import { step } from './room'
 import type { Clock } from './state'
 import { mind, type Session, type Reply, type Pending } from './session'
 export { mind, type Session, type Reply } from './session'
-import { nextSpeaker, preferMention, schedule, canSpeak } from './speakers'
+import { nextSpeaker, schedule, canSpeak } from './speakers'
+import { intermission, nextOwed, replyPool } from './replies'
 import { humanLine, recordLine, respond } from './history'
 import { enterPhase } from './phases'
 import { assess, intent } from '../domain/npc/intent'
@@ -23,15 +24,22 @@ export function apply(r: Session, cmd: Parameters<typeof step>[1], c: Clock) {
     cmd.type === 'message' && cmd.message.type === 'chat' && cmd.message.channel === 'public'
       ? { id: cmd.id, text: cmd.message.text }
       : undefined
-  if (chat && old.phase === 'day') humanLine(r, chat.id, chat.text, c, claims)
-  if (cmd.type === 'message' && (claims.length || claim || (chat && planned(r)))) dropQuestion(r, cmd.id)
+  if (chat && old.phase === 'day') {
+    humanLine(r, chat.id, chat.text, c, claims)
+    interrupt(r, c)
+  }
+  if (claim?.from) dropQuestion(r, claim.from)
   if (old.serial !== s.serial) return enterPhase(r, old, c)
-  if (chat) preferMention(r, chat.text)
   if (cmd.type === 'message' && s.phase === 'day' && !r.pending && r.next === undefined) schedule(r, c)
 }
-function planned({ told, state }: Session) {
-  const last = told?.at(-1)
-  return !!last?.topic && last.line === state.log.at(-1)?.id
+const protectedKinds = new Set(['answer', 'reply', 'defend', 'claim', 'declare'])
+function interrupt(r: Session, c: Clock) {
+  const job = r.pending
+  if (!job || job.answered !== undefined || protectedKinds.has(job.intent.kind) || intermission(r)) return
+  if (!nextOwed(r) || !replyPool(r).length) return
+  r.pending = undefined
+  r.publish = Math.max(r.publish ?? 0, c.now + 3000)
+  r.next = canSpeak(r) ? c.now : r.publish
 }
 function chatClaims(r: Session, cmd: Parameters<typeof step>[1]) {
   if (
@@ -60,6 +68,7 @@ function chatClaims(r: Session, cmd: Parameters<typeof step>[1]) {
   })
 }
 function dropQuestion(r: Session, id: string) {
+  if (r.pending?.answered !== undefined) return
   const i = r.pending?.intent
   const reveal =
     i?.kind === 'react' && i.reactionKind === 'reveal' && r.state.claims.some((c) => c.role === 'seer')
@@ -82,6 +91,7 @@ export function begin(r: Session, c: Clock) {
   const { p, closing, introduction } = next
   const m = mind(r, p, c.now)
   m.closing = closing
+  m.owed = next.duty
   const assessment = introduction ? undefined : assess(m)
   const i: Intent = assessment ? intent(m, c.random, !!r.counts[p.id], assessment) : { kind: 'hello' }
   const committed = i.kind === 'conclude' || i.kind === 'doubt' || ('candidate' in i && i.candidate)
@@ -89,6 +99,11 @@ export function begin(r: Session, c: Clock) {
     scores: committed && assessment ? scores(assessment.facts) : undefined,
     key: c.id?.() ?? [r.game, r.state.serial, p.id, c.now].join('-'),
     speaker: p.id,
+    answered:
+      i.kind === 'claim' &&
+      !r.state.claims.some((claim) => claim.line === next.duty?.line && claim.role === i.role)
+        ? undefined
+        : next.duty?.line,
     seen: r.state.log.findLast((e) => e.channel === 'public')?.id ?? 0,
     intent: i,
     expires: c.now + 8000,

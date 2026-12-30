@@ -186,10 +186,16 @@ function attributedSuspicion(i: Intent, name: string, after: string) {
     /^(?:さん)?(?:が|も)(?:疑って|うたがって|怪しん)/.test(after)
   )
 }
+const acknowledgement =
+  /^(?:さん|くん|ちゃん)?(?:が|を|は|のことを?)(?:怪しい|あやしい|疑ってる|うたがってる)(?:と思ってる|って思う)?んだね(?=$|[、,♪])/
+// 「疑ってないよ」 accuses nobody.
+const reassurance = /(?:疑|うたが)(?:ってい?ない|ってい?ません|わない)(?!の?[?？は])/g
 function wrongTarget({ mentions, target, i }: Line) {
-  for (const { p, after, before } of mentions) {
+  for (const { p, after: rest, before } of mentions) {
+    const after = i.kind === 'reply' ? rest.replace(reassurance, '') : rest
     if (
       p.name !== target &&
+      !(i.kind === 'reply' && i.subject === p.id && acknowledgement.test(after)) &&
       !(i.about && /^(?:さん)?[、,]?人狼を(?:やっつけ|ねら|退治)/.test(after)) &&
       !(i.about && i.subject === p.id && /^(?:さん)?[はが]?人狼(?:なら|だった[?]|だったら)/.test(after)) &&
       !attributedSuspicion(i, p.name, after) &&
@@ -334,7 +340,12 @@ function matchesReason(line: Line, why: string, kind: keyof typeof reasons, slot
 function extraQuestion({ i, say }: Line) {
   const marks = say.match(/[?？]/g)?.length ?? 0
   const asks = say.match(/だれ|誰|どっち|どちら|どうして|なぜ|なんで|どう思|どうやって/g)?.length ?? 0
-  if (i.kind === 'ask')
+  if (
+    i.kind === 'reply' &&
+    /[?？].*(?:なぜ|だれ|誰|どっち|どうして|なんで|どう思|どこ|いつ|何を|ないの|なの|ですか)/.test(say)
+  )
+    return true
+  if (i.kind === 'ask' || i.kind === 'reply')
     return marks > 1 || asks > 1 || /[?？].+(?:教えて|聞かせて(?!おくれ)|かな|かい|ですか)/.test(say)
   return (
     marks > 1 ||
@@ -448,6 +459,48 @@ function unauthorizedClaim({ i, text, compact, m }: Line) {
     : text
   return selfClaim.test(text) || bareClaim.test(speech) || !!statedRole(compact)
 }
+const replyFacts = [
+  /(?:占|うらな|調べ|しらべ|霊媒|れいばい)(?:っ[たて]|た|て|いました|ました|した|しました|結果|いの?結果)/,
+  /(?:投票|とうひょう|追放)(?:した|して|しました|された|先|だった)|(?:に|へ|票を?)(?:入れ|いれ)(?:た|て|ました)|票(?:が|を|は)(?:集ま|もら|あつま|@)|[0-9一二三四五六七八九十]票/,
+  /(?:守|まも|襲|おそ|かば|狙|ねら)(?:った|ってい?た|りました|われた|いました|られた|ってあげた|ってくれた)|(?:噛|か)(?:んだ|まれた|みました)|護衛し|襲撃し|助けた/,
+  /(?<!面)白(?!い|く)|黒|(?:しろ|くろ)(?:だ|です)|結果(?:は|が|で|を出)|(?:人狼|狼|じんろう|おおかみ)(?:じゃ|では)(?:な|あり)/,
+  /怪し|あやし|疑|うたが|嘘|うそ(?:つき|を?つい)|(?:狼|じんろう|おおかみ)(?:だ|っぽ|かも|かな|です|に見)|に投票|に入れる|を追放|が犯人|がにおう|に決まり|が候補/,
+  new RegExp('(?:は|が|って|も|こそ|本物の)(?:' + rolePattern + ')(?!を|に|の|が|探)'),
+]
+function inventedReply(line: Line) {
+  const { i, m, mentions } = line
+  if (i.kind !== 'reply') return false
+  let words = line.compact
+  for (const { p, start, end, after } of mentions.toReversed()) {
+    const ack = p.id === i.subject ? acknowledgement.exec(after) : null
+    words = words.slice(0, start) + '@' + words.slice(end + (ack?.[0].length ?? 0))
+  }
+  const text = hiragana(words).replace(reassurance, '')
+  if (
+    text.includes('@') &&
+    /(?:ぼく|僕|わたし|私|おれ|俺)もそう思う|同感|さんに賛成/.test(text) &&
+    /怪し|あやし|疑|うたが/.test(i.source)
+  )
+    return true
+  if (replyFacts.some((pattern) => pattern.test(text))) return true
+  return inventedEndorsement(m, i.name, mentions, words)
+}
+function inventedEndorsement(m: Mind, name: string, mentions: Line['mentions'], words: string) {
+  const role = words.match(new RegExp(rolePattern))?.[0]
+  if (
+    (!role && !/名乗|なのり|本物|ほんもの|宣言|[Cc][Oo]|占い|霊媒|主張/.test(words)) ||
+    !/信じ|しんじ|本物|ほんもの|賛成|正し|頼り|味方|信用|応援|心強|安心|納得|同意|すごい|本当/.test(words)
+  )
+    return false
+  const people = mentions.length ? mentions.map((x) => x.p) : m.view.players.filter((p) => p.name === name)
+  return (
+    !people.length ||
+    people.some(
+      (p) =>
+        !m.claims.some((c) => c.from === p.id && c.day === m.view.day && (!role || names[c.role] === role)),
+    )
+  )
+}
 const rules = {
   hearsay: ({ text }) => text.includes('とのこと'),
   echo: echoesQuestion,
@@ -460,12 +513,14 @@ const rules = {
       text,
     ),
   uncertainty: ({ i, text }) =>
+    i.kind !== 'reply' &&
     !(i.kind === 'answer' && !i.candidate) &&
     /わから|(?<!自)分から|わかんない|分かんない|迷って|決められな|決め手がな|考え中/.test(
       i.kind === 'defend' ? text.replace(/疑われる理由が(?:わ|分)からない/g, '') : text,
     ),
   appearance: ({ i, text }) =>
     i.kind !== 'hello' && /帽子|ぼうし|髪|ひげ|眼鏡|めがね|かみかざり|花かざり/.test(text),
+  inventedReply,
   silentAttribution,
   wrongTarget,
   silentSubject,

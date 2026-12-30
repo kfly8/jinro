@@ -1,10 +1,11 @@
+import { nextOwed, responder, replyPool, intermission } from './replies'
 import { latest, about } from '../domain/npc/claims'
 import { living } from '../domain/game'
 import type { Session } from './session'
 import type { Clock } from './state'
 import { humans, type Player } from './state'
 import { pick } from '../domain/random'
-import { directQuestion, freshAccuser } from '../domain/npc/mentions'
+import { freshAccuser } from '../domain/npc/mentions'
 import { personas } from '../domain/npc/personas'
 
 function openClaim({ state: s, turns }: Session) {
@@ -30,7 +31,6 @@ function speakers(r: Session) {
       r.turns?.some((t) => t.from === p.id && t.kind === 'defend')
     )
       return [p]
-    if (directQuestion(s, p.id, undefined, r.turns)) return [p]
     if (lines !== 1) return []
     // The same for every role, so that a second turn does not prove a real seer.
     const accused = s.claims.some((c) => c.day === s.day && c.result?.playerId === p.id && c.result.isWolf)
@@ -42,38 +42,30 @@ export function canSpeak(r: Session) {
   return r.state.ai === 'on' && humans(r.state).some((p) => p.alive && p.connected)
 }
 export function schedule(r: Session, c: Clock) {
-  if (!speakers(r).length) return
+  if (!speakers(r).length && !(nextOwed(r) && replyPool(r).length)) return
   r.publish = c.now + 4000 + Math.floor(c.random() * 5001)
   // Leave the full eight seconds for inference without delaying the next line.
   r.next = canSpeak(r) ? c.now + 1000 : r.publish
 }
 
-export function preferMention(r: Session, text: string) {
-  const s = r.state
-  const target = living(s)
-    .filter(
-      (p) =>
-        p.isNpc &&
-        text.includes(p.name) &&
-        ((r.counts[p.id] ?? 0) < Math.max(2, personas[p.avatar].lines) ||
-          ((r.counts[p.id] ?? 0) === personas[p.avatar].lines &&
-            directQuestion(r.state, p.id, undefined, r.turns))),
-    )
-    .sort((a, b) => text.indexOf(a.name) - text.indexOf(b.name))[0]
-  if (target) r.preferred = target.id
-}
 export function nextSpeaker(r: Session, c: Clock) {
   const pool = speakers(r)
   r.next = undefined
+  const duty = nextOwed(r)
+  if (duty && !(pool.length && intermission(r))) {
+    const p = responder(r, duty, c.random)
+    if (p) return { p, closing: pool.length <= 2, introduction: false, duty }
+  }
   if (!pool.length) return
+  return ordinary(r, c, pool)
+}
+function ordinary(r: Session, c: Clock, pool: Player[]) {
   const ask = r.turns?.findLast((t) => t.kind === 'ask' && !t.human && t.name)
   const owed =
     ask &&
     pool.find((p) => p.name === ask.name && !r.turns?.some((t) => t.from === p.id && t.line > ask.line))
-  const question = pool.find((p) => directQuestion(r.state, p.id, undefined, r.turns))
   const preferred =
     owed ??
-    question ??
     pool.find((p) => freshAccuser(r.state, p.id, r.turns, r.told)) ??
     pool.find((p) => p.id === r.preferred)
   const greeted = r.greeted ?? []
@@ -87,5 +79,5 @@ export function nextSpeaker(r: Session, c: Clock) {
   const p = preferred ?? pick(greeters.length ? greeters : fresh.length ? fresh : pool, c.random)
   if (p.id === r.preferred) r.preferred = undefined
 
-  return { p, closing: pool.length <= 2, introduction: greeters.length > 0 }
+  return { p, duty: null, closing: pool.length <= 2, introduction: greeters.length > 0 }
 }
