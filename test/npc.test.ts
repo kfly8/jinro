@@ -104,6 +104,22 @@ it('checks the barking voice as strictly as the others', () => {
   expect(check('{"say":"ただの勘だけど、わたしはあきさんだと思うワン！"}', m, guess)).toBeTruthy()
   expect(check('{"say":"あきさん、ワンさんに一票。ただの勘。"}', m, guess)).toBeNull()
 })
+it.each([
+  ['おら', 'だべ'],
+  ['うち', 'っす'],
+  ['アタイ', 'にゃ'],
+])('checks role claims and hunches in the voice of %s', (first, ending) => {
+  const m = mind(setup('villager'))
+  for (const say of [`占い師${ending}！`, `${first}は占い師${ending}！`, `${first}の役職は占い師。`])
+    expect(check(JSON.stringify({ say }), m, greet), say).toBeNull()
+  const guess = { kind: 'conclude', name: 'あき', why: gut } as const
+  const say = `ただの勘だけど、${first}はあきさん${ending}！`
+  expect(check(JSON.stringify({ say }), m, guess)).toBeTruthy()
+  expect(check(JSON.stringify({ say: 'さっき笑った。' + say }), m, guess)).toBeNull()
+})
+it('allows うち meaning among', () => {
+  expect(check('{"say":"3人のうち、占い師だったのはだれっすか？"}', mind(setup()), greet)).toBeTruthy()
+})
 it('has a name, voice, woodcut and label for every avatar', () => {
   expect(npcNames).toHaveLength(AVATAR_COUNT)
   expect(new Set(npcNames).size).toBe(AVATAR_COUNT)
@@ -721,6 +737,12 @@ it.each([
   ['人狼だったんだよ。', true],
   ['人狼だったであります！', true],
   ['人狼だったですぅ…！', true],
+  ['人狼だったべ。', true],
+  ['人狼っす！', true],
+  ['人狼にゃ。', true],
+  ['人狼じゃないだべ。', false],
+  ['人狼ではないっす！', false],
+  ['人狼じゃないにゃ。', false],
   ['人狼だったかも', null],
   ['人狼だったりして？', null],
   ['人狼じゃなかったですぅ…', false],

@@ -18,6 +18,9 @@ export const npcNames = [
   'ハナ',
   'モカ',
   'ウタ',
+  'マル',
+  'チコ',
+  'ミケ',
 ]
 function freeAvatars(s: State) {
   return npcNames.map((_, i) => i).filter((i) => !s.players.some((p) => p.avatar === i))

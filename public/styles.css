@@ -483,10 +483,13 @@ footer button {
   width: min(400px, 94vw);
   padding: min(20px, 4vw);
 }
+#faces {
+  overflow-y: auto;
+}
 .face-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(44px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(5, minmax(44px, 1fr));
+  gap: 6px;
   margin-top: 10px;
 }
 .entry button.face {
