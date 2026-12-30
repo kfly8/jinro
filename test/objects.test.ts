@@ -294,7 +294,8 @@ it('persists the frame limiter on the socket and closes repeat violators', async
   sockets.push(ws)
   const s = lobby('あいことば')
   s.players = [{ ...seat('a', 'あ', 0), connected: true }]
-  s.phase = 'ended'
+  s.phase = 'day'
+  s.day = 1
   kv.put('room', {
     state: s,
     tokens: { a: 'token' },
