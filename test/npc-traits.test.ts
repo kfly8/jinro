@@ -16,7 +16,7 @@ import { intent } from '../domain/npc/intent'
 import { listeners } from '../domain/npc/defence'
 import { credibility } from '../domain/npc/credibility'
 import { personas } from '../domain/npc/personas'
-import { daydream, smalltalkReply } from '../domain/npc/smalltalk'
+import { smalltalkReply } from '../domain/npc/smalltalk'
 
 const zero = () => 0
 const high = () => 0.999
@@ -75,14 +75,13 @@ function speak(r: Session) {
   return job.i
 }
 
-it('draws five independent axes before consulting any role or avatar', () => {
-  const values = [0.499, 0.5, 0.5, 0.499, 0.2]
+it('draws four independent axes before consulting any role or avatar', () => {
+  const values = [0.499, 0.5, 0.5, 0.499]
   expect(drawTraits(() => values.shift()!)).toEqual({
     outgoing: true,
     bold: false,
     wary: false,
     playful: true,
-    careless: false,
   })
   const r = start()
   const draw = () => {
@@ -110,11 +109,9 @@ it('keeps traits across mornings and rerolls on rematch', () => {
     enterPhase(r, r.state, { now: 1, random: high })
     expect(r.traits).toEqual(first)
   }
-  r.daydreamed = ['npc1']
   for (const type of ['rematch', 'start'] as const)
     apply(r, { type: 'message', id: 'h', message: { type } }, { now: 1, random: high })
   expect(Object.values(r.traits!)).toEqual(Array(7).fill(quiet))
-  expect(r.daydreamed).toEqual([])
 })
 
 it('reveals only the short description at the end, even to ghosts and wolves', () => {
@@ -140,7 +137,7 @@ it('reveals only the short description at the end, even to ghosts and wolves', (
       for (const p of old.players) expect(p).not.toHaveProperty('traits')
       if (phase !== 'ended') expect(view).toStrictEqual(old)
       for (const p of view.players) {
-        if (p.isNpc && phase === 'ended') expect(p.traits).toBe('目立ちたがり × ほら吹き × うっかり屋')
+        if (p.isNpc && phase === 'ended') expect(p.traits).toBe('目立ちたがり × ほら吹き')
         else expect(p).not.toHaveProperty('traits')
       }
     }
@@ -314,27 +311,19 @@ it('never lets a decoy counter a knight or offer a reading', () => {
   expect(['claim', 'declare']).not.toContain(intent(speaker(r), zero, false).kind)
 })
 
-it('adds the daydream once, retains the answer and keeps the prompt private', () => {
+it('answers at once, never as if it had not listened, and keeps the prompt short', () => {
   const r = room()
   say(r, 'おなかすいた')
   const m = speaker(r)
   const i = speak(r)
-  expect(i).toMatchObject({ kind: 'reply', daydream: true })
   if (i.kind !== 'reply') throw Error()
   expect(r.state.log.at(-1)?.text).toContain(i.topic)
+  expect(r.state.log.at(-1)?.text).not.toContain('ぼーっと')
   expect(nextOwed(r)).toBeUndefined()
-  expect(check(JSON.stringify({ say: daydream }), m, i)).toBeNull()
+  expect(check(JSON.stringify({ say: 'ごめん、ぼーっとしてた！' + i.topic }), m, i)).toBeNull()
   const messages = prompt(m, i)
-  const data = JSON.parse(messages[1].content)
-  expect(data.気質).toContain('目立ちたがり・ほら吹き・疑い深い・ノリがいい・うっかり屋')
-  expect(data.意図).toContain(daydream)
+  expect(JSON.parse(messages[1].content).気質).toContain('目立ちたがり・ほら吹き・疑い深い・ノリがいい')
   expect(messages.map((x) => x.content).join('').length).toBeLessThan(1600)
-  r.state.day++
-  say(r, 'おはよう')
-  const next = speak(r)
-  expect(next).not.toHaveProperty('daydream')
-  expect(check(JSON.stringify({ say: daydream + 'おはよう！' }), speaker(r), next)).toBeNull()
-  expect(nextOwed(r)).toBeUndefined()
 })
 
 it('keeps the bluff plan, private role and other traits out of a full prompt', () => {
@@ -344,7 +333,6 @@ it('keeps the bluff plan, private role and other traits out of a full prompt', (
     name: 'こむぎ',
     source: 'おはよう'.repeat(20),
     topic: 'やっほー',
-    daydream: true,
   } as const
   for (let id = 1; id <= 20; id++)
     r.state.log.push({ id, kind: 'chat', channel: 'public', phase: 'day', day: 1, from: '0', text: i.source })
@@ -358,12 +346,9 @@ it('keeps the bluff plan, private role and other traits out of a full prompt', (
   expect(JSON.parse(prompt(speaker(r), i)[1].content)).not.toHaveProperty('気質')
 })
 
-it('checks every voice and skips sensitive replies', () => {
+it('checks every voice in casual replies', () => {
   const r = room()
   const m = speaker(r)
-  const reply = (text: string) => smalltalkReply(m, { line: 1, from: '0', text }, zero)
-  for (const text of ['ソラ、おはよう', 'ハナが怪しい', 'ハナを占ったら黒', '人狼だった', '私は占い師です'])
-    expect(reply(text)).not.toHaveProperty('daydream')
   for (const [avatar] of personas.entries()) {
     const self = m.view.players[1]
     self.avatar = avatar
@@ -383,10 +368,7 @@ it('checks every voice and skips sensitive replies', () => {
     ]) {
       for (const draw of [0, 0.4, 0.9]) {
         const i = smalltalkReply(m, { line: 1, from: '0', text }, () => draw)
-        for (const say of builtLines(i, self)) {
-          expect(say.startsWith(daydream), text).toBe(true)
-          expect(rejection(say, m, i), say).toBeUndefined()
-        }
+        for (const say of builtLines(i, self)) expect(rejection(say, m, i), say).toBeUndefined()
       }
     }
   }
@@ -507,17 +489,6 @@ it.each(['knight', 'hunter'] as const)('lets a real %s come forward unasked now 
   expect(intent(speaker(r), zero, false).kind).not.toBe('declare')
 })
 
-it('drops a daydream when a newer line arrives, once', () => {
-  const r = room()
-  r.greeted = ['1']
-  say(r, 'こわいよー')
-  expect(begin(r, clock)!.i).toMatchObject({ daydream: true })
-  say(r, '私は占い師です')
-  expect(r.pending).toBeUndefined()
-  expect(r.publish).toBeGreaterThanOrEqual(3001)
-  expect(speak(r)).not.toHaveProperty('daydream')
-  expect(r.daydreamed).toEqual(['1'])
-})
 it('speaks of a real one only against a rival', () => {
   const m = speaker(room('knight'))
   const i = { kind: 'declare', role: 'knight', name: '', fellow: false } as const
@@ -527,14 +498,4 @@ it('speaks of a real one only against a rival', () => {
   for (const [avatar] of personas.entries())
     for (const line of builtLines(i, { name: 'ソラ', avatar }))
       expect(rejection(line, m, i), line).toBeUndefined()
-})
-
-it('takes a daydream back after a claim by button too', () => {
-  const r = room()
-  r.greeted = ['1']
-  say(r, 'こわいよー')
-  expect(begin(r, clock)!.i).toMatchObject({ daydream: true })
-  apply(r, { type: 'message', id: '0', message: { type: 'claim', role: 'seer' } }, clock)
-  expect(r.state.claims).toHaveLength(1)
-  expect(r.pending).toBeUndefined()
 })

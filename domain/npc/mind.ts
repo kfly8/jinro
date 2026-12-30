@@ -38,7 +38,6 @@ export type Mind = {
   disguise?: Disguise
   reportDraw?: number
   counter?: string
-  daydreamed?: boolean
   // Raw public id. null reserves an ordinary turn for the room.
   owed?: Owed | null
   // No regular line is left after this one.
@@ -96,7 +95,7 @@ export type Intent = Wording &
     | { kind: 'answer'; name: string; source?: string; candidate?: string; why?: string }
     | { kind: 'doubt' | 'conclude'; name: string; why: string; confirm?: boolean }
     | { kind: 'ask'; name: string; question: string; topic: Turn['topic']; key: string }
-    | { kind: 'reply'; daydream?: boolean; name: string; source: string; topic: string }
+    | { kind: 'reply'; name: string; source: string; topic: string }
     | { kind: 'react'; name: string; source: string; topic: string }
     | { kind: 'declare'; role: RoleId; name: string; fellow: boolean }
     | { kind: 'claim'; name: string; role: 'seer' | 'medium'; wolf: boolean }

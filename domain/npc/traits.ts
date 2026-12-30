@@ -6,12 +6,10 @@ export type Traits = {
   bold: boolean
   wary: boolean
   playful: boolean
-  careless: boolean
 }
 
 export const rates = {
   axis: 0.5,
-  careless: 0.2,
   // `volunteer`: a real knight or hunter coming forward unasked, each day.
   // `opening`: a harmless first-day result, or every such result would come from a liar.
   outgoing: { counter: 0.72, opening: 0.45, clear: 0.75, wolf: 1, volunteer: 0.15 },
@@ -37,14 +35,12 @@ export function drawTraits(random: Random): Traits {
     bold: axis(),
     wary: axis(),
     playful: axis(),
-    careless: random() < rates.careless,
   }
 }
 
 export function manner(t: Traits, reveal = false) {
   const words = [t.outgoing ? '目立ちたがり' : '様子見', t.bold ? 'ほら吹き' : '正直']
   if (!reveal) words.push(t.wary ? '疑い深い' : '信じやすい', t.playful ? 'ノリがいい' : '理屈派')
-  if (t.careless) words.push('うっかり屋')
   return words.join(reveal ? ' × ' : '・')
 }
 

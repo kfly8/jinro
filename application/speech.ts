@@ -1,5 +1,4 @@
 import { manner } from '../domain/npc/traits'
-import { daydream } from '../domain/npc/smalltalk'
 import { pick, type Random } from '../domain/random'
 import { declaration } from './fallback'
 import { previousLines } from './repetition'
@@ -36,7 +35,6 @@ function instruction(i: Intent) {
       return (i.name ? i.name + 'さん' : 'みんな') + 'に「' + i.question + '」と聞く'
     case 'reply':
       return (
-        (i.daydream ? '「' + daydream + '」で始め、そのあと必ず' : '') +
         i.name +
         'さんの「返す発言」の中身に返事をする。自然なら名前で呼ぶ。会話を読んで、共感する、冗談で返す、軽くつっこむ、ひとつ聞き返す、話をゲームにつなげる、から自由に選ぶ。自分の役職を聞かれたら「ひみつ」と楽しくかわし、役職は言わない。誰も疑わず、結果や投票や夜の行動を作らない'
       )

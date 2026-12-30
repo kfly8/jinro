@@ -97,7 +97,6 @@ export function recordLine(r: Session, job: Pending, c: Clock) {
   }
 
   if (line) recordTurn(r, job, line.id, now, target)
-  if (i.kind === 'reply' && i.daydream) (r.daydreamed ??= []).push(id)
   if (i.kind === 'ask') (r.asked ??= []).push(i.key)
   if (i.kind === 'hello') (r.greeted ??= []).push(id)
   else r.counts[id] = (r.counts[id] ?? 0) + 1

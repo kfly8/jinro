@@ -48,7 +48,7 @@ function departure(phase: Phase, seat: number, viewerOut: boolean): PlayerView['
   return null
 }
 
-const manners = ['目立ちたがり × ほら吹き × うっかり屋', '様子見 × 正直', '目立ちたがり × 正直']
+const manners = ['目立ちたがり × ほら吹き', '様子見 × 正直', '目立ちたがり × 正直']
 function roster(phase: Phase, role: RoleId, left: boolean, done: boolean): PlayerView[] {
   const lobby = phase === 'lobby'
   const reveal = left || phase === 'ended'

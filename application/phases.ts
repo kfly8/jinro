@@ -15,7 +15,6 @@ function resetGame(r: Session, c: Clock) {
   const bots = s.players.filter((p) => p.isNpc)
   r.traits = Object.fromEntries(bots.map((p) => [p.id, drawTraits(c.random)]))
   r.disguises = {}
-  r.daydreamed = []
   for (const p of bots) {
     const role = disguise(r.traits[p.id], p.role, s.settings.roles, c.random)
     if (role) r.disguises[p.id] = role

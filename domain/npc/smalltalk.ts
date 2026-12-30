@@ -199,27 +199,6 @@ function kindOf(m: Mind, words: string, claimed: boolean) {
   return kinds.find((k) => (usable[k] ?? true) && smalltalk[k].pattern.test(words))!
 }
 
-export const daydream = 'ごめん、ぼーっとしてた！'
-const casual = new Set<Kind>([
-  'apology',
-  'thanks',
-  'greeting',
-  'night',
-  'fear',
-  'quiet',
-  'laughter',
-  'rest',
-  'unsure',
-  'plan',
-  'statement',
-  'question',
-])
-function canDaydream(m: Mind, kind: Kind, words: string) {
-  if (!m.traits?.careless || m.daydreamed || !casual.has(kind)) return false
-  return !/[@&]|占|うらな|霊媒|れいばい|結果|黒|白|くろ|しろ|騎士|ハンター|村人|狂人|調べ|狼|おおかみ|じんろう|怪し|あやし|疑|うたが|うそ|嘘|票|追放|名乗/.test(
-    words,
-  )
-}
 export function smalltalkReply(m: Mind, owed: Owed, random: Random, claim?: PublicClaim): Intent {
   const players = m.view.players
   const self = players.find((p) => p.id === m.view.you.id)!
@@ -234,7 +213,6 @@ export function smalltalkReply(m: Mind, owed: Owed, random: Random, claim?: Publ
   const answer = subject?.id === self.id ? text.replace('{}さん', () => personas[self.avatar].first) : text
   return {
     kind: 'reply',
-    ...(canDaydream(m, kind, words) && { daydream: true }),
     name: players.find((p) => p.id === owed.from)!.name,
     source: owed.text,
     topic: fill(answer, subject?.name ?? ''),
