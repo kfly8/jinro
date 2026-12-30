@@ -37,7 +37,7 @@ function reading(m: Mind, self: Mind['view']['players'][number]) {
   const { role, id } = self
   const { day } = m.view
   if (!last || (role !== 'seer' && role !== 'medium')) return
-  const wolf = role === 'seer' ? pendingWolf(m) : undefined
+  const wolf = pendingWolf(m)
   const result = wolf ?? last
   const told = m.claims.filter((c) => c.from === id && c.result)
   if (told.some((c) => c.day === day || c.result?.playerId === result.id)) return
@@ -262,6 +262,12 @@ function plannedBluff(context: Context): Intent | undefined {
   if (role === 'medium') return fakeMedium(m, own, random)
   if (!own.length && !m.owed) return { kind: 'declare', role, name: '', fellow: false }
 }
+// Otherwise the first knight or hunter to come forward would always be a liar.
+function volunteer({ m, self, role }: Context): Intent | undefined {
+  if ((role !== 'knight' && role !== 'hunter') || !m.traits || self.claim || m.owed) return
+  if (rivals(m, self.id, role) || (m.reportDraw ?? 1) >= readiness(m.traits).volunteer) return
+  return { kind: 'declare', role, name: '', fellow: false }
+}
 function fakeMedium(m: Mind, own: PublicClaim[], random: Random): Intent | undefined {
   const votes = m.votes?.length ? m.votes : [m.view.lastVote]
   const exile = votes.findLast((v) => v?.exiled && v.day < m.view.day)?.exiled
@@ -277,7 +283,7 @@ function fakeMedium(m: Mind, own: PublicClaim[], random: Random): Intent | undef
 }
 function bluff(context: Context): Intent | undefined {
   const { second, v, m, self, role, random, others, chat } = context
-  if (m.traits) return plannedBluff(context)
+  if (m.traits) return volunteer(context) ?? plannedBluff(context)
   // An accused seer reports after defending itself, so an accused bluffer must be able to as well.
   const mayBluff =
     !second || m.accuser || m.accusedToday || m.turns?.some((t) => t.from === self.id && t.kind === 'defend')

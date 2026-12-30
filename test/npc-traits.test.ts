@@ -498,3 +498,11 @@ it('opens the first day with a harmless result as a real seer may, not only as a
   r.traits![1] = quiet
   expect(intent(speaker(r), zero, false).kind).not.toBe('claim')
 })
+
+it.each(['knight', 'hunter'] as const)('lets a real %s come forward unasked now and then', (role) => {
+  const r = room(role)
+  r.reportDraws![1] = 0.1
+  expect(intent(speaker(r), zero, false)).toMatchObject({ kind: 'declare', role })
+  r.reportDraws![1] = 0.5
+  expect(intent(speaker(r), zero, false).kind).not.toBe('declare')
+})
