@@ -12,6 +12,7 @@ export type Reply = { kind: 'failure' | 'budget' } | { kind: 'response'; output:
 export interface Pending {
   key: string
   answered?: number
+  replyTo?: number
   seen?: number
   speaker: string
   intent: Intent

@@ -78,6 +78,11 @@ function waiting(m: Mind, chat: Chat, name: string) {
   const ask = m.turns?.findLast((t) => t.kind === 'ask' && !t.human && t.name === name)
   return ask && waitingFor(m, chat, ask)
 }
+// Each answer earns its own response, even from the one who asked.
+function openReply(m: Mind, c: PublicClaim, chat: Chat) {
+  const reply = chat.replies.findLast((r) => r.about === about(c))
+  return reply && !m.turns?.some((t) => t.about === about(c) && t.line > reply.line.id) ? reply : undefined
+}
 export function followupOptions(m: Mind, c: PublicClaim, chat: Chat, closing: boolean): Option[] {
   const p = chat.players.find((p) => p.id === c.from)
   if (!p || p.id === m.view.you.id) return []
@@ -85,9 +90,8 @@ export function followupOptions(m: Mind, c: PublicClaim, chat: Chat, closing: bo
   const used = m.turns?.filter((t) => t.about === about(c)) ?? []
   const replies = chat.replies.filter((r) => r.about === about(c))
   if (!m.view.settings.roles[c.role]) return used.length ? [] : options(m, c, used)
-  // Each answer earns its own response, even from the one who asked.
-  const reply = replies.at(-1)
-  if (reply && !used.some((t) => t.line > reply.line.id)) return answerOptions(m, reply)
+  const reply = openReply(m, c, chat)
+  if (reply) return answerOptions(m, reply)
   const limit = (closing || p.isNpc ? 1 : 2) + replies.length
   if (used.length >= limit || used.some((t) => t.from === m.view.you.id)) return []
   return unusedOptions(m, c, !p.isNpc && !waiting(m, chat, p.name), used, replies)
@@ -118,6 +122,7 @@ export function followup(
     const name = chat.players.find((p) => p.id === c.from)!.name
     const key = about(c)
     const subject = choice.subject
+    const to = openReply(m, c, chat)?.line.id ?? projectedLine(m, c.line)
     if ('ask' in choice) {
       const topic = choice.ask
       const { text, wording } = chooseWords(m, 'ask/' + topic, prompts[topic].lines, random)
@@ -133,11 +138,12 @@ export function followup(
         question,
         wording,
         about: key,
+        to,
         subject,
       }
     }
     const source = chat.lines.findLast((e) => e.from === c.from)?.text ?? ''
-    return { ...replyTo(m, random, name, source, choice.react, choice.slot), about: key, subject }
+    return { ...replyTo(m, random, name, source, choice.react, choice.slot), about: key, to, subject }
   }
 }
 
@@ -193,6 +199,7 @@ export function declare(m: Mind, random: Random): Intent | undefined {
         name: p.name,
         fellow: settings.roles[c.role] > 1,
         about: about(c),
+        to: projectedLine(m, c.line),
       }
   }
 }

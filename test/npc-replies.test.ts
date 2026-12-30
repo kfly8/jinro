@@ -548,3 +548,30 @@ it('links a published reply to its source in the numbering of each view', () => 
   r.state.log = r.state.log.filter((e) => e.id !== source)
   expect(project(r.state, 'h', 1).log.at(-1)).not.toHaveProperty('replyTo')
 })
+
+it('links a follow-up and a defence to their source on an ordinary turn', () => {
+  const r = room()
+  for (let n = 0; n < 3; n++) {
+    chat(r, 'おなかすいた' + n)
+    speak(r)
+  }
+  apply(r, { type: 'message', id: 'b', message: { type: 'claim', role: 'seer' } }, { now: 0, random: zero })
+  const claim = r.state.claims.at(-1)!.line
+  chat(r, 'おなかすいた！', 0)
+  const asked = speak(r)
+  expect(asked.m.owed).toBeFalsy()
+  expect(asked.i).toMatchObject({ kind: 'ask', topic: 'reading' })
+  expect(r.state.log.at(-1)!.replyTo).toBe(claim)
+})
+
+it('links an unasked defence to the accusation', () => {
+  const r = room()
+  const accusation = chat(r, 'ムギさんが怪しい')
+  // Somebody else has already answered it.
+  r.turns = [{ kind: 'reply', from: 'g', name: 'まめ', line: accusation, answered: accusation }]
+  r.counts = { g: 99, t: 99 }
+  const { i } = speak(r)
+  expect(i.kind).toBe('defend')
+  expect(r.turns!.at(-1)!.answered).toBeUndefined()
+  expect(r.state.log.at(-1)!.replyTo).toBe(accusation)
+})
