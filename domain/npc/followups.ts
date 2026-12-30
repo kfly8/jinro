@@ -61,7 +61,8 @@ function rivalry(m: Mind, { role }: PublicClaim): Option[] {
 }
 function options(m: Mind, c: PublicClaim, used: Turn[]): Option[] {
   if (!m.view.settings.roles[c.role]) return [{ react: 'absent', slot: names[c.role] }]
-  return [...rivalry(m, c), ...roleOptions(m, c, used)]
+  const rival = rivalry(m, c)
+  return rival.length ? rival : roleOptions(m, c, used)
 }
 function roleOptions(m: Mind, c: PublicClaim, used: Turn[]): Option[] {
   const { role } = c

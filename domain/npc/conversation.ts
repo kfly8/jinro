@@ -1,7 +1,7 @@
-import { declines, namedPlayers, restates, volunteered } from './claims'
+import { declines, onlyOther } from './claims'
 import { prompts } from './claim-phrases'
 import type { Topic } from './questions'
-import type { Mind, Participant, Turn } from './mind'
+import type { Mind, Participant, Told, Turn } from './mind'
 
 export function today({ view }: { view: Pick<Mind['view'], 'log' | 'day'> }) {
   return view.log.filter(
@@ -76,7 +76,6 @@ function humanOpinions(
   players: Participant[],
   line: Reply['line'],
   opinions: Map<string, Map<string, { value: number; line: number }>>,
-  speaker: Participant,
 ) {
   const from = line.from!
   const readings = players
@@ -88,8 +87,6 @@ function humanOpinions(
     for (const previous of opinions.values()) if (previous.get(from)?.value === 1) previous.delete(from)
   }
   for (const { subject, sign } of readings) {
-    // A report counts as a claim; the same words are not an opinion too.
-    if (restates(line.text, speaker, players, subject.id)) continue
     if (!opinions.has(subject.id)) opinions.set(subject.id, new Map())
     opinions.get(subject.id)!.set(from, { value: sign, line: line.id })
   }
@@ -128,10 +125,13 @@ function npcOpinion(players: Participant[], turn?: Turn) {
     sign: turn?.target ? 1 : 0,
   }
 }
-export function claimLine(m: Mind, line: Reply['line'], report = false) {
-  return m.claims.some(
-    (c) => c.from === line.from && projectedLine(m, c.line) === line.id && (!report || c.result),
-  )
+export function claimLine(m: Mind, line: Reply['line']) {
+  return m.claims.some((c) => c.from === line.from && projectedLine(m, c.line) === line.id)
+}
+function planned(m: Mind, speaker: Participant, line: Reply['line'], told?: Told): Reply | undefined {
+  if (!told?.topic) return
+  const { topic, about } = told
+  return { speaker, line, sign: 0, topic, about, subject: m.view.players.find((p) => p.id === told.subject) }
 }
 export function discussion(m: Mind) {
   const players = m.view.players.filter((p) => p.alive)
@@ -145,49 +145,33 @@ export function discussion(m: Mind) {
     const speaker = players.find((p) => p.id === from)
     if (!speaker || line.kind !== 'chat') continue
     const turn = turns.find((t) => t.line === line.id)
-    if (claimLine(m, line, true)) {
-      // 「モカは黒。今夜はゲンを占う」 also tells a plan.
-      const plan = plannedIn(m, { speaker, line, sign: 0 })
-      if (plan) replies.push(plan)
+    const told = m.told?.find((t) => t.line === line.id)
+    const plan = planned(m, speaker, line, told)
+    // A report counts as a claim; the same words are not an opinion too.
+    if (told?.reports.length) {
+      replies.push(...(plan ? [plan] : []))
       continue
     }
-    const reading = speaker.isNpc
-      ? npcOpinion(players, turn)
-      : humanOpinions(players, line, opinions, speaker)
+    const reading = speaker.isNpc ? npcOpinion(players, turn) : humanOpinions(players, line, opinions)
     const reply: Reply = { speaker, line, ...reading }
-    const answer = answered(m, reply, replies, turn, players)
+    const answer = answered(m, reply, replies, turn, players) ?? plan ?? (reply.subject && reply)
     if (answer) replies.push(answer)
   }
   return { lines, opinions, replies, players, spoken: speakersToday(m, lines) }
 }
 function answered(m: Mind, reply: Reply, replies: Reply[], turn: Turn | undefined, players: Participant[]) {
-  const { speaker, line, subject } = reply
+  const { speaker, line } = reply
   const asked = m.turns?.findLast(
     (t) => t.kind === 'ask' && !t.human && t.name === speaker.name && t.line < line.id,
   )
   if (asked && isAnswer(reply, asked, replies, turn, players))
     return { ...answerRecord(reply, asked, m.view.players), askedBy: asked.from }
-  return plannedIn(m, reply) ?? (subject && reply)
 }
-function plannedIn(m: Mind, reply: Reply) {
-  const { speaker, line } = reply
-  // Words from before the claim were not said in that role.
-  const claims = m.claims.filter((c) => projectedLine(m, c.line) <= line.id)
-  const told = speaker.isNpc ? undefined : volunteered(line.text, speaker.id, claims, m.view.day)
-  return told && answerRecord(reply, told, m.view.players, told.text)
-}
-function answerRecord(
-  reply: Reply,
-  asked: Pick<Turn, 'topic' | 'about'>,
-  players: Participant[],
-  text = reply.line.text,
-): Reply {
+function answerRecord(reply: Reply, asked: Pick<Turn, 'topic' | 'about'>, players: Participant[]): Reply {
+  const { text } = reply.line
   if (!asked.topic || !(asked.topic in prompts) || declines.test(text)) return reply
-  const found = namedPlayers(text, players)
-  const subject =
-    found.length === 1
-      ? players.find((p) => p.id === found[0].player.id && p.id !== reply.speaker.id)
-      : undefined
+  const id = onlyOther(text, reply.speaker.id, players)
+  const subject = players.find((p) => p.id === id)
   return { ...reply, subject, topic: asked.topic, about: asked.about }
 }
 function answers(text: string, topic: Topic | undefined, names: string[]) {

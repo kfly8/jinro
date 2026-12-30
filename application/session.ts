@@ -2,7 +2,7 @@ import { project } from './view'
 import { publicDepartures } from '../domain/visibility'
 import { living } from '../domain/game'
 import type { State, Player } from './state'
-import type { Defence, DayRecord, Turn, Intent, Mind } from '../domain/npc/mind'
+import type { Defence, DayRecord, Told, Turn, Intent, Mind } from '../domain/npc/mind'
 import { accusations, pressure } from '../domain/npc/mentions'
 import { personas } from '../domain/npc/personas'
 import type { check } from './check'
@@ -32,6 +32,7 @@ export interface Session {
   voteWordings?: string[]
   reasons?: Record<string, string>
   turns?: Turn[]
+  told?: Told[]
   asked?: string[]
   greeted?: string[]
   preferred?: string
@@ -63,7 +64,7 @@ export function mind(r: Session, p: Player, now: number): Mind {
           {
             line: ids.get(d.line) ?? 0,
             raw: d.line,
-            renewed: accusations(r.state, d.id).some((a) => a.line > d.line),
+            renewed: accusations(r.state, d.id, undefined, r.told).some((a) => a.line > d.line),
             missed: d.missed,
           },
         ]),
@@ -74,11 +75,12 @@ export function mind(r: Session, p: Player, now: number): Mind {
       .map((q) => q.id),
     asked: r.asked,
     turns: r.turns?.map((t) => ({ ...t, line: ids.get(t.line) ?? 0, seen: ids.get(t.seen ?? 0) })),
+    told: r.told?.map((t) => ({ ...t, line: ids.get(t.line) ?? 0 })),
     results: p.results,
     claims: r.state.claims,
     projectedLines: ids,
     departures: publicDepartures(r.state),
     hint: r.hints[p.id],
-    ...pressure(r.state, p.id, r.turns),
+    ...pressure(r.state, p.id, r.turns, r.told),
   }
 }

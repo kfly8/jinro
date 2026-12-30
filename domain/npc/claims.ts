@@ -50,7 +50,7 @@ const plain = (s: string) =>
 const opening =
   /^(?:(?:実は|じつは|えっと|あの|ねえ|みんな|はい|本当は|もう|[、,])+|(?:いや|いえ|違うよ?|ちがうよ?|え[ー〜]*|うん|じゃあ|それなら|あのね|ごめん|[^、,。]{1,8}(?:さん|くん|ちゃん))[、,]|じゃあ)/
 const withdrawn =
-  /なんちゃって|冗談|じょうだん|(?:^|[。.!?、,])(?:うそ|ウソ|嘘)(?:だよ|です|だ)?(?=$|[。.!?、,])/
+  /取り消|とりけ|撤回|やっぱり?(?:なし|違|ちが)|なんちゃって|冗談|じょうだん|(?:^|[。.!?、,])(?:うそ|ウソ|嘘)(?:だよ|です|だ)?(?=$|[。.!?、,])/
 const excluded = /[?「」『』"]|って(?:言|いっ)|と言って|もし|だと思|かも|だったら|だとおも/
 const called = /^[^、,。]{1,8}(?:さん|くん|ちゃん)[、,]/
 function roleOf(word: string) {
@@ -161,17 +161,16 @@ function readerOf(text: string, role?: RoleId | null): Reader | undefined {
   // Telling a reading says which role one has.
   if (!role && /占っ[たて]|占いました/.test(text)) return 'seer'
 }
-function subjectOf(speaker: string, context: Context, role: Reader) {
-  const { asked, previous, players } = context
-  const named = previous && readings(plain(previous), speaker, context, role).last
-  if (named) return named
-  if (asked?.topic === 'outcome') return players.find((p) => p.id === asked.subject)
+function subjectOf(speaker: string, context: Context, role: Reader, previous: string) {
+  const { asked, players } = context
+  const named = readings(previous, speaker, context, role).last
+  return named ?? (asked?.topic === 'outcome' ? players.find((p) => p.id === asked.subject) : undefined)
 }
 // 「モカは黒。今夜はゲンを占う」 has a plan beside the reading; 「モカは黒。たぶん」 is a guess.
 function settled(text: string, players: Player[]) {
-  const sentences = text.split(/[。.!]+/)
+  const sentences = text.split(/[。.!]+|(?<=\?)/)
   const doubtful = sentences.filter((s) => uncertain.test(s))
-  if (doubtful.some((s) => /[?]/.test(s) || !namedPlayers(s, players).length)) return ''
+  if (doubtful.some((s) => !namedPlayers(s, players).length)) return ''
   return sentences.filter((s) => !uncertain.test(s)).join('。')
 }
 // 「モカが占った結果」 is somebody else's reading.
@@ -187,11 +186,12 @@ export function statedClaims(text: string, speaker: string, context: Context): C
   if (withdrawn.test(s)) return []
   const stated = statedRole(s)
   const known = stated ?? context.claim
-  const role = readerOf(s, known) ?? readerOf(plain(context.previous ?? ''), known)
   const certain = settled(s, context.players)
+  const previous = settled(plain(context.previous ?? ''), context.players)
+  const role = readerOf(certain, known) ?? readerOf(previous, known)
   if (role && certain && !ambiguous(certain, context.players) && !secondhand(s, context.players)) {
-    const subject = subjectOf(speaker, context, role)
-    if (stated || subject || reported.test(s) || context.asked?.topic === 'reading') {
+    const subject = subjectOf(speaker, context, role, previous)
+    if (stated || subject || reported.test(certain) || context.asked?.topic === 'reading') {
       const { claims } = readings(certain, speaker, context, role, subject)
       if (claims.length) return claims
     }
@@ -223,18 +223,11 @@ export function volunteered(text: string, speaker: string, claims: PublicClaim[]
   if (!claim || /[?？]/.test(text) || declines.test(text)) return
   for (const sentence of text.split(/[。.!！]/)) {
     const topic = plans[claim.role]?.find(([, pattern]) => pattern.test(sentence))?.[0]
-    if (topic) return { topic, about: about(claim), text: sentence }
+    // The result of that reading is known already.
+    if (topic && !(topic === 'reading' && claim.result)) return { topic, about: about(claim), text: sentence }
   }
 }
-
-/** The words only repeat a report, which counts as a claim and not as an opinion too. */
-export function restates(
-  text: string,
-  speaker: Pick<GamePlayer, 'id' | 'claim'>,
-  players: Player[],
-  id: string,
-) {
-  return statedClaims(text, speaker.id, { players, claim: speaker.claim }).some(
-    (c) => c.result?.playerId === id,
-  )
+export function onlyOther(text: string, speaker: string, players: Player[]) {
+  const found = namedPlayers(text, players)
+  return found.length === 1 && found[0].player.id !== speaker ? found[0].player.id : undefined
 }

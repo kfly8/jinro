@@ -1,5 +1,4 @@
-import { restates } from './claims'
-import type { Mind, Turn } from './mind'
+import type { Mind, Told, Turn } from './mind'
 import type { Game } from '../game'
 import { today, opinion } from './conversation'
 export function latestMention(m: Mind, lines = today(m)) {
@@ -34,7 +33,7 @@ export function directQuestion(
 }
 
 type PublicDay = Pick<Game, 'day' | 'log' | 'claims' | 'players'>
-export function accusations(s: PublicDay, id: string, turns: Turn[] = []) {
+export function accusations(s: PublicDay, id: string, turns: Turn[] = [], told: Told[] = []) {
   const player = s.players.find((p) => p.id === id)!
   const reports = s.claims
     .filter((c) => c.day === s.day && c.result?.playerId === id && c.result.isWolf)
@@ -47,7 +46,7 @@ export function accusations(s: PublicDay, id: string, turns: Turn[] = []) {
         e.channel === 'public' &&
         e.kind === 'chat' &&
         e.from !== id &&
-        !s.players.some((p) => p.id === e.from && restates(e.text, p, s.players, id)) &&
+        !told.some((t) => t.line === e.id && t.reports.includes(id)) &&
         s.players.some((p) => p.id === e.from && !p.isNpc) &&
         opinion(e.text, player.name, s.players) > 0,
     )
@@ -59,10 +58,10 @@ export function accusations(s: PublicDay, id: string, turns: Turn[] = []) {
 }
 
 // Compare raw log ids here, before projection renumbers them.
-export function pressure(s: PublicDay, id: string, turns?: Turn[]) {
+export function pressure(s: PublicDay, id: string, turns?: Turn[], told?: Told[]) {
   const last = s.log.findLast((e) => e.day === s.day && e.from === id && e.channel === 'public')
   const seen = turns?.findLast((t) => t.from === id && t.line === last?.id)?.seen ?? last?.id
-  const all = accusations(s, id, turns)
+  const all = accusations(s, id, turns, told)
   const fresh = all.filter((a) => seen === undefined || a.line > seen)
   const latest =
     fresh.some((a) => a.direct) || new Set(fresh.map((a) => a.from)).size >= 2 ? fresh.at(-1) : undefined
@@ -73,6 +72,6 @@ export function pressure(s: PublicDay, id: string, turns?: Turn[]) {
   }
 }
 
-export function freshAccuser(s: PublicDay, id: string, turns?: Turn[]) {
-  return pressure(s, id, turns).accuser
+export function freshAccuser(s: PublicDay, id: string, turns?: Turn[], told?: Told[]) {
+  return pressure(s, id, turns, told).accuser
 }

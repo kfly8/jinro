@@ -25,7 +25,10 @@ function speakers(r: Session) {
     if (used < lines) return Array<Player>(lines - used).fill(p)
     if (used > lines) return []
     if (unanswered) return [p]
-    if (freshAccuser(s, p.id, r.turns) || r.turns?.some((t) => t.from === p.id && t.kind === 'defend'))
+    if (
+      freshAccuser(s, p.id, r.turns, r.told) ||
+      r.turns?.some((t) => t.from === p.id && t.kind === 'defend')
+    )
       return [p]
     if (directQuestion(s, p.id, undefined, r.turns)) return [p]
     if (lines !== 1) return []
@@ -71,7 +74,7 @@ export function nextSpeaker(r: Session, c: Clock) {
   const preferred =
     owed ??
     question ??
-    pool.find((p) => freshAccuser(r.state, p.id, r.turns)) ??
+    pool.find((p) => freshAccuser(r.state, p.id, r.turns, r.told)) ??
     pool.find((p) => p.id === r.preferred)
   const greeted = r.greeted ?? []
   const greeters =

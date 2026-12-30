@@ -29,7 +29,10 @@ export type DayRecord = {
   missed: string[]
 }
 export type Defence = { id: string; line: number; convinced: string[]; objection?: boolean; missed?: boolean }
+// What a person's chat line told, decided once when it was said.
+export type Told = { line: number; reports: string[]; topic?: Topic; about?: string; subject?: string }
 export type Mind = {
+  told?: Told[]
   persuaded?: Record<string, { line: number; raw: number; renewed?: boolean; missed?: boolean }>
   independent?: boolean
   history?: Record<number, DayRecord>

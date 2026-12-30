@@ -1,5 +1,6 @@
 import { living, type PublicClaim } from '../domain/game'
 import { mind, type Session, type Pending } from './session'
+import { onlyOther, volunteered } from '../domain/npc/claims'
 import { accusations } from '../domain/npc/mentions'
 import { denial, listeners } from '../domain/npc/defence'
 import type { Clock } from './state'
@@ -14,7 +15,7 @@ export function respond(r: Session, id: string, line: number, kind: 'bare' | 're
   const objection = kind === 'object'
   const past = (r.defences ??= [])
   if (!objection && past.filter((d) => !d.objection && d.id === id).length >= 2) return
-  if (!objection && !accusations(r.state, id, r.turns).some((a) => a.line < line)) return
+  if (!objection && !accusations(r.state, id, r.turns, r.told).some((a) => a.line < line)) return
   const m = mind(
     r,
     r.state.players.find((p) => p.id === id)!,
@@ -25,6 +26,14 @@ export function respond(r: Session, id: string, line: number, kind: 'bare' | 're
   past.push({ id, line, objection, missed, convinced: listeners(r.state.players, kind, c.random) })
 }
 
+function tell(r: Session, from: string, text: string, reports: string[]) {
+  const { log, players, claims, day } = r.state
+  const plan = volunteered(text, from, claims, day)
+  if (!reports.length && !plan) return
+  const subject = plan && onlyOther(plan.text, from, players)
+  const told = (r.told ??= [])
+  told.push({ line: log.at(-1)!.id, reports, topic: plan?.topic, about: plan?.about, subject })
+}
 export function humanLine(
   r: Session,
   from: string,
@@ -45,8 +54,9 @@ export function humanLine(
         r.state.players.filter((p) => p.id !== from).map((p) => p.name),
       )
   if (kind) respond(r, from, line, kind, c)
-  // The reading itself is recorded; do not count it as an opinion too.
-  if (claims.some((c) => c.result)) return
+  const reports = claims.flatMap((c) => c.result?.playerId ?? [])
+  tell(r, from, text, reports)
+  if (reports.length) return
   for (const p of others.toSorted((a, b) => text.lastIndexOf(a.name) - text.lastIndexOf(b.name))) {
     const sign = opinion(text, p.name, r.state.players)
     if (sign > 0) day.said[from] = p.id

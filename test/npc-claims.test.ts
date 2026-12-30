@@ -209,10 +209,32 @@ it('counts a repeated report once and lets the accused answer a suspicion told w
   say(r, '占い師です。モカは人狼です')
   expect(r.state.claims).toHaveLength(1)
   expect(discussion(view(r)).opinions.get('2')?.size ?? 0).toBe(0)
-  expect(accusations(r.state, '2')).toHaveLength(1)
+  expect(accusations(r.state, '2', r.turns, r.told)).toHaveLength(1)
   const other = room()
   say(other, '私は占い師です。モカさんが怪しい')
   expect(accusations(other.state, '2')).toMatchObject([{ from: '0', direct: true }])
+})
+it('takes a retraction, a guess or a question only for the sentence it belongs to', () => {
+  const { players } = room().state
+  const read = (text: string, context: object = {}) => statedClaims(text, '0', { players, ...context })
+  const wolf = [{ role: 'seer', result: { playerId: '2', isWolf: true } }]
+  expect(read('私は占い師です。取り消します')).toEqual([])
+  expect(read('ゲンは黒', { previous: 'モカを占った？' })).toEqual([])
+  expect(read('モカは人狼だよ。今夜はゲンを占う', { claim: 'seer' })).toEqual([])
+  expect(read('モカは黒。ゲンはどう思う？', { claim: 'seer' })).toEqual(wolf)
+})
+it('decides what a line told when it was said', () => {
+  const r = room()
+  say(r, 'モカは白')
+  const trusted = discussion(view(r)).opinions.get('2')?.get('0')?.value
+  say(r, '私は占い師です。ゲンを占ったら人狼だった')
+  expect(discussion(view(r)).replies.filter((x) => x.about)).toEqual([])
+  expect(discussion(view(r)).opinions.get('2')?.get('0')?.value).toBe(trusted)
+  const asked = room()
+  say(asked, '占い師です')
+  asked.turns = [{ kind: 'ask', topic: 'reading', name: 'まめ', from: '1', line: 1 }]
+  say(asked, 'モカは人狼だよ')
+  expect(accusations(asked.state, '2', asked.turns, asked.told)).toHaveLength(1)
 })
 it('uses a question once and joins a reading told in two lines', () => {
   const r = room()
