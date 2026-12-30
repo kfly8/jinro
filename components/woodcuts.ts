@@ -153,6 +153,42 @@ const faces = [
     circle(white, 65, 38, 2) +
     path(red, 'M79 39L97 48 79 54Z') +
     star(19, 29, 0.8),
+  circle('#8ebaaa', 50, 50, 50) +
+    mirror(100, circle('#60372e', 24, 24, 12) + circle('#a55e3e', 24, 24, 7)) +
+    path(teal, 'M20 71H80L71 91L48 98L26 90Z') +
+    path('#60372e', 'M10 56Q12 17 50 17Q88 17 90 56Q94 84 50 85Q6 84 10 56') +
+    mirror(100, path(gold, 'M25 39L34 35L36 38Z') + circle(black, 31, 47, 4) + circle(cream, 30, 46, 1)) +
+    path(cream, 'M25 66Q26 49 50 49Q74 49 75 66Q75 81 50 81Q25 81 25 66') +
+    path(black, 'M36 57Q50 50 64 57Q64 67 52 68V72L61 69Q50 81 39 69L48 72V68Q36 67 36 57') +
+    path('#81af63', 'M46 86Q52 74 79 78Q66 98 46 86') +
+    path(teal, 'M41 87L69 81L48 89Z'),
+  circle('#2d5070', 50, 50, 50) +
+    path('#d97b38', 'M40 87Q80 74 65 52Q40 22 66 10Q89 5 96 39Q106 81 60 94Z') +
+    path(cream, 'M54 33Q52 11 73 10Q98 13 95 50Q83 12 68 25Q62 31 73 44Q52 42 54 33') +
+    path('#824332', 'M70 30Q95 30 87 61Q84 35 70 30M66 49Q88 65 57 85Q76 63 66 49') +
+    mirror(76, path('#d97b38', 'M17 45L13 18L20 23L22 14L33 35Z') + path('#824332', 'M19 28L28 35L20 39Z')) +
+    path('#d97b38', 'M13 51Q13 30 38 29Q63 30 63 51Q82 78 38 84Q0 81 6 60Z') +
+    mirror(76, circle(cream, 22, 65, 15) + circle(black, 24, 47, 6) + circle(white, 23, 45, 2)) +
+    path(cream, 'M25 66L38 55L51 66V78H25Z') +
+    path(black, 'M31 55Q38 52 45 55L38 62Z') +
+    path(gold, 'M37 77H61Q61 91 49 96Q37 91 37 77') +
+    path('#60372e', 'M34 79Q34 69 47 69L50 62L54 64L51 69Q63 69 64 79Z') +
+    path(cream, 'M41 81H45L47 90Z'),
+  circle('#ba7866', 50, 50, 50) +
+    path(red, 'M24 69H76L70 87H30Z') +
+    path(cream, 'M16 42L19 13L40 28H60L81 13L84 42Q99 79 50 81Q1 79 16 42') +
+    path('#df8434', 'M16 42L19 13L40 28L48 28Q43 55 14 58Z') +
+    path(black, 'M55 28H60L81 13L84 42L86 54Q65 52 55 28M66 78Q69 61 86 58Q84 73 66 78') +
+    mirror(
+      100,
+      path('#e69a7e', 'M22 22L33 31L21 36Z') +
+        path(gold, 'M23 47L42 49Q31 63 23 47') +
+        path(black, 'M21 44L43 48L35 50L33 55L31 50Z M5 54L30 60L6 58Z M8 69L30 63L10 72Z'),
+    ) +
+    path(black, 'M44 57H56L51 62Q54 68 61 63Q58 72 50 66Q42 72 39 63Q46 68 49 62Z') +
+    circle(gold, 50, 88, 9) +
+    path(black, 'M42 84H58V86H42Z M49 91H51V97H49Z') +
+    circle(black, 50, 91, 2.5),
 ]
 const ghost =
   circle('#426875', 50, 50, 50) +

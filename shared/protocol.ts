@@ -41,7 +41,7 @@ export interface RoomSettings {
 
 export const MIN_SEATS = 4
 export const MAX_SEATS = 12
-export const AVATAR_COUNT = 14
+export const AVATAR_COUNT = 17
 export const NAME_MAX = 10
 export const CHAT_MAX = 80
 export const PASSPHRASE_MIN = 4
