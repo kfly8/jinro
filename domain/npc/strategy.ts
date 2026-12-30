@@ -61,7 +61,7 @@ function vote(m: Mind, candidates: Participant[], facts: Facts, random: Random) 
   const choices = afterObjection(m, candidates, facts)
   const last = stance(m)
   const persuaded = !!last?.target && (m.persuaded?.[last.target]?.line ?? 0) > last.line
-  if ((!last?.target || m.independent || persuaded) && keepsHunch(m, choices, facts)) return m.hunch!
+  if ((!last?.target || persuaded) && keepsHunch(m, choices, facts)) return m.hunch!
   if (
     !last?.target ||
     !choices.some((p) => p.id === last.target && p.role !== 'werewolf') ||

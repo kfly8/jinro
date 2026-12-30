@@ -31,7 +31,7 @@ function personalDenial(sentence: string) {
       )
         return start + about + match[0].length
     }
-    other = /[はがも][、,]$/.test(clause) && !/^[、,]?$/.test(claim)
+    other = /[はがもを][、,]$/.test(clause) && !/^[、,]?$/.test(claim)
     start += clause.length
   }
 }

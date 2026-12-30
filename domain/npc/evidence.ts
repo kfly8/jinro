@@ -74,6 +74,8 @@ const claim: Rule = (
   const personal = privateTrust.get(own)!
   const rival = m.claims.some((c) => c.from !== id && c.role === own.role)
   const reader = own.role === 'seer' || own.role === 'medium'
+  // Claiming another role later does not take a false reading back.
+  add(0.9 * mediumConflict(m, id), '霊媒師の結果と合わない')
   if (!trust) add(2, '同じ人にちがう結果を出した')
   else if (reader) {
     add(
@@ -82,7 +84,6 @@ const claim: Rule = (
         ? names[own.role] + 'がふたり以上いる'
         : names[own.role] + (own.result ? 'の結果が気になる' : 'と名乗ったのが気になる'),
     )
-    add(0.9 * mediumConflict(m, id), '霊媒師の結果と合わない')
     add(-0.5 * trust * taste[1], names[own.role] + 'と名乗った')
   }
   if (exposedBy.has(id)) add(2.5 - total(items), '仲間を見つけた', false)

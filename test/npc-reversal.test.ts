@@ -79,6 +79,7 @@ it('recognizes personal denials and separates reasons from questions and third-p
     'ゲンは人狼じゃない',
     'ゲンさんは、違うよ',
     'ゲンを信じて',
+    'ゲンを、信じて',
     '信じてる',
     'あの子じゃない',
     'それはちがうよ',
@@ -461,6 +462,9 @@ it('cross-checks exiles publicly and caps the seer’s other readings across rol
       .find((e) => e.reason === '霊媒師の結果と合わない' && e.public)
   expect(conflict()).toBeUndefined()
   m.votes = [{ day: 1, round: 1, exiled: '2', votes: [] }]
+  m.claims.push({ day: 2, from: '1', role: 'villager' })
+  expect(conflict()?.weight).toBeCloseTo(0.9)
+  m.claims.pop()
   for (const role of ROLE_IDS) {
     m.view.you.role = role
     expect(conflict()?.weight).toBeCloseTo(0.9)
