@@ -39,6 +39,8 @@ export interface LogEntry {
   /** Player id of the speaker, or null for the narrator. */
   from: string | null
   text: string
+  /** Id of the earlier public line that this one answers. */
+  replyTo?: number
 }
 
 export type Choice =

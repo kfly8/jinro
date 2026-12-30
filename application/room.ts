@@ -14,7 +14,13 @@ type Command =
   | { type: 'tick' }
   | { type: 'connection'; id: string; connected: boolean }
   | { type: 'join'; id: string; name: string; avatar?: number }
-  | { type: 'line'; id: string; text: string; claim?: Pick<PublicClaim, 'role' | 'result'> }
+  | {
+      type: 'line'
+      id: string
+      text: string
+      replyTo?: number
+      claim?: Pick<PublicClaim, 'role' | 'result'>
+    }
   | { type: 'rest' }
 
 export function step(state: State, cmd: Command, c: Clock, reasons?: Record<string, string>) {
@@ -35,6 +41,7 @@ export function step(state: State, cmd: Command, c: Clock, reasons?: Record<stri
       requireValid(s.phase === 'day' && p.alive && p.isNpc)
       if (cmd.claim) recordClaim(s, p, cmd.claim)
       log(s, cmd.text, cmd.claim ? 'claim' : 'chat', p.id)
+      if (cmd.replyTo) s.log.at(-1)!.replyTo = cmd.replyTo
       break
     }
     case 'rest':

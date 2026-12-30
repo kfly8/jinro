@@ -179,12 +179,13 @@ function history(phase: Phase): RoomView['log'] {
       text: 'まつぼっくりが村を去りました。',
     })
   if (phase === 'day')
-    for (const [from, text] of [
+    for (const [from, text, replyTo] of [
       ['1', 'おはよう。昨夜はどうだった？'],
       ['7', 'わたしは占い師。ミナは人狼じゃなかったよ。'],
       ['3', 'ソラはどう思う？'],
-    ])
-      log.push({ id: log.length + 1, day: 2, phase, channel: 'public', kind: 'chat', from, text })
+      ['7', 'こわい音がしたよ。みんなは聞いた？', 2],
+    ] as const)
+      log.push({ id: log.length + 1, day: 2, phase, channel: 'public', kind: 'chat', from, text, replyTo })
   return log
 }
 

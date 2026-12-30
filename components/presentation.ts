@@ -99,6 +99,13 @@ function dayLabel(entry?: LogEntry) {
   return entry.day ? entry.day + '日目' : '最初の夜'
 }
 
+// A reply right below its source needs no quote.
+function quoted(view: RoomView, entry: LogEntry, index: number) {
+  const source = view.log.findIndex((e) => e.id === entry.replyTo)
+  if (source < 0 || source >= index - 1) return ''
+  const { from, text } = view.log[source]
+  return (view.players.find((p) => p.id === from)?.name ?? '') + '「' + text + '」'
+}
 // A change in visibility can renumber previously visible log entries.
 export function lines(view: RoomView | null) {
   return (
@@ -106,6 +113,7 @@ export function lines(view: RoomView | null) {
       ...entry,
       key: JSON.stringify([entry.id, entry.phase, entry.channel, entry.day, entry.from, entry.text]),
       speaker: view.players.find((p) => p.id === entry.from),
+      quote: quoted(view, entry, index),
       divider: dayLabel(view.log[index - 1]) === dayLabel(entry) ? '' : dayLabel(entry),
       label: entry.channel === 'wolves' || entry.channel === 'ghosts' ? channels[entry.channel] : '',
     })) ?? []

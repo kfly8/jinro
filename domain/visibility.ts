@@ -50,7 +50,10 @@ export function publicDepartures(s: Game) {
 
 export function visibleLog(s: Game, me: GamePlayer) {
   // Number only visible entries so hidden chat cannot be counted.
-  return s.log
-    .filter((e) => canRead(me, e.channel, e.recipient))
-    .map(({ recipient, id: _, ...entry }, i) => ({ ...entry, id: i + 1 }))
+  const visible = s.log.filter((e) => canRead(me, e.channel, e.recipient))
+  const ids = new Map(visible.map((e, i) => [e.id, i + 1]))
+  return visible.map(({ recipient, id, replyTo, ...entry }) => {
+    const source = replyTo && ids.get(replyTo)
+    return { ...entry, id: ids.get(id)!, ...(source && { replyTo: source }) }
+  })
 }
