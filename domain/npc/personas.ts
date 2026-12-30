@@ -2,7 +2,8 @@ import type { Intent } from './mind'
 
 // One entry per avatar, in avatar order. The way of speaking follows the picture in components/woodcuts.ts.
 export interface Persona {
-  taste?: [ballots: number, claims: number, talk: number]
+  objectionChance?: number
+  taste: [ballots: number, claims: number, talk: number]
   who: string
   character: string
   first: string
@@ -400,6 +401,8 @@ export const personas: Persona[] = [
     },
   },
   {
+    taste: [1, 1.15, 0.7],
+    objectionChance: 0.4,
     who: '森のやさしいクマ',
     character: '体が大きく、はちみつが好き。決めつけず、みんなに疑われた子をかばって話を聞く',
     vote: '{why}。おらは{n}に一票だべ。',
@@ -428,6 +431,7 @@ export const personas: Persona[] = [
     },
   },
   {
+    taste: [1.4, 1.25, 1.05],
     who: 'どんぐり集めのせっかちなリス',
     character: 'どんぐりみたいに手がかりを集めて数える。次の手がかりが早くほしい',
     vote: '{why}。うちは{n}に一票っす！',
@@ -453,6 +457,7 @@ export const personas: Persona[] = [
     },
   },
   {
+    taste: [0.65, 0.85, 1.45],
     who: '気まぐれな三毛ねこ',
     character: 'いつも眠そう。気になると急に目がさえて、するどいところに気づく。気が変わると素直に言う',
     vote: '{why}。アタイは{n}に一票にゃ。',

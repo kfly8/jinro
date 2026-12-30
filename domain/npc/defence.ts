@@ -33,7 +33,7 @@ export function listeners(
 ) {
   const chance = { reason: 0.6, bare: 0.35, object: 0.3 }[kind]
   return players
-    .filter((p) => p.alive && p.isNpc && random() < chance + ((personas[p.avatar].taste?.[2] ?? 1) - 1) * 0.2)
+    .filter((p) => p.alive && p.isNpc && random() < chance + (personas[p.avatar].taste[2] - 1) * 0.2)
     .map((p) => p.id)
 }
 

@@ -1,4 +1,4 @@
-import { credibility, exposesPack, known } from './credibility'
+import { credibility, exposesPack, known, mediumConflict } from './credibility'
 import { discussion, late, unanswered } from './conversation'
 import type { Mind, Participant, DayRecord } from './mind'
 import type { PublicClaim } from '../game'
@@ -41,7 +41,7 @@ function prepare(m: Mind, chat: ReturnType<typeof discussion>) {
     reports.filter((c) => c.role === 'medium').map((c) => [c.result!.playerId, c]),
   )
   return {
-    taste: personas[v.players.find((p) => p.id === v.you.id)!.avatar].taste ?? [1, 1, 1],
+    taste: personas[v.players.find((p) => p.id === v.you.id)!.avatar].taste,
     mediumByTarget,
     m,
     chat,
@@ -82,6 +82,7 @@ const claim: Rule = (
         ? names[own.role] + 'がふたり以上いる'
         : names[own.role] + (own.result ? 'の結果が気になる' : 'と名乗ったのが気になる'),
     )
+    add(0.9 * mediumConflict(m, id), '霊媒師の結果と合わない')
     add(-0.5 * trust * taste[1], names[own.role] + 'と名乗った')
   }
   if (exposedBy.has(id)) add(2.5 - total(items), '仲間を見つけた', false)

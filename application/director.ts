@@ -3,7 +3,7 @@ import type { Clock } from './state'
 import { mind, type Session, type Reply, type Pending } from './session'
 export { mind, type Session, type Reply } from './session'
 import { nextSpeaker, preferMention, schedule, canSpeak } from './speakers'
-import { humanLine, recordLine } from './history'
+import { humanLine, recordLine, respond } from './history'
 import { enterPhase } from './phases'
 import { assess, intent } from '../domain/npc/intent'
 import { suspects, type Intent } from '../domain/npc/mind'
@@ -12,9 +12,11 @@ import { fallback } from './fallback'
 
 export function apply(r: Session, cmd: Parameters<typeof step>[1], c: Clock) {
   const old = r.state
-  const { state: s } = step(old, cmd, c, r.reasons)
+  const { state: s, events } = step(old, cmd, c, r.reasons)
   r.state = s
 
+  const claim = events.find((e) => e.kind === 'claim' && e.channel === 'public')
+  if (claim?.from) respond(r, claim.from, claim.id, 'reason', c)
   const chat =
     cmd.type === 'message' && cmd.message.type === 'chat' && cmd.message.channel === 'public'
       ? { id: cmd.id, text: cmd.message.text }

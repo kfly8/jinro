@@ -30,7 +30,10 @@ function rebuttal(i: Extract<Intent, { kind: 'object' | 'defend' }>, avatar: num
     ['…', 'んですわ。'],
     ['', 'んだワン。'],
     ['月の夜、', '。'],
-  ][avatar] ?? ['', 'よ。']
+    ['おら、', 'んだべ。'],
+    ['うち、', 'っす！'],
+    ['アタイ、', 'にゃ。'],
+  ][avatar]
   if (i.kind === 'defend') return start + '人狼じゃない。' + i.why + end
   const extra = i.why ? (i.candidate ? i.candidate + 'さんは' : '') + i.why + '。' : ''
   const line = start + i.name + 'さんに決めるのはまだ早い' + end + extra

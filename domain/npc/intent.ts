@@ -227,7 +227,7 @@ function objection(context: Context): Intent | undefined {
     )
       continue
     if (previous.some((t) => t.name === p.name)) continue
-    if (!pileOn(context, p.id) || random() >= 0.14) continue
+    if (!pileOn(context, p.id) || random() >= (personas[self.avatar].objectionChance ?? 0.14)) continue
     if (top?.why) return { kind: 'object', name: p.name, candidate: top.p.name, why: top.why }
     return { kind: 'object', name: p.name, why: favourable(m, p.id) }
   }

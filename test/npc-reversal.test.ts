@@ -295,3 +295,91 @@ it('keeps listeners and all public evidence independent of role assignments', as
     ),
   )
 })
+
+it.each(['human', 'NPC'])(
+  'counts a %s counter-claim once as a reasoned defence, keeping its report',
+  (kind) => {
+    const r = room()
+    const id = kind === 'human' ? '2' : '0'
+    const claim = (from: string, playerId: string) =>
+      apply(
+        r,
+        {
+          type: 'message',
+          id: from,
+          message: { type: 'claim', role: 'seer', result: { playerId, isWolf: true } },
+        },
+        { ...clock, random: () => 0.46 },
+      )
+    claim('1', id)
+    expect(r.defences ?? []).toHaveLength(0)
+    if (kind === 'human') claim(id, '1')
+    else {
+      r.pending = {
+        speaker: id,
+        intent: { kind: 'claim', role: 'seer', name: 'まめ', wolf: true },
+        key: 'counter',
+        expires: 100,
+      }
+      complete(r, { ...clock, random: () => 0.46 })
+    }
+    expect(r.defences).toHaveLength(1)
+    expect(r.defences![0]).toMatchObject({ id, line: r.state.claims[1].line, convinced: ['0', '3', '4'] })
+    const m = mind(r, r.state.players[3], clock.now)
+    const reading = (target: string) =>
+      evidence(m)
+        .get(target)!
+        .find((e) => e.reason === '占い師に人狼と言われた')!.weight
+    expect(reading(id)).toBeCloseTo(0.95 * 0.6)
+    expect(reading('1')).toBeCloseTo(0.95)
+    if (kind === 'human') {
+      say(r, id, '違うよ')
+      claim(id, '1')
+      expect(r.defences).toHaveLength(2)
+    }
+  },
+)
+
+it('cross-checks exiles publicly and caps the seer’s other readings across roles', () => {
+  const m = observer(room())
+  m.claims = [
+    { day: 1, from: '1', role: 'seer', result: { playerId: '2', isWolf: false } },
+    { day: 2, from: '1', role: 'seer', result: { playerId: '3', isWolf: true } },
+    { day: 2, from: '4', role: 'medium', result: { playerId: '2', isWolf: true } },
+  ]
+  const conflict = () =>
+    evidence(m)
+      .get('1')!
+      .find((e) => e.reason === '霊媒師の結果と合わない' && e.public)
+  expect(conflict()).toBeUndefined()
+  m.votes = [{ day: 1, round: 1, exiled: '2', votes: [] }]
+  for (const role of ROLE_IDS) {
+    m.view.you.role = role
+    expect(conflict()?.weight).toBeCloseTo(0.9)
+    expect(
+      evidence(m)
+        .get('3')!
+        .find((e) => e.public)?.weight,
+    ).toBeCloseTo(0.95)
+  }
+  m.claims.push({ day: 2, from: '0', role: 'medium', result: { playerId: '2', isWolf: false } })
+  expect(conflict()?.weight).toBeCloseTo(0.45)
+  m.claims[2].result!.isWolf = false
+  expect(conflict()).toBeUndefined()
+})
+
+it('requires tastes and rebuttal voices and gives the bear more chances to object', () => {
+  for (const [avatar, p] of personas.entries()) {
+    expect(p.taste).toHaveLength(3)
+    expect(fallback({ kind: 'object', name: 'まめ' }, { name: 'ソラ', avatar }, zero)).toBeTruthy()
+  }
+  const m = observer(room())
+  m.turns = ['3', '4'].map((from, line) => ({ kind: 'doubt', target: '2', from, line }))
+  for (const role of ['villager', 'werewolf'] as const) {
+    m.view.you.role = m.view.players[0].role = role
+    m.view.players[0].avatar = 0
+    expect(intent(m, () => 0.3, false).kind).not.toBe('object')
+    m.view.players[0].avatar = 14
+    expect(intent(m, () => 0.3, false).kind).toBe('object')
+  }
+})

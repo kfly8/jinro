@@ -10,7 +10,7 @@ export function record(r: Session) {
   return (days[r.state.day] ??= { said: {}, trusted: {}, missed: [] })
 }
 
-function respond(r: Session, id: string, line: number, kind: 'bare' | 'reason' | 'object', c: Clock) {
+export function respond(r: Session, id: string, line: number, kind: 'bare' | 'reason' | 'object', c: Clock) {
   const objection = kind === 'object'
   const past = (r.defences ??= [])
   if (!objection && past.filter((d) => !d.objection && d.id === id).length >= 2) return
