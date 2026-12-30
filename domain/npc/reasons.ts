@@ -11,7 +11,7 @@ const talk = /疑われ(?!て(?:い)?な)|うたがわれ(?!て(?:い)?な)|名�
 const seer = /占|うらな/
 const medium = /霊媒/
 const rival = /ふたり|二人|２人|2人|何人|複数|ほかにも|対抗/
-const feeling = /勘|直感|カン|かんだけ/
+const feeling = /勘|直感|カン|かんだけ|なんとなく|気がする/
 export const reasons = {
   gut: phrase([feeling], 'ただの勘', 'ただの直感', /相手の|理由が勘/),
   accuserGut: phrase([feeling, /相手|疑った|向こう/], '相手の理由はただの勘だった', '向こうも勘で疑っただけ'),

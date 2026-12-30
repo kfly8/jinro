@@ -147,6 +147,27 @@ it('keeps observations out of feelings and resolves first-person names before pr
   }
   expect(rejection('こむぎさん、モカさんが気になるのう。ただの勘じゃが。', m, good[7][0])).toBeUndefined()
 })
+it.each([
+  [
+    { kind: 'conclude', name: 'モカ', why: 'ただの直感' },
+    'あたしゃなんとなくだけど、モカさんが怪しい気がするねえ。',
+  ],
+  [
+    { kind: 'answer', name: 'まめ', candidate: 'モカ', why: 'ただの勘' },
+    'オイラの勘だけど、モカさんがちょっと気になるなあ。',
+  ],
+  [{ kind: 'claim', role: 'seer', name: 'まめ', wolf: true }, 'うちが占い師っす！まめさんは人狼だったっす！'],
+] as [Intent, string][])('accepts a loose voice for %j: %s', (i, say) => {
+  expect(rejection(say, village(), i)).toBeUndefined()
+})
+it('takes a habit for no repetition, but the same line about somebody else for one', () => {
+  const m = village('フク子')
+  chat(m, '0', 'あらあら、アオさんの言葉は信じられるねえ。', 2)
+  const say = (name: string, rest: string) =>
+    rejection('あらあら、' + name + 'さんの' + rest, m, { kind: 'support', name })
+  expect(say('モカ', '話なら、あたしは信じるよ。')).toBeUndefined()
+  expect(say('モカ', '言葉は信じられるねえ。')).toBe('repeated')
+})
 it('may name the rival seers when asking whom to believe', () => {
   const m = village()
   const say = 'フクさんとアオさん、どっちの占いを信じたらいいと思うワン？'

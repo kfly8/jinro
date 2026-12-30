@@ -20,18 +20,18 @@ export function repeats(m: Mind, say: string) {
     .filter(Boolean)
     .sort((a, b) => b.length - a.length)
   function anonymous(text: string) {
-    for (const name of names) text = text.replaceAll(name, '')
+    for (const name of names) text = text.replaceAll(name + 'さん', '').replaceAll(name, '')
     return text
   }
   const line = clean(say)
   const chars = [...anonymous(line)]
-  const prefix = chars.slice(0, 6)
+  const prefix = chars.slice(0, 7)
   const runs = new Set<string>()
   for (let j = 0; j + 12 <= chars.length; j++) runs.add(chars.slice(j, j + 12).join(''))
   return previousLines(m).some((previous) => {
     const old = clean(previous)
     const rest = anonymous(old)
-    if (line === old || (prefix.length === 6 && rest.startsWith(prefix.join('')))) return true
+    if (line === old || (prefix.length === 7 && rest.startsWith(prefix.join('')))) return true
     return [...runs].some((run) => rest.includes(run))
   })
 }
