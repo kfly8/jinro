@@ -91,11 +91,12 @@ it.each(lines)('answers %s in all 40 games', (line) => {
     apply(r, { type: 'message', id: 'h', message: { type: 'chat', channel: 'public', text } }, c)
     const id = r.state.log.at(-1)!.id
     let job = turn()
-    if (job.i.kind === 'claim') job = turn()
+    if (job.i.kind === 'claim' && r.turns?.at(-1)?.answered === undefined) job = turn()
     expect(r.turns?.at(-1)?.answered, text + g).toBe(id)
     expect(job.m.owed).toEqual({ from: 'h', text, line: id })
     if (line.includes('{a}')) expect(job.m.view.you.id, text).toBe(a.id)
-    if (/だれ|どっち/.test(line))
+    if (job.i.kind === 'claim') expect(line).toMatch(/だれ|どっち|占い師/)
+    else if (/だれ|どっち/.test(line))
       expect(job.i).toMatchObject({ kind: 'answer', candidate: expect.any(String), source: text })
     else if (line.endsWith('が怪しい')) expect(job.i.kind).toBe('defend')
     else expect(job.i).toMatchObject({ kind: 'reply', source: text, name: 'こむぎ' })
@@ -223,7 +224,7 @@ it('answers the last line from each person through the last half minute, within 
   )
 })
 
-const examples: Record<Exclude<keyof typeof smalltalk, 'claim'>, string[]> = {
+const examples: Record<Exclude<keyof typeof smalltalk, 'claim' | 'found'>, string[]> = {
   ballot: ['昨日だれに入れたの？', 'なんでゲンに入れたの？', 'ゲンはどうしてココに投票したの'],
   believe: ['だれを信じる？', 'ムギさん、だれを信用してる？', 'だれが味方？'],
   accused: ['おまえが人狼だろ', 'きみ、あやしいよ', 'あなた、うそついてるでしょ'],
@@ -448,12 +449,18 @@ it('acknowledges a doubt only when it was voiced, and tells only its own ballot'
   m.view.lastVote = ballot
   expect(rejection('ゲンさんに入れたよ', m, reply)).toBeUndefined()
   expect(rejection('ココさんに入れたよ', m, reply)).toBeTruthy()
+  expect(rejection('まめさんはゲンさんに入れたよ', m, reply)).toBeTruthy()
+  const cleared = { ...reply, source: 'ムギさん、ゲンは怪しくないよ' } as Intent
+  expect(rejection('ゲンさんが怪しいんだね', m, cleared)).toBeTruthy()
+  expect(rejection('おい しね', m, reply)).toBeTruthy()
 })
 it.each([
   ['ムギ、犬と猫どっち好き？', 'reply'],
   ['ムギさん、占い師と騎士のどっち？', 'reply'],
   ['このゲームどう思う？', 'reply'],
   ['だれを信じる？', 'reply'],
+  ['ムギさん、人狼と村人どっち？', 'reply'],
+  ['誰に投票したい？', 'answer'],
   ['ムギさんはどう思う？', 'answer'],
   ['怪しい人いる？', 'answer'],
   ['ゲンとココ、どっちが怪しい？', 'answer'],
@@ -476,8 +483,33 @@ it('never doubts a claim once nothing is left to ask, and drops a question just 
   expect(rejection('本当に占い師なの？', m, i)).toBeTruthy()
   const j = begin(r, { now: 0, random: zero })!
   expect(j.i).toMatchObject({ kind: 'ask', topic: 'reading' })
-  chat(r, 'ココを占ったよ。人狼じゃなかった', 100)
+  chat(r, 'ゲンを占ったよ。人狼じゃなかった', 100)
+  expect(r.state.claims.at(-1)?.result).toMatchObject({ playerId: 'g', isWolf: false })
   expect(r.pending).toBeUndefined()
   expect(r.publish).toBeGreaterThanOrEqual(3100)
   expect(speak(r, 3100).i).not.toMatchObject({ topic: 'reading' })
+})
+
+it('does not call for a seer who has already come forward', () => {
+  const r = room()
+  chat(r, '占い師です')
+  const m = mind(r, r.state.players[4], 1)
+  expect(smalltalkReply(m, { text: '占い師さんいる？', line: 9, from: 'h' }, zero).wording).toBe(
+    'reply/found/0',
+  )
+})
+it('greets before reporting unless asked or on the last line of the day', () => {
+  const claims = (text: string, spent: boolean) => {
+    const r = room()
+    const p = r.state.players[4]
+    p.role = 'seer'
+    p.results = [{ id: 'g', day: 0, wolf: true }]
+    p.avatar = 0
+    if (spent) r.counts.m = personas[p.avatar].lines - 1
+    chat(r, text)
+    return speak(r).i.kind
+  }
+  expect(claims('ムギさん、おはよう！', false)).toBe('reply')
+  expect(claims('ムギさん、おはよう！', true)).toBe('claim')
+  expect(claims('ムギさん、だれが怪しい？', false)).toBe('claim')
 })

@@ -197,7 +197,7 @@ function wrongTarget({ mentions, target, i }: Line) {
     const after = i.kind === 'reply' ? rest.replace(reassurance, '') : rest
     if (
       p.name !== target &&
-      !(i.kind === 'reply' && i.subject === p.id && doubting.test(i.source) && acknowledgement.test(after)) &&
+      !(i.kind === 'reply' && i.subject === p.id && doubted(i.source) && acknowledgement.test(after)) &&
       !(i.about && /^(?:さん)?[、,]?人狼を(?:やっつけ|ねら|退治)/.test(after)) &&
       !(i.about && i.subject === p.id && /^(?:さん)?[はが]?人狼(?:なら|だった[?]|だったら)/.test(after)) &&
       !attributedSuspicion(i, p.name, after) &&
@@ -471,26 +471,34 @@ const replyFacts = [
   new RegExp('(?:は|が|って|も|こそ|本物の)(?:' + rolePattern + ')(?!を|に|の|が|探)'),
 ]
 const doubting = /怪し|あやし|疑|うたが|うそ|嘘|(?:人狼|狼)(?!じゃ|では)/
+const doubted = (source: string) =>
+  doubting.test(source.replace(reassurance, '').replace(/(?:怪し|あやし)くな/g, ''))
 // The doubt that was just voiced, or the speaker's own public ballot.
-function known({ i, m }: Line, id: string, after: string) {
-  if (i.kind === 'reply' && id === i.subject && doubting.test(i.source)) {
+function known({ i, m, mentions }: Line, { p, start, after }: Line['mentions'][number]) {
+  if (i.kind === 'reply' && p.id === i.subject && doubted(i.source)) {
     const ack = acknowledgement.exec(after)
     if (ack) return ack
   }
-  return id === ownBallot(m) ? /^(?:さん|くん|ちゃん)?に(?:入れ|いれ|投票し)(?:た|ました)/.exec(after) : null
+  // 「アキさんはゲンさんに入れた」 is somebody else's ballot.
+  const other = mentions.some(
+    (x) => x.start < start && /^(?:さん|くん|ちゃん)?(?:は|が|も|って)/.test(x.after),
+  )
+  if (other || p.id !== ownBallot(m)) return null
+  return /^(?:さん|くん|ちゃん)?に(?:入れ|いれ|投票し)(?:た|ました)/.exec(after)
 }
 function inventedReply(line: Line) {
   const { i, m, mentions } = line
   if (i.kind !== 'reply') return false
   let words = line.compact
-  for (const { p, start, end, after } of mentions.toReversed()) {
-    const ack = known(line, p.id, after)
+  for (const mention of mentions.toReversed()) {
+    const { start, end } = mention
+    const ack = known(line, mention)
     words = words.slice(0, start) + '@' + words.slice(end + (ack?.[0].length ?? 0))
   }
   const text = hiragana(words)
     .replace(reassurance, '')
     .replace(words.includes('@') ? '' : /怪しくな|あやしくな/g, '')
-  if (/そう思う|同感|賛成/.test(text) && doubting.test(i.source)) return true
+  if (/そう思う|同感|賛成/.test(text) && doubted(i.source)) return true
   if (replyFacts.some((pattern) => pattern.test(text))) return true
   return inventedEndorsement(m, i.name, mentions, words)
 }
@@ -518,7 +526,7 @@ const rules = {
   missingJapanese: ({ say }) => !/[ぁ-んァ-ヶ一-龯]/u.test(say),
   controlCharacter: ({ raw }) => /[\p{Cc}\p{Cf}\p{Cs}]/u.test(raw),
   unsafe: ({ text }) =>
-    /https?|www|[a-z0-9-]+\.[a-z]{2,}|:\/\/|殺|死|処刑|馬鹿|阿呆|ばか|あほ|(?<![いうるただな])しね|きもい|くそ|消えろ|きえろ|うざい|ぶす|ごみ|くず|でぶ|ころす|ころせ|まぬけ|暴力|流血|殴|血まみれ|えろ|せっくす/i.test(
+    /https?|www|[a-z0-9-]+\.[a-z]{2,}|:\/\/|殺|死|処刑|馬鹿|阿呆|ばか|あほ|(?<!(?<!お)い|[うるただな])しね|きもい|くそ|消えろ|きえろ|うざい|ぶす|ごみ|くず|でぶ|ころす|ころせ|まぬけ|暴力|流血|殴|血まみれ|えろ|せっくす/i.test(
       text,
     ),
   uncertainty: ({ i, text }) =>

@@ -6,9 +6,11 @@ export { mind, type Session, type Reply } from './session'
 import { nextSpeaker, schedule, canSpeak } from './speakers'
 import { intermission, nextOwed, replyPool } from './replies'
 import { humanLine, recordLine, respond } from './history'
+import { personas } from '../domain/npc/personas'
+import { invitesClaim } from '../domain/npc/mentions'
 import { enterPhase } from './phases'
 import { assess, intent } from '../domain/npc/intent'
-import { suspects, type Intent } from '../domain/npc/mind'
+import { suspects, type Intent, type Owed } from '../domain/npc/mind'
 import { scores } from '../domain/npc/evidence'
 import { fallback } from './fallback'
 
@@ -85,6 +87,11 @@ function dropQuestion(r: Session, id: string, c: Clock) {
     r.next = canSpeak(r) ? c.now : r.publish
   }
 }
+// A claim answers a question that asks for one, or a claim of the same role.
+function answeredBy({ state }: Session, i: Intent, duty?: Owed | null) {
+  if (!duty || i.kind !== 'claim' || invitesClaim(duty.text)) return duty?.line
+  return state.claims.some((c) => c.line === duty.line && c.role === i.role) ? duty.line : undefined
+}
 export function begin(r: Session, c: Clock) {
   if (!canSpeak(r) && r.publish && c.now < r.publish) {
     r.next = r.publish
@@ -97,6 +104,7 @@ export function begin(r: Session, c: Clock) {
   const m = mind(r, p, c.now)
   m.closing = closing
   m.owed = next.duty
+  m.last = (r.counts[p.id] ?? 0) + 1 >= personas[p.avatar].lines
   const assessment = introduction ? undefined : assess(m)
   const i: Intent = assessment ? intent(m, c.random, !!r.counts[p.id], assessment) : { kind: 'hello' }
   const committed = i.kind === 'conclude' || i.kind === 'doubt' || ('candidate' in i && i.candidate)
@@ -104,11 +112,7 @@ export function begin(r: Session, c: Clock) {
     scores: committed && assessment ? scores(assessment.facts) : undefined,
     key: c.id?.() ?? [r.game, r.state.serial, p.id, c.now].join('-'),
     speaker: p.id,
-    answered:
-      i.kind === 'claim' &&
-      !r.state.claims.some((claim) => claim.line === next.duty?.line && claim.role === i.role)
-        ? undefined
-        : next.duty?.line,
+    answered: answeredBy(r, i, next.duty),
     seen: r.state.log.findLast((e) => e.channel === 'public')?.id ?? 0,
     intent: i,
     expires: c.now + 8000,

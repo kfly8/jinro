@@ -1,6 +1,6 @@
 import type { Mind, Told, Turn } from './mind'
 import type { Game } from '../game'
-import { namedPlayers } from './claims'
+import { namedPlayers, rolePattern } from './claims'
 import { today, opinion } from './conversation'
 export function latestMention(m: Mind, lines = today(m)) {
   const v = m.view
@@ -10,10 +10,20 @@ export function latestMention(m: Mind, lines = today(m)) {
 
 const suspicion =
   /あやし|怪し|疑|うたが|人狼|じんろう|おおかみ|狼|投票|とうひょう|票|入れ|いれ|追放|吊|うそ|嘘/
+// 「人狼と村人、どっち？」 asks about a role.
+const eitherRole = new RegExp(`(?:${rolePattern})(?:と|か|、)+(?:${rolePattern})`)
+// A claim answers these, so it may come instead of a reply.
+export function invitesClaim(text: string) {
+  return (
+    opinionQuestion(text) ||
+    /(?:占い師|うらないし|霊媒師).{0,3}(?:いる|いま|いな|どこ|だれ|誰|出て|名乗)/.test(text)
+  )
+}
 // Whom to suspect or vote for. Whom to trust is another question: its answer is no suspect.
 export function opinionQuestion(text: string) {
   if (/信じ|しんじ|信用|信頼|味方/.test(text)) return false
-  if (/投票した|投票しました|入れた|いれた|票をもらった/.test(text)) return false
+  if (/投票した(?!い|ら)|投票しました|入れた(?!い|ら)|いれた(?!い|ら)|票をもらった/.test(text)) return false
+  if (eitherRole.test(text)) return false
   if (/(?:^|は|こと|さん|くん|ちゃん|[、,。!！?？\s])どう(?:思|おも)う/.test(text)) return true
   if (/(?:怪しい|あやしい)(?:人|ひと|やつ|子)(?:って|は|、)?(?:いる|いない|いそう)/.test(text)) return true
   return /だれ|誰|どの人|どっち|どちら/.test(text) && suspicion.test(text)

@@ -35,6 +35,8 @@ export type Owed = { line: number; from: string; text: string }
 export type Mind = {
   // Raw public id. null reserves an ordinary turn for the room.
   owed?: Owed | null
+  // No regular line is left after this one.
+  last?: boolean
   told?: Told[]
   persuaded?: Record<string, { line: number; raw: number; renewed?: boolean; missed?: boolean }>
   independent?: boolean

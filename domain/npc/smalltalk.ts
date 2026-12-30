@@ -43,6 +43,13 @@ export const smalltalk = {
     'えへへ、元気が出るね',
     'そのひとことでがんばれそう',
   ),
+  // Only once somebody has claimed it.
+  found: topic(
+    /(?:占い師|うらないし|占師)(?:さん)?(?:って|は|、)?(?:いる|いま|いな|どこ|だれ|誰|出て|名乗)/,
+    'もう名乗った人がいるよね',
+    '名乗った人の話をよく聞いてみよう',
+    'もう出てきてるよ。話を聞こう',
+  ),
   seer: topic(
     /(?:占い師|うらないし|占師)(?:さん)?(?:って|は|、)?(?:いる|いま|いな|どこ|だれ|誰|出て|名乗)/,
     '占いについて聞けたらいいね',
@@ -185,7 +192,11 @@ export function ownBallot(m: Mind) {
 function kindOf(m: Mind, words: string, claimed: boolean) {
   if (claimed) return 'claim'
   const kinds = Object.keys(smalltalk) as Kind[]
-  return kinds.find((k) => (k !== 'ballot' || ownBallot(m)) && smalltalk[k].pattern.test(words))!
+  const usable: Partial<Record<Kind, boolean>> = {
+    ballot: !!ownBallot(m),
+    found: m.claims.some((c) => c.role === 'seer'),
+  }
+  return kinds.find((k) => (usable[k] ?? true) && smalltalk[k].pattern.test(words))!
 }
 
 export function smalltalkReply(m: Mind, owed: Owed, random: Random, claim?: PublicClaim): Intent {

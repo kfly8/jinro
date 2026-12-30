@@ -6,7 +6,7 @@ import { personas } from './personas'
 import { roomReply, reaction } from './reactions'
 import { discussion, late, opinion, projectedLine } from './conversation'
 import { smalltalkReply } from './smalltalk'
-import { namedQuestion, opinionQuestion } from './mentions'
+import { invitesClaim, namedQuestion, opinionQuestion } from './mentions'
 import { stance, suspects, type Mind, type Intent, type Owed } from './mind'
 import { evidence, publicReason, total, scores } from './evidence'
 import { exposesPack } from './credibility'
@@ -133,10 +133,13 @@ function respond(context: Context, owed: Owed): Intent {
   if (opinionQuestion(owed.text)) return opinionAnswer(context, owed)
   return smalltalkReply(m, owed, random, claim)
 }
-// A due report may precede a reply once, using a regular line only.
+// A due report may take a regular line when asked for, or when no other is left today.
 function declaration(context: Context, owed: Owed, claim?: PublicClaim) {
   const { m, self } = context
-  const mayReport = m.available?.includes(self.id) && m.turns?.findLast((t) => !t.human)?.kind !== 'claim'
+  const mayReport =
+    m.available?.includes(self.id) &&
+    (m.last || !!claim || invitesClaim(owed.text)) &&
+    m.turns?.findLast((t) => !t.human)?.kind !== 'claim'
   return (
     (mayReport ? report(context) : undefined) ??
     claimResponse(context, owed, claim) ??
