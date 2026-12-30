@@ -13,6 +13,7 @@ import { personas } from '../domain/npc/personas'
 import { ROLE_IDS } from '../domain/game'
 import { log } from '../domain/log'
 import { preset } from '../shared/protocol'
+import { project } from '../application/view'
 import type { Intent } from '../domain/npc/mind'
 const rng = (seed: number) => () => {
   seed = (seed + 0x6d2b79f5) | 0
@@ -525,4 +526,25 @@ it('greets before reporting unless asked or on the last line of the day', () => 
   expect(claims('ムギさん、おはよう！', false)).toBe('reply')
   expect(claims('ムギさん、おはよう！', true)).toBe('claim')
   expect(claims('ムギさん、だれが怪しい？', false)).toBe('claim')
+})
+
+it('links a published reply to its source in the numbering of each view', () => {
+  const r = room()
+  for (const id of ['t', 'b']) log(r.state, 'ひみつ', 'result', null, 'private', id)
+  const source = chat(r, 'どうしよう')
+  log(r.state, 'ひみつ', 'result', null, 'private', 'h')
+  chat(r, 'おはよう', 1, 'b')
+  speak(r)
+  expect(r.state.log.at(-1)!.replyTo).toBe(source)
+  for (const [id, line] of [
+    ['h', 1],
+    ['b', 2],
+  ] as const) {
+    const { log } = project(r.state, id, 1)
+    const reply = log.at(-1)!
+    expect(reply.replyTo).toBe(line)
+    expect(log.find((e) => e.id === reply.replyTo)?.text).toBe('どうしよう')
+  }
+  r.state.log = r.state.log.filter((e) => e.id !== source)
+  expect(project(r.state, 'h', 1).log.at(-1)).not.toHaveProperty('replyTo')
 })

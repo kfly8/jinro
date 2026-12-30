@@ -57,7 +57,10 @@ export function ChatLog(props: { view: RoomView | null }) {
             {entry.speaker && <Avatar person={entry.speaker} />}
             <div>
               {entry.label && <small>{entry.label}</small>}
-              <div>{entry.text}</div>
+              <div>
+                {entry.quote && <blockquote>{entry.quote}</blockquote>}
+                {entry.text}
+              </div>
             </div>
           </article>
         </div>

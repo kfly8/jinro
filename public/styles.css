@@ -642,6 +642,16 @@ summary {
   margin-top: 3px;
   white-space: pre-wrap;
 }
+.message blockquote {
+  margin: 0 0 5px;
+  padding-left: 8px;
+  border-left: 3px solid var(--line);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.82rem;
+  opacity: 0.8;
+}
 .message.private > div > div,
 .message.wolves > div > div {
   background: #f3dbc5;

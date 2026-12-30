@@ -132,3 +132,12 @@ it('explains only the non-wolf roles in play below existing readings', () => {
   counts.madman = 2
   expect(readingHint(v)).toBe('狂人も「人狼ではなかった」と出るよ')
 })
+
+it('quotes the source of a reply only when another line stands between', () => {
+  const v = fixture('day')
+  expect(lines(v).map((e) => e.quote)).toEqual(['', '', '', '', 'ミナ「おはよう。昨夜はどうだった？」'])
+  v.log = v.log.filter((e) => [2, 5].includes(e.id))
+  expect(lines(v).at(-1)!.quote).toBe('')
+  v.log.shift()
+  expect(lines(v).at(-1)!.quote).toBe('')
+})
