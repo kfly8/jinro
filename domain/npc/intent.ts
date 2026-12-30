@@ -138,8 +138,7 @@ function declaration(context: Context, owed: Owed, claim?: PublicClaim) {
   const { m, self } = context
   const mayReport =
     m.available?.includes(self.id) &&
-    (m.last || !!claim || invitesClaim(owed.text)) &&
-    m.turns?.findLast((t) => !t.human)?.kind !== 'claim'
+    (m.last || ((claim || invitesClaim(owed.text)) && m.turns?.findLast((t) => !t.human)?.kind !== 'claim'))
   return (
     (mayReport ? report(context) : undefined) ??
     claimResponse(context, owed, claim) ??

@@ -346,6 +346,7 @@ it('gives the model freedom, never a fallback script or a hint', () => {
     'まめさん、疑ってないよ。落ち着いてね',
     '人狼ゲームは初めて？',
     '怪しくないよ、信じて',
+    'うそなんてついてないよ、まめさん',
     'いっしょに調べてみようよ',
     '楽しいしね',
   ]) {
@@ -452,7 +453,15 @@ it('acknowledges a doubt only when it was voiced, and tells only its own ballot'
   expect(rejection('まめさんはゲンさんに入れたよ', m, reply)).toBeTruthy()
   const cleared = { ...reply, source: 'ムギさん、ゲンは怪しくないよ' } as Intent
   expect(rejection('ゲンさんが怪しいんだね', m, cleared)).toBeTruthy()
-  for (const say of ['おい しね', 'もうしね', 'ゲンさんを占ってみたよ', 'ゲンさんに入れたのはまめさんだよ'])
+  for (const say of [
+    'おい しね',
+    'もうしね',
+    'いいんだ シネ',
+    '昨夜はゲンさんをガードしたよ',
+    'ゲンさんに票を投じたよ',
+    'ゲンさんを占ってみたよ',
+    'ゲンさんに入れたのはまめさんだよ',
+  ])
     expect(rejection(say, m, reply), say).toBeTruthy()
   const mixed = { ...reply, source: 'ムギさん、ゲンを信じてるけどゲンタは怪しいよ' } as Intent
   expect(rejection('ゲンさんが怪しいんだね', m, mixed)).toBeTruthy()
