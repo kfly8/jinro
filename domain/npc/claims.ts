@@ -134,21 +134,32 @@ function verdict(words: string, expected: boolean) {
   // 「ちがったよ」 needs a question or an action it can belong to.
   if (expected && cleared.test(words)) return false
 }
+function partsOf(text: string, players: Player[], declared: boolean) {
+  const parts = text.split(/[。.!、,]+/).filter(Boolean)
+  const several = new Set(namedPlayers(text, players).map((x) => x.player.id)).size > 1
+  if (declared || !several) return parts
+  // 「モカを占ったら白だった。ゲンは人狼だよ」: only the first is a reading.
+  return parts.filter((part) => reported.test(part) || !namedPlayers(part, players).length)
+}
+function readable(target: Player | undefined, found: number, speaker: string, role: Reader) {
+  return !!target && found < 2 && target.id !== speaker && (role === 'seer' || !target.alive)
+}
 function readings(
   text: string,
   speaker: string,
   { players, asked, stale }: Context,
   role: Reader,
   subject?: Player,
+  declared = false,
 ) {
   const claims: Claim[] = []
   let last = subject
-  for (const part of text.split(/[。.!、,]+/).filter(Boolean)) {
+  for (const part of partsOf(text, players, declared)) {
     const found = namedPlayers(part, players)
     const target = found.length ? found[0].player : last
     last = undefined
-    if (!target || found.length > 1 || target.id === speaker || (role === 'medium' && target.alive)) continue
-    const tail = part.slice(found[0]?.end ?? 0)
+    if (!target || !readable(target, found.length, speaker, role)) continue
+    const tail = found.length ? part.slice(found[0].end) : part
     if (introduces(tail, asked?.topic === 'reading' || /占ったのは/.test(part))) {
       last = target
       continue
@@ -179,14 +190,18 @@ function settled(text: string, players: Player[]) {
   const sentences = text.split(/[。.!]+|(?<=\?)/)
   const doubtful = sentences.filter((s) => uncertain.test(s))
   // Asking everybody what they think does not make the reading a guess.
-  if (doubtful.some((s) => !namedPlayers(s, players).length && !/みんな|どう(?:思|おも|する)/.test(s)))
+  if (
+    doubtful.some(
+      (s) => !namedPlayers(s, players).length && !/みんな|どう(?:思|おも|する)|だれ|誰|占う/.test(s),
+    )
+  )
     return ''
   return sentences.filter((s) => !uncertain.test(s)).join('。')
 }
 // 「モカが占った結果」 is somebody else's reading.
 function secondhand(text: string, players: Player[]) {
   return namedPlayers(text, players).some(({ end }) =>
-    /^(?:さん|くん|ちゃん)?(?:が(?:占|調べ|見た)|の(?:占っ|調べた))/.test(text.slice(end)),
+    /^(?:さん|くん|ちゃん)?(?:が(?:占(?!い)|調べ|見た)|の(?:占っ|調べた)|に占って)/.test(text.slice(end)),
   )
 }
 const reported =
@@ -202,7 +217,7 @@ export function statedClaims(text: string, speaker: string, context: Context): C
   if (role && certain && !ambiguous(certain, context.players) && !secondhand(s, context.players)) {
     const subject = subjectOf(speaker, context, role, previous)
     if (stated || subject || reported.test(certain) || context.asked?.topic === 'reading') {
-      const { claims } = readings(certain, speaker, context, role, subject)
+      const { claims } = readings(certain, speaker, context, role, subject, !!stated)
       if (claims.length) return claims
     }
   }

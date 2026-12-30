@@ -24,10 +24,14 @@ export function apply(r: Session, cmd: Parameters<typeof step>[1], c: Clock) {
       ? { id: cmd.id, text: cmd.message.text }
       : undefined
   if (chat && old.phase === 'day') humanLine(r, chat.id, chat.text, c, claims)
-  if (cmd.type === 'message' && (claims.length || claim)) dropQuestion(r, cmd.id)
+  if (cmd.type === 'message' && (claims.length || claim || (chat && planned(r)))) dropQuestion(r, cmd.id)
   if (old.serial !== s.serial) return enterPhase(r, old, c)
   if (chat) preferMention(r, chat.text)
   if (cmd.type === 'message' && s.phase === 'day' && !r.pending && r.next === undefined) schedule(r, c)
+}
+function planned({ told, state }: Session) {
+  const last = told?.at(-1)
+  return !!last?.topic && last.line === state.log.at(-1)?.id
 }
 function chatClaims(r: Session, cmd: Parameters<typeof step>[1]) {
   if (

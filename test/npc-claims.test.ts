@@ -226,6 +226,10 @@ it('takes a retraction, a guess or a question only for the sentence it belongs t
   expect(read('占い師です。撤回します。実は騎士です')).toEqual([{ role: 'knight' }])
   expect(read('人狼だった', { previous: 'モカが占ったよ' })).toEqual([])
   expect(read('モカを占って！人狼だった')).toEqual([])
+  expect(read('モカに占ってもらった結果、ゲンは黒')).toEqual([])
+  expect(read('モカが占いで黒だった', { claim: 'seer' })).toEqual(wolf)
+  expect(read('モカは黒。今夜はだれを占う？', { claim: 'seer' })).toEqual(wolf)
+  expect(read('モカを占ったら黒だった。ゲンは人狼だよ', { claim: 'seer' })).toEqual(wolf)
   const asked = { topic: 'outcome', subject: '2' }
   expect(read('違うよ', { claim: 'seer', asked, stale: true })).toEqual([])
 })
@@ -267,6 +271,22 @@ it('hears a plan beside a report, but not one from before the claim', () => {
   say(other, 'モカを守ってほしい')
   say(other, '騎士です')
   expect(discussion(view(other)).replies.some((x) => x.about)).toBe(false)
+})
+it('drops a question whose answer has just been told, and does not cheer an absent role on', () => {
+  const r = room()
+  say(r, '騎士です')
+  const m = view(r)
+  const i = followup(m, discussion(m), false, zero)!
+  expect(i).toMatchObject({ topic: 'guard' })
+  r.pending = { key: 'x', speaker: '1', intent: i, expires: 100 }
+  say(r, 'モカを守るよ')
+  expect(r.pending).toBeUndefined()
+  const absent = room()
+  absent.state.settings.roles.hunter = 0
+  say(absent, 'ハンターです。モカをねらうよ')
+  expect(speak(absent)).toMatchObject({ reactionKind: 'absent' })
+  const next = view(absent, 3)
+  expect(followup(next, discussion(next), false, zero)).toBeUndefined()
 })
 it('does not turn a refusal into a plan', () => {
   const r = room()

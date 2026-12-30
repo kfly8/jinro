@@ -82,12 +82,15 @@ export function followupOptions(m: Mind, c: PublicClaim, chat: Chat, closing: bo
   if (c.result?.playerId === m.view.you.id && c.result.isWolf) return []
   const used = m.turns?.filter((t) => t.about === about(c)) ?? []
   const replies = chat.replies.filter((r) => r.about === about(c))
+  if (!m.view.settings.roles[c.role]) return used.length ? [] : options(m, c, used)
   // Each answer earns its own response, even from the one who asked.
   const reply = replies.at(-1)
   if (reply && !used.some((t) => t.line > reply.line.id)) return answerOptions(m, reply)
   const limit = (closing || p.isNpc ? 1 : 2) + replies.length
   if (used.length >= limit || used.some((t) => t.from === m.view.you.id)) return []
-  const canAsk = !p.isNpc && !waiting(m, chat, p.name)
+  return unusedOptions(m, c, !p.isNpc && !waiting(m, chat, p.name), used, replies)
+}
+function unusedOptions(m: Mind, c: PublicClaim, canAsk: boolean, used: Turn[], replies: Chat['replies']) {
   const all = options(m, c, used)
   const choices = all.filter((o) =>
     'ask' in o
@@ -95,7 +98,7 @@ export function followupOptions(m: Mind, c: PublicClaim, chat: Chat, closing: bo
       : !used.some((t) => t.reactionKind === o.react),
   )
   if (choices.length || used.length) return choices
-  const reactions = all.filter((o) => 'react' in o)
+  const reactions: Option[] = all.filter((o) => 'react' in o)
   return reactions.length ? reactions : [{ react: c.role }]
 }
 export function followup(m: Mind, chat: Chat, closing: boolean, random: Random): Intent | undefined {

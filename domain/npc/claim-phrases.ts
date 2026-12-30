@@ -2,7 +2,11 @@ import { phrase } from './wording'
 
 const who = /だれ|誰|どの人/
 export const prompts = {
-  reading: phrase([who, /占|うらな/], 'だれを占ったの？', '占ったのはだれ？'),
+  reading: phrase(
+    [who, /占|うらな/, /^(?!.*(?:今夜|こんや|明日|あした|次に|占う|占って(?:ほし|くれ)))/],
+    'だれを占ったの？',
+    '占ったのはだれ？',
+  ),
   outcome: phrase(
     [/結果|どうだった|人狼/],
     '{}さんを占った結果はどうだった？',
