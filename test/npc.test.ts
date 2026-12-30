@@ -119,6 +119,8 @@ it.each([
 })
 it('allows うち meaning among', () => {
   expect(check('{"say":"3人のうち、占い師だったのはだれっすか？"}', mind(setup()), greet)).toBeTruthy()
+  expect(check('{"say":"3人のうち占い師だったのはだれっすか？"}', mind(setup()), greet)).toBeTruthy()
+  expect(check('{"say":"リスのうちは占い師っす！"}', mind(setup()), greet)).toBeNull()
 })
 it('has a name, voice, woodcut and label for every avatar', () => {
   expect(npcNames).toHaveLength(AVATAR_COUNT)
