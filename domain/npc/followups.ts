@@ -42,7 +42,8 @@ function readerOptions(m: Mind, c: PublicClaim, used: Turn[]): Option[] {
 const plans = { guard: ['guarded', 'guardMe'], aim: ['aimed', 'aimMe'], next: ['planned', 'nextMe'] } as const
 function answerOptions(m: Mind, reply: Chat['replies'][number]): Option[] {
   const { subject, topic } = reply
-  if (!subject) return [{ react: 'secret' }]
+  if (!subject)
+    return [{ react: /決め|決ま|わから|分から|迷/.test(reply.line.text) ? 'undecided' : 'secret' }]
   // The one who was read leaves the question to somebody else.
   if (topic === 'reading')
     return subject.id === m.view.you.id ? [] : [{ ask: 'outcome', subject: subject.id }]

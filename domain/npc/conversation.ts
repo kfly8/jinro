@@ -1,4 +1,4 @@
-import { declines, namedPlayers, statedClaims, volunteered } from './claims'
+import { declines, namedPlayers, restates, volunteered } from './claims'
 import { prompts } from './claim-phrases'
 import type { Topic } from './questions'
 import type { Mind, Participant, Turn } from './mind'
@@ -76,7 +76,7 @@ function humanOpinions(
   players: Participant[],
   line: Reply['line'],
   opinions: Map<string, Map<string, { value: number; line: number }>>,
-  reported: (id: string, isWolf: boolean) => boolean,
+  speaker: Participant,
 ) {
   const from = line.from!
   const readings = players
@@ -89,7 +89,7 @@ function humanOpinions(
   }
   for (const { subject, sign } of readings) {
     // A report counts as a claim; the same words are not an opinion too.
-    if (reported(subject.id, sign > 0)) continue
+    if (restates(line.text, speaker, players, subject.id)) continue
     if (!opinions.has(subject.id)) opinions.set(subject.id, new Map())
     opinions.get(subject.id)!.set(from, { value: sign, line: line.id })
   }
@@ -145,14 +145,15 @@ export function discussion(m: Mind) {
     const speaker = players.find((p) => p.id === from)
     if (!speaker || line.kind !== 'chat') continue
     const turn = turns.find((t) => t.line === line.id)
-    if (claimLine(m, line, true)) continue
+    if (claimLine(m, line, true)) {
+      // 「モカは黒。今夜はゲンを占う」 also tells a plan.
+      const plan = plannedIn(m, { speaker, line, sign: 0 })
+      if (plan) replies.push(plan)
+      continue
+    }
     const reading = speaker.isNpc
       ? npcOpinion(players, turn)
-      : humanOpinions(players, line, opinions, (id, wolf) =>
-          statedClaims(line.text, from, { players, claim: speaker.claim }).some(
-            (c) => c.result?.playerId === id && c.result.isWolf === wolf,
-          ),
-        )
+      : humanOpinions(players, line, opinions, speaker)
     const reply: Reply = { speaker, line, ...reading }
     const answer = answered(m, reply, replies, turn, players)
     if (answer) replies.push(answer)
@@ -166,13 +167,23 @@ function answered(m: Mind, reply: Reply, replies: Reply[], turn: Turn | undefine
   )
   if (asked && isAnswer(reply, asked, replies, turn, players))
     return { ...answerRecord(reply, asked, m.view.players), askedBy: asked.from }
-  const told = speaker.isNpc ? undefined : volunteered(line.text, speaker.id, m.claims, m.view.day)
-  if (told) return answerRecord(reply, told, m.view.players)
-  return subject && reply
+  return plannedIn(m, reply) ?? (subject && reply)
 }
-function answerRecord(reply: Reply, asked: Pick<Turn, 'topic' | 'about'>, players: Participant[]): Reply {
-  if (!asked.topic || !(asked.topic in prompts) || declines.test(reply.line.text)) return reply
-  const found = namedPlayers(reply.line.text, players)
+function plannedIn(m: Mind, reply: Reply) {
+  const { speaker, line } = reply
+  // Words from before the claim were not said in that role.
+  const claims = m.claims.filter((c) => projectedLine(m, c.line) <= line.id)
+  const told = speaker.isNpc ? undefined : volunteered(line.text, speaker.id, claims, m.view.day)
+  return told && answerRecord(reply, told, m.view.players, told.text)
+}
+function answerRecord(
+  reply: Reply,
+  asked: Pick<Turn, 'topic' | 'about'>,
+  players: Participant[],
+  text = reply.line.text,
+): Reply {
+  if (!asked.topic || !(asked.topic in prompts) || declines.test(text)) return reply
+  const found = namedPlayers(text, players)
   const subject =
     found.length === 1
       ? players.find((p) => p.id === found[0].player.id && p.id !== reply.speaker.id)

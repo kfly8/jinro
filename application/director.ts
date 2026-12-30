@@ -40,7 +40,9 @@ function chatClaims(r: Session, cmd: Parameters<typeof step>[1]) {
   const players = r.state.players
   const p = players.find((p) => p.id === cmd.id)
   if (!p || p.isNpc) return []
-  const asked = r.turns?.findLast((t) => t.kind === 'ask' && !t.human && t.name === p.name)
+  const ask = r.turns?.findLast((t) => t.kind === 'ask' && !t.human && t.name === p.name)
+  const told = r.state.claims.some((c) => c.from === p.id && c.result && (c.line ?? 0) > (ask?.line ?? 0))
+  const asked = told ? undefined : ask
   const previous = r.state.log.findLast(
     (e) => e.from === p.id && e.channel === 'public' && e.day === r.state.day,
   )?.text

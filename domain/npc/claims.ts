@@ -42,8 +42,11 @@ const bare = new RegExp(
 )
 const compact = (s: string) => s.normalize('NFKC').replace(/\s/g, '')
 // Children draw out and cut off their endings: 「占い師だよー」「占い師だよ〜ん」「占い師だよっ」.
+// Words in quotation marks belong to whoever is quoted.
 const plain = (s: string) =>
-  compact(s).replace(/(?<=[よねぞぜなだすわのさ])[ー〜~…っ]+ん?(?=$|[。.!?、,])/g, '')
+  compact(s)
+    .replace(/「[^」]*」|『[^』]*』|"[^"]*"/g, '…')
+    .replace(/(?<=[よねぞぜなだすわのさ])[ー〜~…っ]+ん?(?=$|[。.!?、,])/g, '')
 const opening =
   /^(?:(?:実は|じつは|えっと|あの|ねえ|みんな|はい|本当は|もう|[、,])+|(?:いや|いえ|違うよ?|ちがうよ?|え[ー〜]*|うん|じゃあ|それなら|あのね|ごめん|[^、,。]{1,8}(?:さん|くん|ちゃん))[、,]|じゃあ)/
 const withdrawn =
@@ -174,7 +177,7 @@ function settled(text: string, players: Player[]) {
 // 「モカが占った結果」 is somebody else's reading.
 function secondhand(text: string, players: Player[]) {
   return namedPlayers(text, players).some(({ end }) =>
-    /^(?:さん|くん|ちゃん)?が(?:占|調べ|見た)/.test(text.slice(end)),
+    /^(?:さん|くん|ちゃん)?(?:が(?:占|調べ|見た)|の(?:占っ|調べた))/.test(text.slice(end)),
   )
 }
 const reported =
@@ -183,7 +186,8 @@ export function statedClaims(text: string, speaker: string, context: Context): C
   const s = plain(text)
   if (withdrawn.test(s)) return []
   const stated = statedRole(s)
-  const role = readerOf(s, stated ?? context.claim)
+  const known = stated ?? context.claim
+  const role = readerOf(s, known) ?? readerOf(plain(context.previous ?? ''), known)
   const certain = settled(s, context.players)
   if (role && certain && !ambiguous(certain, context.players) && !secondhand(s, context.players)) {
     const subject = subjectOf(speaker, context, role)
@@ -217,6 +221,20 @@ export const declines = /(?:守|まも|ねら|狙|占|撃)[らわた]*な[いか
 export function volunteered(text: string, speaker: string, claims: PublicClaim[], day: number) {
   const claim = latest(claims, day).find((c) => c.from === speaker)
   if (!claim || /[?？]/.test(text) || declines.test(text)) return
-  const topic = plans[claim.role]?.find(([, pattern]) => pattern.test(text))?.[0]
-  return topic && { topic, about: about(claim) }
+  for (const sentence of text.split(/[。.!！]/)) {
+    const topic = plans[claim.role]?.find(([, pattern]) => pattern.test(sentence))?.[0]
+    if (topic) return { topic, about: about(claim), text: sentence }
+  }
+}
+
+/** The words only repeat a report, which counts as a claim and not as an opinion too. */
+export function restates(
+  text: string,
+  speaker: Pick<GamePlayer, 'id' | 'claim'>,
+  players: Player[],
+  id: string,
+) {
+  return statedClaims(text, speaker.id, { players, claim: speaker.claim }).some(
+    (c) => c.result?.playerId === id,
+  )
 }

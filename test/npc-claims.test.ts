@@ -209,9 +209,36 @@ it('counts a repeated report once and lets the accused answer a suspicion told w
   say(r, '占い師です。モカは人狼です')
   expect(r.state.claims).toHaveLength(1)
   expect(discussion(view(r)).opinions.get('2')?.size ?? 0).toBe(0)
+  expect(accusations(r.state, '2')).toHaveLength(1)
   const other = room()
   say(other, '私は占い師です。モカさんが怪しい')
   expect(accusations(other.state, '2')).toMatchObject([{ from: '0', direct: true }])
+})
+it('uses a question once and joins a reading told in two lines', () => {
+  const r = room()
+  say(r, '占い師です')
+  r.turns = [{ kind: 'ask', topic: 'outcome', subject: '2', name: 'まめ', from: '1', line: 1 }]
+  say(r, '人狼だった')
+  say(r, '違うよ')
+  expect(r.state.claims.filter((c) => c.result)).toHaveLength(1)
+  const other = room()
+  say(other, 'モカを占ったよ')
+  say(other, '人狼だった')
+  expect(other.state.claims).toMatchObject([{ role: 'seer', result: { playerId: '2', isWolf: true } }])
+})
+it('leaves quoted words and somebody else’s reading alone', () => {
+  const { players } = room().state
+  for (const text of ['モカが『みんな聞いて！私は占い師です！』と言った', 'モカさんの占った結果、ゲンは黒'])
+    expect(statedClaims(text, '0', { players })).toEqual([])
+})
+it('hears a plan beside a report, but not one from before the claim', () => {
+  const r = room()
+  say(r, '占い師です。モカは黒。今夜はゲンを占う')
+  expect(discussion(view(r)).replies).toMatchObject([{ topic: 'next', subject: { id: '3' } }])
+  const other = room()
+  say(other, 'モカを守ってほしい')
+  say(other, '騎士です')
+  expect(discussion(view(other)).replies.some((x) => x.about)).toBe(false)
 })
 it('does not turn a refusal into a plan', () => {
   const r = room()
@@ -461,6 +488,7 @@ it.each([
   ['knight', 'guard', 'ゲン', 'guardMe'],
   ['hunter', 'aim', 'ゲン', 'aimMe'],
   ['hunter', 'aim', '内緒', 'secret'],
+  ['knight', 'guard', 'まだ決めてない', 'undecided'],
   ['seer', 'next', 'ゲン', 'nextMe'],
 ] as const)('responds to %s plans about %s with %s', (role, topic, name, kind) => {
   const r = room()

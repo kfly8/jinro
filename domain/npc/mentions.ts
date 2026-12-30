@@ -1,3 +1,4 @@
+import { restates } from './claims'
 import type { Mind, Turn } from './mind'
 import type { Game } from '../game'
 import { today, opinion } from './conversation'
@@ -46,7 +47,7 @@ export function accusations(s: PublicDay, id: string, turns: Turn[] = []) {
         e.channel === 'public' &&
         e.kind === 'chat' &&
         e.from !== id &&
-        !s.claims.some((c) => c.line === e.id && c.result) &&
+        !s.players.some((p) => p.id === e.from && restates(e.text, p, s.players, id)) &&
         s.players.some((p) => p.id === e.from && !p.isNpc) &&
         opinion(e.text, player.name, s.players) > 0,
     )
