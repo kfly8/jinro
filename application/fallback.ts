@@ -18,8 +18,12 @@ function fieldsFor(i: Intent, self: Speaker) {
     topic: i.kind === 'react' || i.kind === 'reply' ? i.topic : '',
   }
 }
+export function declaration(i: Extract<Intent, { kind: 'declare' }>) {
+  if (i.fellow) return 'fellow'
+  return i.name ? 'rival' : 'own'
+}
 function templates(i: Intent, built: Persona['built']) {
-  if (i.kind === 'declare') return i.fellow ? built.fellow : built.rival
+  if (i.kind === 'declare') return built[declaration(i)]
   if (i.kind === 'claim') return [i.wolf ? built.wolf : built.clear]
   if (i.kind === 'defend' && i.why) return built.justify
   if (i.kind === 'answer' && i.candidate) return built.candidate

@@ -1,6 +1,7 @@
 import { manner } from '../domain/npc/traits'
 import { daydream } from '../domain/npc/smalltalk'
 import { pick, type Random } from '../domain/random'
+import { declaration } from './fallback'
 import { previousLines } from './repetition'
 import { personas } from '../domain/npc/personas'
 import { names } from '../domain/roles'
@@ -11,6 +12,11 @@ export { fallback } from './fallback'
 const encourage = '名乗りを受けて話を広げる。疑わず、名乗った理由は聞かない。'
 function direction(i: Intent) {
   return (i.about && i.kind !== 'declare' ? encourage : '') + instruction(i)
+}
+const declarations = {
+  fellow: '自分も{r}だと言う',
+  own: '自分から{r}だと打ち明ける。「本物」とは言わない',
+  rival: '本物の{r}は自分だと言う',
 }
 function instruction(i: Intent) {
   switch (i.kind) {
@@ -46,7 +52,7 @@ function instruction(i: Intent) {
     case 'doubt':
       return i.name + 'さんを疑い、気になる点を言う'
     case 'declare':
-      return i.fellow ? '自分も' + names[i.role] + 'だと言う' : '本物の' + names[i.role] + 'は自分だと言う'
+      return declarations[declaration(i)].replace('{r}', names[i.role])
     case 'claim':
       return (
         names[i.role] +

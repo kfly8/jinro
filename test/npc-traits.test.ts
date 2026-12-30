@@ -506,3 +506,35 @@ it.each(['knight', 'hunter'] as const)('lets a real %s come forward unasked now 
   r.reportDraws![1] = 0.5
   expect(intent(speaker(r), zero, false).kind).not.toBe('declare')
 })
+
+it('drops a daydream when a newer line arrives, once', () => {
+  const r = room()
+  r.greeted = ['1']
+  say(r, 'こわいよー')
+  expect(begin(r, clock)!.i).toMatchObject({ daydream: true })
+  say(r, '私は占い師です')
+  expect(r.pending).toBeUndefined()
+  expect(r.publish).toBeGreaterThanOrEqual(3001)
+  expect(speak(r)).not.toHaveProperty('daydream')
+  expect(r.daydreamed).toEqual(['1'])
+})
+it('speaks of a real one only against a rival', () => {
+  const m = speaker(room('knight'))
+  const i = { kind: 'declare', role: 'knight', name: '', fellow: false } as const
+  expect(rejection('本物の騎士はぼくだぜ！', m, i)).toBeTruthy()
+  expect(rejection('本物の騎士はぼくだぜ！', m, { ...i, name: 'こむぎ' })).toBeUndefined()
+  expect(rejection('本物の騎士はぼくだぜ！', m, { ...i, name: 'こむぎ', fellow: true })).toBeTruthy()
+  for (const [avatar] of personas.entries())
+    for (const line of builtLines(i, { name: 'ソラ', avatar }))
+      expect(rejection(line, m, i), line).toBeUndefined()
+})
+
+it('takes a daydream back after a claim by button too', () => {
+  const r = room()
+  r.greeted = ['1']
+  say(r, 'こわいよー')
+  expect(begin(r, clock)!.i).toMatchObject({ daydream: true })
+  apply(r, { type: 'message', id: '0', message: { type: 'claim', role: 'seer' } }, clock)
+  expect(r.state.claims).toHaveLength(1)
+  expect(r.pending).toBeUndefined()
+})

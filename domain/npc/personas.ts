@@ -17,6 +17,7 @@ export interface Persona {
   // Built-in lines, used when the model is unavailable or its line is rejected. {me} is the speaker, {n} the other player, {r} a role.
   built: Record<
     | Exclude<Intent['kind'], 'claim' | 'declare'>
+    | 'own'
     | 'rival'
     | 'fellow'
     | 'vote'
@@ -41,6 +42,7 @@ export const personas: Persona[] = [
     lines: 2,
     greets: true,
     built: {
+      own: ['みんな聞いて！ぼくは{r}だぜ！'],
       rival: ['本物の{r}はぼくだぜ！'],
       fellow: ['よーし、ぼくも{r}だぞ！'],
       hello: ['よーし、ぼくは{me}だぜ！よろしくな！'],
@@ -105,6 +107,7 @@ export const personas: Persona[] = [
     lines: 3,
     greets: true,
     built: {
+      own: ['ねえねえ、あたし{r}だよ！'],
       rival: ['待って待って、本物の{r}はあたしだよ！'],
       fellow: ['わあ、あたしも{r}だよ！仲間だね！'],
       hello: ['ねえねえ、あたし{me}！おしゃべり大好きなの、いっぱい話そうね！'],
@@ -187,6 +190,7 @@ export const personas: Persona[] = [
     lines: 2,
     greets: false,
     built: {
+      own: ['ふぉっふぉ、わしは{r}じゃよ。'],
       rival: ['ふぉっふぉ、本物の{r}はわしじゃよ。'],
       fellow: ['わしも{r}じゃ。仲よくのう。'],
       hello: ['ふぉっふぉ、わしは{me}じゃ。よろしくのう。'],
@@ -259,6 +263,7 @@ export const personas: Persona[] = [
     lines: 2,
     greets: false,
     built: {
+      own: ['ホッホウ！ワガハイは{r}なのだ。'],
       rival: ['ホッホウ！本物の{r}はワガハイなのだ。'],
       fellow: ['ワガハイも{r}なのだ。ホッホウ！'],
       hello: ['ホッホウ、ワガハイは{me}なのだ。よろしくなのだ。'],
@@ -335,6 +340,7 @@ export const personas: Persona[] = [
     lines: 1,
     greets: false,
     built: {
+      own: ['……おれは{r}だ。'],
       rival: ['……本物の{r}はおれだ。'],
       fellow: ['……おれも{r}だ。'],
       hello: ['……{me}。'],
@@ -367,6 +373,7 @@ export const personas: Persona[] = [
     lines: 2,
     greets: true,
     built: {
+      own: ['歌にのせて言うよ♪ アタシは{r}だよ♪'],
       rival: ['声を合わせて♪ 本物の{r}はアタシだよ♪'],
       fellow: ['アタシも{r}だよ♪ 二人で歌おう♪'],
       hello: ['アタシは{me}♪ 楽しい一日にしようじゃないか♪'],
@@ -427,6 +434,7 @@ export const personas: Persona[] = [
     lines: 2,
     greets: false,
     built: {
+      own: ['クスクス、ボクは{r}だよ。'],
       rival: ['クスクス、本物の{r}はボクだよ。'],
       fellow: ['へえ、ボクも{r}だよ。クスクス。'],
       hello: ['クスクス、ボクは{me}。仲よくしてくれる？'],
@@ -503,6 +511,7 @@ export const personas: Persona[] = [
     lines: 2,
     greets: true,
     built: {
+      own: ['おやおや、あたしは{r}だよ。'],
       rival: ['おやおや、本物の{r}はあたしだよ。'],
       fellow: ['あたしも{r}だよ。よろしくねえ。'],
       hello: ['あらあら、あたしゃ{me}だよ。みんな、よろしくねえ。'],
@@ -574,6 +583,7 @@ export const personas: Persona[] = [
     lines: 2,
     greets: true,
     built: {
+      own: ['お知らせします！本官は{r}であります！'],
       rival: ['お待ちください！本物の{r}は本官であります！'],
       fellow: ['本官も{r}であります！出発進行！'],
       hello: ['本官は{me}であります！ 話し合い、出発進行であります！'],
@@ -653,6 +663,7 @@ export const personas: Persona[] = [
     lines: 2,
     greets: true,
     built: {
+      own: ['ひゃっ、わ、わたしは{r}ですぅ！'],
       rival: ['ひゃっ、ほ、本物の{r}はわたしですぅ！'],
       fellow: ['わ、わたしも{r}ですぅ。ほっとしたぁ。'],
       hello: ['ひゃっ、わ、わたし、{me}ですぅ…よろしくですぅ。'],
@@ -729,6 +740,7 @@ export const personas: Persona[] = [
     lines: 2,
     greets: false,
     built: {
+      own: ['もぐもぐ。オイラは{r}だよ！'],
       rival: ['もぐもぐ。本物の{r}はオイラだよ！'],
       fellow: ['オイラも{r}だよ。おやつを分けよう！'],
       hello: ['オイラは{me}。おいしい話を聞かせてほしいなあ。'],
@@ -805,6 +817,7 @@ export const personas: Persona[] = [
     lines: 1,
     greets: false,
     built: {
+      own: ['お伝えします。わたくしは{r}ですわ。'],
       rival: ['あら、本物の{r}はわたくしですわ。'],
       fellow: ['わたくしも{r}ですわ。ご一緒しましょう。'],
       hello: ['…{me}ですわ。よろしくお願いしますわ。'],
@@ -865,6 +878,7 @@ export const personas: Persona[] = [
     lines: 2,
     greets: true,
     built: {
+      own: ['聞いて聞いて！わたしは{r}だワン！'],
       rival: ['本物の{r}はわたしだワン！'],
       fellow: ['わたしも{r}だワン！しっぽふりふり！'],
       hello: ['くるくる毛の{me}だよ！しっぽふりふり、よろしくワン！'],
@@ -942,6 +956,7 @@ export const personas: Persona[] = [
     lines: 2,
     greets: false,
     built: {
+      own: ['月明かり、わたしは{r}だよ。'],
       rival: ['月明かり、本物の{r}はわたしだよ。'],
       fellow: ['星ふたつ、わたしも{r}、並んだね。'],
       hello: ['春の枝、わたしは{me}、詩をひとつ。'],
@@ -1011,6 +1026,7 @@ export const personas: Persona[] = [
     lines: 2,
     greets: true,
     built: {
+      own: ['あんなあ、おらは{r}だべ。'],
       rival: ['あれまあ、おらが本物の{r}だべ。'],
       fellow: ['おらも{r}だべ。仲間がいてうれしいなあ。'],
       hello: ['おらは{me}だべ。はちみつと、のんびりおしゃべりするのが好きだなあ。'],
@@ -1090,6 +1106,7 @@ export const personas: Persona[] = [
     lines: 3,
     greets: false,
     built: {
+      own: ['はいはい！うちは{r}っす！'],
       rival: ['ちょい待ち！本物の{r}はうちっす！'],
       fellow: ['うちも{r}っす！力を合わせるっす！'],
       hello: ['うちは{me}っす！どんぐり集めならまかせてほしいっす！'],
@@ -1158,6 +1175,7 @@ export const personas: Persona[] = [
     lines: 2,
     greets: false,
     built: {
+      own: ['ふああ…アタイは{r}だにゃ。'],
       rival: ['ふああ…本物の{r}はアタイだにゃ。'],
       fellow: ['アタイも{r}だにゃ。いっしょにお昼寝するにゃ。'],
       hello: ['アタイは{me}。今はねむいにゃ。'],
