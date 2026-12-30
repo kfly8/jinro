@@ -31,6 +31,7 @@ function morning(r: Session, c: Clock) {
   }
   r.voteWordings = []
   r.turns = []
+  r.told = []
   r.counts = {}
   r.hunches = {}
   r.independent = []

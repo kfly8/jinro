@@ -1,10 +1,11 @@
 import type { Random } from '../random'
-import { chooseWords } from './wording'
-import { names } from '../roles'
+import { chooseWords, fill } from './wording'
+import { prompts } from './claim-phrases'
 import type { Mind, Participant } from './mind'
-import type { discussion } from './conversation'
+import { waitingFor, type discussion } from './conversation'
 
 export type Topic =
+  | keyof typeof prompts
   | 'claim'
   | 'vote'
   | 'opinion'
@@ -20,7 +21,12 @@ export type Topic =
 const why = /なぜ|どうして|理由|なんで|わけ/
 const who = /だれ|誰|どの人/
 export const questionRules: Record<Topic, RegExp[]> = {
-  claim: [/占|名乗|なのっ|宣言/, why],
+  reading: prompts.reading.requires,
+  outcome: prompts.outcome.requires,
+  next: prompts.next.requires,
+  guard: prompts.guard.requires,
+  aim: prompts.aim.requires,
+  claim: [/占/, why],
   vote: [/票|入れ/, why],
   opinion: [/だれ|誰|どの人|人はいる|人いる/, /あやし|怪し|気になる|疑|うたが/],
   trust: [who, /信じ|信用|味方/],
@@ -38,10 +44,12 @@ export const questionLines: Record<Topic, (subject: string, other?: string) => s
     said + 'さんから' + to + 'さんに変えた理由は？',
   ],
   vote: (to) => ['きのう' + to + 'さんに入れたのはどうして？', to + 'さんに昨日投票した理由は？'],
-  claim: (subject, role) =>
-    role
-      ? [role + 'と名乗ったのはどうして？', role + 'を名乗った理由は？']
-      : [subject + 'さんを占ったのはどうして？', 'なぜ' + subject + 'さんを占ったの？'],
+  reading: () => [...prompts.reading.lines],
+  outcome: (name) => prompts.outcome.lines.map((l) => fill(l, name)),
+  next: () => [...prompts.next.lines],
+  guard: () => [...prompts.guard.lines],
+  aim: () => [...prompts.aim.lines],
+  claim: (subject) => [subject + 'さんを占ったのはどうして？', 'なぜ' + subject + 'さんを占ったの？'],
   why: (name) => [name + 'さんの名前を出したのはどうして？', 'なぜ' + name + 'さんを候補に挙げたの？'],
   opinion: () => ['だれがあやしいと思う？', '今、疑ってるのはだれ？'],
   trust: () => ['今いちばん信じてるのはだれ？', 'だれを味方だと思う？'],
@@ -68,8 +76,7 @@ function prepare(m: Mind, chat: Chat) {
   const asked = (m.turns ?? []).filter((t) => t.kind === 'ask' && !t.human)
   const counts = new Map<Topic, number>()
   for (const { topic } of asked) if (topic) counts.set(topic, (counts.get(topic) ?? 0) + 1)
-  const waiting = (t: (typeof asked)[number]) =>
-    !chat.replies.some((r) => r.speaker.name === t.name && r.line.id > t.line)
+  const waiting = (t: (typeof asked)[number]) => waitingFor(m, chat, t)
   const seers = new Set(m.claims.filter((c) => c.role === 'seer' && byId(c.from)?.alive).map((c) => c.from))
 
   return { m, v, players, byId, asked, counts, waiting, seers, chat }
@@ -92,8 +99,7 @@ function claimQuestion({ m, v, byId }: Context, p: Participant, offer: Offer) {
   const claim = m.claims.findLast((c) => c.from === p.id && c.day === v.day)
   if (claim) {
     const read = byId(claim.result?.playerId)
-    if (read && claim.role === 'seer') offer(p.id, 'claim', read.id, 10, read.name)
-    else offer(p.id, 'claim', claim.role, 10, '', names[claim.role])
+    if (read && claim.role === 'seer') offer(p.id, 'claim', read.id, 4, read.name)
   }
   return claim
 }
@@ -120,7 +126,7 @@ function npcQuestions({ m, v, asked, players }: Context, offer: Offer) {
     }
   }
 }
-function roomQuestions({ v, chat, asked, seers }: Context, offer: Offer) {
+function roomQuestions({ m, v, chat, asked, seers }: Context, offer: Offer) {
   if (seers.size >= 2) offer('', 'rivals', [...seers].join(), 11)
   if (
     asked.filter((t) => !t.name).length >= 2 ||
@@ -128,7 +134,7 @@ function roomQuestions({ v, chat, asked, seers }: Context, offer: Offer) {
   )
     return
   if (v.settings.roles.seer) {
-    if (!seers.size) offer('', 'reveal', '', 3)
+    if (!m.claims.some((c) => c.role === 'seer')) offer('', 'reveal', '', 3)
     else offer('', 'divine', String(v.day), 3)
   }
   if (chat.lines.length >= 3) offer('', 'quiet', '', 2)

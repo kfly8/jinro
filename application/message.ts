@@ -1,5 +1,5 @@
 import type { ClientMessage } from '../shared/protocol'
-import { player, requireValid, enter } from '../domain/game'
+import { type PublicClaim, player, requireValid, enter } from '../domain/game'
 import { log, recordClaim } from '../domain/log'
 import { deal, names } from '../domain/roles'
 import { settingsErrors, type Player, type Clock, type State } from './state'
@@ -39,7 +39,13 @@ function respond(s: State, p: Player, m: ClientMessage, now: number) {
   p.ready = m.type === 'readyToVote' ? m.ready : true
 }
 
-export function message(s: State, p: Player, m: ClientMessage, c: Clock) {
+export function message(
+  s: State,
+  p: Player,
+  m: ClientMessage,
+  c: Clock,
+  claims: Pick<PublicClaim, 'role' | 'result'>[] = [],
+) {
   switch (m.type) {
     case 'hurry':
       requireValid(p.isHost && m.phase === s.phase && s.endsAt !== null && s.endsAt > c.now + 10000)
@@ -71,6 +77,7 @@ export function message(s: State, p: Player, m: ClientMessage, c: Clock) {
     }
     case 'chat':
       requireValid(channels(s, p).includes(m.channel))
+      for (const claim of claims) recordClaim(s, p, claim)
       log(s, m.text, 'chat', p.id, m.channel)
       return
     case 'claim':

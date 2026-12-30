@@ -1,5 +1,6 @@
 import type { Mind, Intent } from './mind'
 import type { discussion } from './conversation'
+import { cheers } from './claim-phrases'
 import type { Topic } from './questions'
 import type { Random } from '../random'
 import { phrase, chooseWords, fill } from './wording'
@@ -8,6 +9,7 @@ const vote = /票|入れ/
 const next = /今度|次|今日|きょう/
 const compare = /比べ|くらべ|見比べ/
 export const reactions = {
+  ...cheers,
   others: phrase([/ほか|別/, /候補|名前/], 'ほかの候補を出し合おう', '別の候補も挙げよう'),
   own: phrase(
     [vote, /だけ|一票/, next],
@@ -97,7 +99,7 @@ export const reactions = {
   ),
 }
 export type ReactionKind = keyof typeof reactions
-function replyTo(
+export function replyTo(
   m: Mind,
   random: Random,
   name: string,
@@ -144,6 +146,7 @@ const responses: Partial<Record<Topic, ReactionKind>> = {
 export function roomReply(m: Mind, chat: ReturnType<typeof discussion>, random: Random): Intent | undefined {
   const ask = m.turns?.at(-1)
   if (ask?.kind !== 'ask' || ask.name || ask.from === m.view.you.id) return
+  if (ask.topic === 'reveal' && m.claims.some((c) => c.role === 'seer')) return
   const source = chat.lines.find((e) => e.id === ask.line)
   const speaker = m.view.players.find((p) => p.id === ask.from)
   const kind = ask.topic && responses[ask.topic]

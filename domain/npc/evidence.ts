@@ -79,11 +79,8 @@ const claim: Rule = (
   add(0.9 * mediumConflict(m, id), fact('mediumConflict'))
   if (!trust) add(2, fact('conflict'))
   else if (reader) {
-    add(
-      (rival ? 0.25 : 0.05) * taste[1],
-      fact(rival ? 'rivals' : own.result ? 'result' : 'claimed', names[own.role]),
-    )
-    add(-0.5 * trust * taste[1], fact('declared', names[own.role]))
+    if (rival) add(0.25 * taste[1], fact('rivals', names[own.role]))
+    add(((rival ? 0 : 0.05) - 0.5 * trust) * taste[1], fact('declared', names[own.role]))
   }
   if (exposedBy.has(id)) add(2.5 - total(items), '仲間を見つけた')
   else if (!personal && trust) add(2 - total(items), '自分の知っていることと合わない')
