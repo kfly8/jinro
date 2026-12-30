@@ -318,6 +318,7 @@ it('answers at once, never as if it had not listened, and keeps the prompt short
   const i = speak(r)
   if (i.kind !== 'reply') throw Error()
   expect(r.state.log.at(-1)?.text).toContain(i.topic)
+  expect(r.state.log.at(-1)?.text).not.toContain('ぼーっと')
   expect(nextOwed(r)).toBeUndefined()
   expect(check(JSON.stringify({ say: 'ごめん、ぼーっとしてた！' + i.topic }), m, i)).toBeNull()
   const messages = prompt(m, i)
