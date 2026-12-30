@@ -6,6 +6,7 @@ import { enterPhase } from '../application/phases'
 import { fallback, prompt } from '../application/speech'
 import { rejection } from '../application/check'
 import { ROLE_IDS } from '../domain/game'
+import { discussion } from '../domain/npc/conversation'
 import { denial, favourable, listeners } from '../domain/npc/defence'
 import { evidence, suspicion } from '../domain/npc/evidence'
 import { intent } from '../domain/npc/intent'
@@ -41,7 +42,29 @@ function ballot(m: Mind) {
 
 it('recognizes personal denials and separates reasons from questions and third-party denials', () => {
   const read = (text: string) => denial(text, ['ゲン'])
-  for (const text of ['ちがう！', '違うよ', 'ぼくじゃない', 'やってない', 'うそだ', '信じて'])
+  for (const text of [
+    'ちがう！',
+    '違うよ',
+    'ぼくじゃない',
+    'やってない',
+    'うそだ',
+    '信じて',
+    'ちがいます',
+    '違います',
+    'やってません',
+    '人狼ではありません',
+    'ぼくはあやしくないよ',
+    '人狼じゃなーい',
+    'ぼくは白だよ',
+    '人狼なわけないじゃん',
+    'なんでぼくなの？ちがうよ！',
+    'ぼくじゃないもん！',
+    'えー、ちがうよ！',
+    'ぼくは、ちがうよ',
+    'まって、ぼくは人狼じゃないよ〜',
+    '人狼じゃねー',
+    'ゲンさん、ぼくじゃないよ',
+  ])
     expect(read(text)).toBe('bare')
   for (const text of [
     '違うよ、だって見てた',
@@ -57,8 +80,88 @@ it('recognizes personal denials and separates reasons from questions and third-p
     'ゲンを信じて',
     '信じてる',
     'あの子じゃない',
+    'それはちがうよ',
+    'みんなちがうよ',
+    '占い師は人狼じゃないって言ってた',
+    'ぼくは占い師じゃないよ',
+    'ほんとにちがうのかなあ',
+    '人狼じゃないかなあ',
+    '人狼じゃないのはゲンだよ',
+    'ゲンはちがうよ',
   ])
     expect(read(text)).toBeUndefined()
+})
+
+it('counts only names outside the denial and normalizes spaces', () => {
+  expect(denial('ちがうよ', ['う'])).toBe('bare')
+  expect(denial('違うよ。ゲンに聞いて', ['ゲ ン'])).toBe('reason')
+})
+
+it('caps the strongest talk preference at eight percentage points', () => {
+  const fans = personas.map((_, avatar) => ({ avatar, id: String(avatar), alive: true, isNpc: true }))
+  expect(listeners(fans, 'bare', () => 0.435)).toEqual([])
+})
+
+it.each(['werewolf', 'madman', 'seer'] as const)('allows the same second-turn report as %s', (role) => {
+  const r = room()
+  r.state.players[0].role = role
+  if (role === 'seer') r.state.players[0].results.push({ id: '3', wolf: true, day: 1 })
+  say(r, '1', 'ソラは怪しい')
+  expect(intent(observer(r), zero, false).kind).toBe('defend')
+  expect(intent(observer(r), zero, true).kind).toBe('claim')
+  begin(r, clock)
+  complete(r, clock)
+  expect(observer(r).accuser).toBeUndefined()
+  expect(intent(observer(r), zero, true).kind).toBe('claim')
+  r.state.log = r.state.log.filter((e) => e.from !== '1')
+  expect(intent(observer(r), zero, true).kind).toBe('claim')
+})
+
+it('keeps accusations made during generation pending until the next reply', () => {
+  const r = room()
+  r.preferred = '0'
+  begin(r, clock)
+  say(r, '1', 'ソラが怪しい')
+  complete(r, clock)
+  expect(observer(r).accuser).toBe('1')
+  expect(begin(r, clock)?.i.kind).toBe('defend')
+  complete(r, clock)
+  expect(observer(r).accuser).toBeUndefined()
+})
+
+it('keeps an exhausted speaker’s question ahead of a later accusation and mention', () => {
+  const r = room()
+  r.counts['0'] = personas[0].lines
+  say(r, '1', 'ソラはどう思う？')
+  say(r, '2', 'ゲンが怪しい')
+  say(r, '1', 'ココさん')
+  for (const id of ['0', '3', '4']) {
+    begin(r, clock)
+    expect(r.pending?.speaker).toBe(id)
+    complete(r, clock)
+  }
+})
+
+it.each(['claim', 'chat'])('does not cite an old hunch after a newer %s', (kind) => {
+  const r = room()
+  r.turns = [{ from: '1', kind: 'doubt', target: '0', why: gut, line: 0 }]
+  if (kind === 'claim')
+    r.state.claims.push({ from: '1', day: 1, line: 1, role: 'seer', result: { playerId: '0', isWolf: true } })
+  else say(r, '1', 'ソラが怪しい')
+  expect(intent(observer(r), () => 0.9, false)).toEqual({ kind: 'defend' })
+})
+
+it.each([
+  ['ゲンもココもあやしい', '4'],
+  ['ゲンが怪しい。ソラが怪しい', '0'],
+])('replaces previous suspects once for %s', (text, last) => {
+  const r = room()
+  say(r, '1', 'こむぎが怪しい')
+  say(r, '1', text)
+  const { opinions } = discussion(observer(r))
+  expect(opinions.get('2')?.has('1')).toBeFalsy()
+  for (const id of ['3', last]) expect(opinions.get(id)?.get('1')?.value).toBe(1)
+  expect(r.history?.[1].said['1']).toBe(last)
 })
 
 it('draws only twice under suspicion, survives JSON and resets each morning and rematch', () => {
@@ -162,6 +265,10 @@ it('objects to a pile-on with a different grounded candidate and records the wea
   }))
   say(r, '2', 'まめが怪しい')
   r.preferred = '0'
+  const seer = observer(r)
+  seer.view.you.role = 'seer'
+  seer.results = [{ day: 1, id: '2', wolf: true }]
+  expect(intent(seer, zero, false).kind).not.toBe('object')
   const job = begin(r, clock)!
   expect(job.i).toMatchObject({
     kind: 'object',

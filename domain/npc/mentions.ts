@@ -7,8 +7,12 @@ export function latestMention(m: Mind, lines = today(m)) {
   return lines.findLast((e) => e.kind === 'chat' && e.from !== self.id && e.text.includes(self.name))
 }
 
-export function directQuestion(m: Mind, lines = today(m)) {
-  const self = m.view.players.find((p) => p.id === m.view.you.id)!
+export function directQuestion(
+  view: Pick<Mind['view'], 'players' | 'day' | 'log'>,
+  id: string,
+  lines = today({ view }),
+) {
+  const self = view.players.find((p) => p.id === id)!
 
   const last = lines.findLast((e) => e.from === self.id)?.id ?? 0
   return lines.findLast(
@@ -16,12 +20,12 @@ export function directQuestion(m: Mind, lines = today(m)) {
       e.id > last &&
       e.kind === 'chat' &&
       e.text.includes(self.name) &&
-      !m.view.players.some(
+      !view.players.some(
         (p) =>
           p.alive && p.isNpc && e.text.includes(p.name) && e.text.indexOf(p.name) < e.text.indexOf(self.name),
       ) &&
       /[?？]|どう思う|教えて|なぜ|どうして/.test(e.text) &&
-      m.view.players.some((p) => p.id === e.from && p.alive && !p.isNpc),
+      view.players.some((p) => p.id === e.from && p.alive && !p.isNpc),
   )
 }
 
@@ -30,7 +34,7 @@ export function accusations(s: PublicDay, id: string, turns: Turn[] = []) {
   const player = s.players.find((p) => p.id === id)!
   const reports = s.claims
     .filter((c) => c.day === s.day && c.result?.playerId === id && c.result.isWolf)
-    .map((c) => ({ from: c.from, line: c.line ?? 0, direct: true }))
+    .map((c) => ({ from: c.from, line: c.line ?? 0, direct: true as const }))
   const human = s.log
     .filter(
       (e) =>
@@ -42,14 +46,28 @@ export function accusations(s: PublicDay, id: string, turns: Turn[] = []) {
         s.players.some((p) => p.id === e.from && !p.isNpc) &&
         opinion(e.text, player.name, s.players) > 0,
     )
-    .map((e) => ({ from: e.from!, line: e.id, direct: true }))
-  const npc = turns.filter((t) => t.target === id).map((t) => ({ from: t.from, line: t.line, direct: false }))
+    .map((e) => ({ from: e.from!, line: e.id, direct: true as const }))
+  const npc = turns
+    .filter((t) => t.target === id)
+    .map((t) => ({ from: t.from, line: t.line, direct: false as const, why: t.why }))
   return [...reports, ...human, ...npc].sort((a, b) => a.line - b.line)
 }
 
 // Compare raw log ids here, before projection renumbers them.
-export function freshAccuser(s: PublicDay, id: string, turns?: Turn[]) {
+export function pressure(s: PublicDay, id: string, turns?: Turn[]) {
   const last = s.log.findLast((e) => e.day === s.day && e.from === id && e.channel === 'public')
-  const fresh = accusations(s, id, turns).filter((a) => !last || a.line > last.id)
-  if (fresh.some((a) => a.direct) || new Set(fresh.map((a) => a.from)).size >= 2) return fresh.at(-1)?.from
+  const seen = turns?.findLast((t) => t.from === id && t.line === last?.id)?.seen ?? last?.id
+  const all = accusations(s, id, turns)
+  const fresh = all.filter((a) => seen === undefined || a.line > seen)
+  const latest =
+    fresh.some((a) => a.direct) || new Set(fresh.map((a) => a.from)).size >= 2 ? fresh.at(-1) : undefined
+  return {
+    accusedToday: all.length > 0,
+    accuser: latest?.from,
+    accuserWhy: latest?.direct ? undefined : latest?.why,
+  }
+}
+
+export function freshAccuser(s: PublicDay, id: string, turns?: Turn[]) {
+  return pressure(s, id, turns).accuser
 }

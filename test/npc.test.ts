@@ -460,11 +460,11 @@ it.each(['villager', 'werewolf', 'madman', 'seer'] as const)(
     let pushes = 0
     for (let n = 0; n < 100; n++) {
       const i = intent(m, () => n / 100, true)
-      if (i.kind === 'defend' || (i.kind === 'doubt' && i.name === 'ココ')) pushes++
+      if (i.kind === 'claim' || i.kind === 'defend' || (i.kind === 'doubt' && i.name === 'ココ')) pushes++
       expect(i).not.toEqual({ kind: 'support', name: 'ココ' })
     }
     expect(pushes).toBeGreaterThanOrEqual(80)
-    expect(intent(m, zero, true)).toMatchObject({
+    expect(intent(m, () => 0.3, true)).toMatchObject({
       kind: 'doubt',
       name: 'ココ',
       why: '占い師の結果が気になる',
@@ -805,7 +805,7 @@ it.each([
 })
 it.each(['werewolf', 'madman'] as const)('lets an accused %s bluff on its second turn, once', (role) => {
   const s = report(setup(role), '1', '0', true)
-  expect(intent(mind(s), zero, true)).toMatchObject({ kind: 'doubt' })
+  expect(intent(mind(s), zero, true)).toMatchObject({ kind: 'claim' })
   s.log.push({
     id: 900,
     phase: 'day',

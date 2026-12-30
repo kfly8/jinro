@@ -64,7 +64,6 @@ export function assess(m: Mind) {
     ranked,
     top,
     after,
-    accusations,
     accusedBy,
     last,
     due,
@@ -83,7 +82,7 @@ function answer(context: Context): Intent | undefined {
     (t) => t.kind === 'ask' && !t.human && t.name === self.name && t.line > after,
   )
   const source =
-    (addressed && chat.lines.find((e) => e.id === addressed.line)) ?? directQuestion(m, chat.lines)
+    (addressed && chat.lines.find((e) => e.id === addressed.line)) ?? directQuestion(v, self.id, chat.lines)
   if (source) {
     const answer = {
       kind: 'answer' as const,
@@ -96,8 +95,8 @@ function answer(context: Context): Intent | undefined {
     return { ...answer, candidate: name, why }
   }
 }
-function defend({ m, v, second, due, random, facts, chat }: Context): Intent | undefined {
-  if (m.accuser && !(second && due)) {
+function defend({ m, v, random, facts, chat }: Context): Intent | undefined {
+  if (m.accuser) {
     const speaker = v.players.find((p) => p.id === m.accuser && p.alive)
     const why = publicReason(facts.get(m.accuser))
     if (
@@ -108,8 +107,7 @@ function defend({ m, v, second, due, random, facts, chat }: Context): Intent | u
       m.claims.some((c) => c.from === m.accuser && c.result?.playerId === v.you.id && c.result.isWolf)
     )
       return { kind: 'doubt', name: speaker.name, why }
-    const last = m.turns?.findLast((t) => t.from === m.accuser && t.target === v.you.id)
-    const fact = favourable(m, v.you.id) ?? (last?.why === gut ? '相手の理由はただの勘だった' : '')
+    const fact = favourable(m, v.you.id) ?? (m.accuserWhy === gut ? '相手の理由はただの勘だった' : '')
     return fact ? { kind: 'defend', why: fact } : { kind: 'defend' }
   }
 }
@@ -119,20 +117,20 @@ function report({ due, last, role, self, v, m }: Context): Intent | undefined {
     return { kind: 'claim', role, name: v.players.find((p) => p.id === result.id)!.name, wolf: result.wolf }
   }
 }
-function protectPack({ m, others, facts, second, chat }: Context): Intent | undefined {
+function protectPack({ m, others, facts, chat }: Context): Intent | undefined {
   const accuser = others.find((p) => m.claims.some((c) => c.from === p.id && exposesPack(m, c)))
   const reason = accuser && publicReason(facts.get(accuser.id))
-  if (accuser && reason && !second && chat.spoken.has(accuser.id))
+  if (accuser && reason && chat.spoken.has(accuser.id))
     return { kind: 'doubt', name: accuser.name, why: reason }
 }
-function bluff({ second, accusations, v, m, self, role, random, others, chat }: Context): Intent | undefined {
+function bluff({ second, v, m, self, role, random, others, chat }: Context): Intent | undefined {
   // An accused seer reports after defending itself, so an accused bluffer must be able to as well.
   const mayBluff =
-    !second ||
-    (accusations.some((c) => c.day === v.day) && !m.claims.some((c) => c.day === v.day && c.from === self.id))
+    !second || m.accuser || m.accusedToday || m.turns?.some((t) => t.from === self.id && t.kind === 'defend')
   if (
-    (v.day > 1 || chat.lines.length) &&
+    (second || v.day > 1 || chat.lines.length) &&
     mayBluff &&
+    !m.claims.some((c) => c.day === v.day && c.from === self.id) &&
     (role === 'werewolf' || role === 'madman') &&
     (self.claim === 'seer' || random() < 0.22)
   ) {
@@ -266,10 +264,11 @@ export function intent(
 ): Intent {
   if (!m.view.day) return { kind: 'greet' }
   const context = { ...(assessment ?? assess(m)), random, second }
-  for (const move of [answer, defend, report]) {
+  const moves = second ? [answer, report, bluff, defend] : [answer, defend, report, protectPack, bluff]
+  for (const move of moves) {
     const result = move(context)
     if (result) return result
   }
   if (!context.others.length) return { kind: 'greet' }
-  return protectPack(context) ?? bluff(context) ?? discuss(context)
+  return discuss(context)
 }

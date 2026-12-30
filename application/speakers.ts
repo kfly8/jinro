@@ -1,5 +1,5 @@
 import { living } from '../domain/game'
-import { mind, type Session } from './session'
+import type { Session } from './session'
 import type { Clock } from './state'
 import { humans, type Player } from './state'
 import { pick } from '../domain/random'
@@ -17,7 +17,7 @@ function speakers(r: Session) {
     if (used > lines) return []
     if (freshAccuser(s, p.id, r.turns) || r.turns?.some((t) => t.from === p.id && t.kind === 'defend'))
       return [p]
-    if (r.preferred === p.id && directQuestion(mind(r, p, s.started))) return [p]
+    if (directQuestion(s, p.id)) return [p]
     if (lines !== 1) return []
     // The same for every role, so that a second turn does not prove a real seer.
     const accused = s.claims.some((c) => c.day === s.day && c.result?.playerId === p.id && c.result.isWolf)
@@ -35,7 +35,7 @@ export function schedule(r: Session, c: Clock) {
   r.next = canSpeak(r) ? c.now + 1000 : r.publish
 }
 
-export function preferMention(r: Session, text: string, c: Clock) {
+export function preferMention(r: Session, text: string) {
   const s = r.state
   const target = living(s)
     .filter(
@@ -43,7 +43,7 @@ export function preferMention(r: Session, text: string, c: Clock) {
         p.isNpc &&
         text.includes(p.name) &&
         ((r.counts[p.id] ?? 0) < Math.max(2, personas[p.avatar].lines) ||
-          ((r.counts[p.id] ?? 0) === personas[p.avatar].lines && directQuestion(mind(r, p, c.now)))),
+          ((r.counts[p.id] ?? 0) === personas[p.avatar].lines && directQuestion(r.state, p.id))),
     )
     .sort((a, b) => text.indexOf(a.name) - text.indexOf(b.name))[0]
   if (target) r.preferred = target.id
@@ -56,7 +56,7 @@ export function nextSpeaker(r: Session, c: Clock) {
   const owed =
     ask &&
     pool.find((p) => p.name === ask.name && !r.turns?.some((t) => t.from === p.id && t.line > ask.line))
-  const question = pool.find((p) => p.id === r.preferred && directQuestion(mind(r, p, c.now)))
+  const question = pool.find((p) => directQuestion(r.state, p.id))
   const preferred =
     owed ??
     question ??
@@ -71,7 +71,7 @@ export function nextSpeaker(r: Session, c: Clock) {
   const last = r.state.log.findLast((e) => e.from && e.channel === 'public')?.from
   const fresh = pool.filter((p) => p.id !== last)
   const p = preferred ?? pick(greeters.length ? greeters : fresh.length ? fresh : pool, c.random)
-  if (!owed || owed.id === r.preferred) r.preferred = undefined
+  if (p.id === r.preferred) r.preferred = undefined
 
   return { p, closing: pool.length <= 2, introduction: greeters.length > 0 }
 }

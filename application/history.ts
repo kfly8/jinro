@@ -85,6 +85,7 @@ function recordTurn(r: Session, job: Pending, line: number, now: number, target?
   const { speaker: id, intent: i } = job
   ;(r.turns ??= []).push({
     line,
+    seen: job.seen,
     at: now,
     target,
     why: 'why' in i ? i.why : undefined,

@@ -37,8 +37,11 @@ export type Mind = {
   asked?: string[]
   // Latest unanswered public accusation.
   accuser?: string
+  accuserWhy?: string
+  accusedToday?: boolean
 }
 export type Turn = {
+  seen?: number
   line: number
   from: string
   kind: Intent['kind']

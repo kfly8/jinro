@@ -3,13 +3,14 @@ import { publicDepartures } from '../domain/visibility'
 import { living } from '../domain/game'
 import type { State, Player } from './state'
 import type { Defence, DayRecord, Turn, Intent, Mind } from '../domain/npc/mind'
-import { accusations, freshAccuser } from '../domain/npc/mentions'
+import { accusations, pressure } from '../domain/npc/mentions'
 import { personas } from '../domain/npc/personas'
 import type { check } from './check'
 
 export type Reply = { kind: 'failure' | 'budget' } | { kind: 'response'; output: ReturnType<typeof check> }
 export interface Pending {
   key: string
+  seen?: number
   speaker: string
   intent: Intent
   expires: number
@@ -76,6 +77,6 @@ export function mind(r: Session, p: Player, now: number): Mind {
     claims: r.state.claims,
     departures: publicDepartures(r.state),
     hint: r.hints[p.id],
-    accuser: freshAccuser(r.state, p.id, r.turns),
+    ...pressure(r.state, p.id, r.turns),
   }
 }

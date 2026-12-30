@@ -23,7 +23,7 @@ export function apply(r: Session, cmd: Parameters<typeof step>[1], c: Clock) {
       : undefined
   if (chat && old.phase === 'day') humanLine(r, chat.id, chat.text, c)
   if (old.serial !== s.serial) return enterPhase(r, old, c)
-  if (chat) preferMention(r, chat.text, c)
+  if (chat) preferMention(r, chat.text)
   if (cmd.type === 'message' && s.phase === 'day' && !r.pending && r.next === undefined) schedule(r, c)
 }
 export function begin(r: Session, c: Clock) {
@@ -44,6 +44,7 @@ export function begin(r: Session, c: Clock) {
     scores: committed && assessment ? scores(assessment.facts) : undefined,
     key: c.id?.() ?? [r.game, r.state.serial, p.id, c.now].join('-'),
     speaker: p.id,
+    seen: r.state.log.findLast((e) => e.channel === 'public')?.id ?? 0,
     intent: i,
     expires: c.now + 8000,
   }
