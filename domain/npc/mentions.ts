@@ -91,6 +91,7 @@ export function pressure(s: PublicDay, id: string, turns?: Turn[], told?: Told[]
   return {
     accusedToday: all.length > 0,
     accuser: latest?.from,
+    accuserLine: latest?.line,
     accuserWhy: latest?.direct ? undefined : latest?.why,
   }
 }

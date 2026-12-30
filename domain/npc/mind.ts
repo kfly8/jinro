@@ -63,9 +63,13 @@ export type Mind = {
   // Latest unanswered public accusation.
   accuser?: string
   accuserWhy?: string
+  // Raw id.
+  accuserLine?: number
   accusedToday?: boolean
 }
 type Wording = {
+  // Projected id of the line to quote.
+  to?: number
   about?: string
   subject?: string
   wording?: string

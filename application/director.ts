@@ -13,7 +13,7 @@ import { personas } from '../domain/npc/personas'
 import { invitesClaim, opinionQuestion } from '../domain/npc/mentions'
 import { enterPhase } from './phases'
 import { assess, intent } from '../domain/npc/intent'
-import { suspects, type Intent, type Owed } from '../domain/npc/mind'
+import { suspects, type Intent, type Mind, type Owed } from '../domain/npc/mind'
 import { scores } from '../domain/npc/evidence'
 import { fallback } from './fallback'
 
@@ -132,6 +132,11 @@ function answeredBy({ state }: Session, i: Intent, duty?: Owed | null) {
   if (invitesClaim(duty.text) && duty.text.includes('霊媒') === (i.role === 'medium')) return duty.line
   return state.claims.some((c) => c.line === duty.line && c.role === i.role) ? duty.line : undefined
 }
+// An unasked follow-up or defence has a source to quote too, though it settles no duty.
+function quotedLine(m: Mind, i: Intent) {
+  if (i.kind === 'defend') return m.accuserLine
+  return [...(m.projectedLines ?? [])].find(([, line]) => line === i.to)?.[0]
+}
 export function begin(r: Session, c: Clock) {
   if (!canSpeak(r) && r.publish && c.now < r.publish) {
     r.next = r.publish
@@ -148,11 +153,13 @@ export function begin(r: Session, c: Clock) {
   const assessment = introduction ? undefined : assess(m)
   const i: Intent = assessment ? intent(m, c.random, !!r.counts[p.id], assessment) : { kind: 'hello' }
   const committed = i.kind === 'conclude' || i.kind === 'doubt' || ('candidate' in i && i.candidate)
+  const answered = answeredBy(r, i, next.duty)
   r.pending = {
     scores: committed && assessment ? scores(assessment.facts) : undefined,
     key: c.id?.() ?? [r.game, r.state.serial, p.id, c.now].join('-'),
     speaker: p.id,
-    answered: answeredBy(r, i, next.duty),
+    answered,
+    replyTo: answered ?? quotedLine(m, i),
     seen: r.state.log.findLast((e) => e.channel === 'public')?.id ?? 0,
     intent: i,
     expires: c.now + 8000,
@@ -196,7 +203,7 @@ export function complete(r: Session, c: Clock, reply?: Reply) {
     {
       type: 'line',
       id,
-      replyTo: job.answered,
+      replyTo: job.replyTo,
       text: output?.say ?? fallback(i, p, c.random, mind(r, p, c.now)),
       claim:
         i.kind === 'declare'
