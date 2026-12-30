@@ -1,3 +1,4 @@
+import { rates } from './traits'
 import { reasonOf } from './reasons'
 import type { Choice } from '../game'
 import type { Random } from '../random'
@@ -84,9 +85,11 @@ function vote(m: Mind, candidates: Participant[], facts: Facts, random: Random) 
 }
 function protectionValue(m: Mind, p: Participant, attack: boolean, suspicion: number) {
   const claim = m.claims.findLast((c) => c.from === p.id)
-  const value = claim
-    ? credibility(m, claim) * (claim.role === 'seer' ? 2 : claim.role === 'medium' ? 1 : 0)
-    : 0
+  const priorities = { seer: 2, medium: 1, knight: attack && m.traits ? rates.knightTarget : 0 }
+  const value =
+    claim && (claim.role === 'seer' || claim.role === 'medium' || claim.role === 'knight')
+      ? credibility(m, claim) * priorities[claim.role]
+      : 0
   if (attack && m.claims.some((c) => c.from === p.id && exposesPack(m, c))) return value + 2
   return value - 0.7 * suspicion
 }

@@ -1,3 +1,4 @@
+import { rates, readiness } from './traits'
 import { about } from './claims'
 import { reasonOf, reasonWords } from './reasons'
 import { followup, declare } from './followups'
@@ -14,6 +15,38 @@ import { favourable } from './defence'
 import { chooseHunch, gut, keepsHunch } from './strategy'
 import { pick, type Random } from '../random'
 import type { PublicClaim, GamePlayer } from '../game'
+function pendingWolf(m: Mind) {
+  return m.results.find(
+    (r) => r.wolf && !m.claims.some((c) => c.from === m.view.you.id && c.result?.playerId === r.id),
+  )
+}
+
+function legacyReading(m: Mind, self: Mind['view']['players'][number]) {
+  const last = m.results.at(-1)
+  const { role, id } = self
+  const { day } = m.view
+  const result = !self.claim && role === 'seer' ? (m.results.find((r) => r.wolf) ?? last) : last
+  return owesResult(day, m.claims, { id, role, results: m.results }) ? result : undefined
+}
+function overdue(m: Mind, result: Mind['results'][number]) {
+  return m.view.you.role === 'seer' && result.wolf && result.day + 1 < m.view.day
+}
+function reading(m: Mind, self: Mind['view']['players'][number]) {
+  if (!m.traits) return legacyReading(m, self)
+  const last = m.results.at(-1)
+  const { role, id } = self
+  const { day } = m.view
+  if (!last || (role !== 'seer' && role !== 'medium')) return
+  const wolf = role === 'seer' ? pendingWolf(m) : undefined
+  const result = wolf ?? last
+  const told = m.claims.filter((c) => c.from === id && c.result)
+  if (told.some((c) => c.day === day || c.result?.playerId === result.id)) return
+  if (m.counter || self.claim || overdue(m, result)) return result
+  if (day === 1 && !result.wolf) return
+  const chance = readiness(m.traits)
+  if ((m.reportDraw ?? 1) < (result.wolf ? chance.wolf : chance.clear)) return result
+}
+
 function owesResult(day: number, claims: PublicClaim[], p: Pick<GamePlayer, 'id' | 'role' | 'results'>) {
   const last = p.results.at(-1)
   return (
@@ -62,8 +95,7 @@ export function assess(m: Mind) {
   const after = chat.lines.findLast((e) => e.from === self.id)?.id ?? 0
   const accusations = m.claims.filter((c) => c.result?.playerId === self.id && c.result.isWolf)
   const accusedBy = new Set(accusations.map((c) => c.from))
-  const last = m.results.at(-1)
-  const due = owesResult(v.day, m.claims, { id: self.id, role, results: m.results })
+  const due = reading(m, self)
 
   const closing = late(m) || (m.closing && chat.lines.length > 0)
   return {
@@ -80,7 +112,6 @@ export function assess(m: Mind) {
     top,
     after,
     accusedBy,
-    last,
     due,
   }
 }
@@ -174,11 +205,13 @@ function defend({ m, v, random, facts, chat }: Context): Intent | undefined {
     return fact ? { kind: 'defend', why: fact } : { kind: 'defend' }
   }
 }
-function report({ due, last, role, self, v, m }: Context): Intent | undefined {
-  if (due && last && (role === 'medium' || role === 'seer')) {
-    const result = !self.claim && role === 'seer' ? (m.results.find((r) => r.wolf) ?? last) : last
+function report(context: Context): Intent | undefined {
+  const { due: result, role, v, m } = context
+  if (result && (role === 'medium' || role === 'seer')) {
     return { kind: 'claim', role, name: v.players.find((p) => p.id === result.id)!.name, wolf: result.wolf }
   }
+  // A false rival reports as readily as the real one.
+  if (m.counter && (m.disguise === 'seer' || m.disguise === 'medium')) return plannedBluff(context)
 }
 function protectPack({ m, others, facts, chat }: Context): Intent | undefined {
   const accuser = others.find((p) => m.claims.some((c) => c.from === p.id && exposesPack(m, c)))
@@ -194,10 +227,53 @@ function mayFakeReading({ self, m, v, random }: Context) {
   if (seers.size >= 2) return false
   // A declined counterclaim must not get another draw as an ordinary bluff.
   if (!m.accusedToday && m.claims.some((c) => c.day === v.day && c.role === 'seer')) return false
-  return random() < 0.22
+  return random() < rates.legacy.bluff
+}
+function rivals(m: Mind, id: string, role: PublicClaim['role']) {
+  return new Set(m.claims.filter((c) => c.role === role && c.from !== id).map((c) => c.from)).size
+}
+function eligibleBluff({ m, v, self, chat }: Context) {
+  const role = m.disguise
+  if (!role || !v.settings.roles[role] || (self.claim && self.claim !== role)) return
+  const own = m.claims.filter((c) => c.from === self.id)
+  if (own.some((c) => c.day === v.day || c.role !== role)) return
+  const rival = rivals(m, self.id, role) > 0
+  if (!m.traits?.outgoing && v.day === 1 && !chat.lines.length) return
+  if (self.role === 'villager') {
+    if (role !== 'knight' || rival || !m.traits?.bold || m.owed) return
+  } else if (self.role !== 'werewolf' && self.role !== 'madman') return
+  // Speaking second is for those who drew it when the rival claimed.
+  if (!own.length && rival && (!m.counter || rivals(m, self.id, role) > 2)) return
+  return { role, own }
+}
+function plannedBluff(context: Context): Intent | undefined {
+  const plan = eligibleBluff(context)
+  if (!plan) return
+  const { role, own } = plan
+  const { m, others, random } = context
+  if (role === 'seer') {
+    if (m.view.day === 1 && !m.view.settings.firstNightSeer) return
+    return fakeReading(m, others, random)
+  }
+  if (role === 'medium') return fakeMedium(m, own, random)
+  if (!own.length && !m.owed) return { kind: 'declare', role, name: '', fellow: false }
+}
+function fakeMedium(m: Mind, own: PublicClaim[], random: Random): Intent | undefined {
+  const votes = m.votes?.length ? m.votes : [m.view.lastVote]
+  const exile = votes.findLast((v) => v?.exiled && v.day < m.view.day)?.exiled
+  if (!exile || own.some((c) => c.result?.playerId === exile)) return
+  const name = m.view.players.find((p) => p.id === exile)!.name
+  const found = own.filter((c) => c.result?.isWolf).length
+  return {
+    kind: 'claim',
+    role: 'medium',
+    name,
+    wolf: found + 1 < m.view.settings.roles.werewolf && random() < rates.falseWolf,
+  }
 }
 function bluff(context: Context): Intent | undefined {
   const { second, v, m, self, role, random, others, chat } = context
+  if (m.traits) return plannedBluff(context)
   // An accused seer reports after defending itself, so an accused bluffer must be able to as well.
   const mayBluff =
     !second || m.accuser || m.accusedToday || m.turns?.some((t) => t.from === self.id && t.kind === 'defend')
@@ -221,7 +297,9 @@ function fakeReading(m: Mind, others: Context['others'], random: Random): Intent
       kind: 'claim',
       role: 'seer',
       name: pick(fresh, random).name,
-      wolf: found.size < v.settings.roles.werewolf && random() < 0.32,
+      wolf:
+        found.size < v.settings.roles.werewolf &&
+        random() < (m.traits ? rates.falseWolf : rates.legacy.falseWolf),
     }
   }
 }
@@ -339,6 +417,8 @@ function decideIntent(
 ): Intent {
   if (!m.view.day) return { kind: 'greet' }
   const context = { ...(assessment ?? assess(m)), random, second }
+  // A night numbered d is announced on day d+1. Keep an unrelated reply queued.
+  if (m.traits && context.due && overdue(m, context.due)) return report(context)!
   if (m.owed) return respond(context, m.owed)
   const moves = second
     ? [answer, report, counterclaim, bluff, defend]

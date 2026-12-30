@@ -55,6 +55,8 @@ export interface PlayerView extends Pick<
   GamePlayer,
   'id' | 'name' | 'isNpc' | 'alive' | 'left' | 'role' | 'claim'
 > {
+  /** Short description of an NPC, only after the game ends. */
+  traits?: string
   avatar: number
   isHost: boolean
   connected: boolean

@@ -1,3 +1,5 @@
+import { manner } from '../domain/npc/traits'
+import { daydream } from '../domain/npc/smalltalk'
 import { pick, type Random } from '../domain/random'
 import { previousLines } from './repetition'
 import { personas } from '../domain/npc/personas'
@@ -28,6 +30,7 @@ function instruction(i: Intent) {
       return (i.name ? i.name + 'さん' : 'みんな') + 'に「' + i.question + '」と聞く'
     case 'reply':
       return (
+        (i.daydream ? '「' + daydream + '」で始め、そのあと必ず' : '') +
         i.name +
         'さんの「返す発言」の中身に返事をする。自然なら名前で呼ぶ。会話を読んで、共感する、冗談で返す、軽くつっこむ、ひとつ聞き返す、話をゲームにつなげる、から自由に選ぶ。自分の役職を聞かれたら「ひみつ」と楽しくかわし、役職は言わない。誰も疑わず、結果や投票や夜の行動を作らない'
       )
@@ -47,7 +50,7 @@ function instruction(i: Intent) {
     case 'claim':
       return (
         names[i.role] +
-        'だと名乗り、最後は「' +
+        'だと名乗り、自分の結果だけを言う。最後は「' +
         i.name +
         'さんは人狼' +
         (i.wolf ? 'だった' : 'じゃなかった') +
@@ -64,6 +67,9 @@ function delivery(i: Intent, random: Random) {
   if ('why' in i && i.why) styles.push('根拠から話し始める')
   return pick(styles, random)
 }
+function disposition(m: Mind) {
+  if (m.traits) return manner(m.traits) + '。口調や返し方に生かす。'
+}
 export function prompt(m: Mind, i: Intent, random: Random = () => 0) {
   const v = m.view
   const player = (id: string) => v.players.find((p) => p.id === id)!
@@ -76,6 +82,7 @@ export function prompt(m: Mind, i: Intent, random: Random = () => 0) {
     人物: i.kind === 'hello' ? persona.who : persona.character,
     一人称: persona.first,
     口調: persona.style,
+    気質: disposition(m),
     例: persona.examples,
     長さ: persona.length,
     意図: direction(i),
