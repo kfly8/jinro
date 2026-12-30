@@ -5,7 +5,7 @@ import { speakersToday, today } from '../domain/npc/conversation'
 import { latestMention } from '../domain/npc/mentions'
 import { reasons, reasonOf } from '../domain/npc/reasons'
 import { questionRules } from '../domain/npc/questions'
-import { reactions, roomTopics } from '../domain/npc/reactions'
+import { reactions } from '../domain/npc/reactions'
 import { identify, conveys } from '../domain/npc/wording'
 import { repeats } from './repetition'
 import { builtLines } from './fallback'
@@ -240,14 +240,22 @@ function incompleteReaction(line: Line) {
   if (i.kind !== 'react') return false
   const kind = i.reactionKind ?? identify(reactions, i.topic)?.kind
   if (!kind) return !hasName(line, i.name) || !say.includes(i.topic)
-  if (!roomTopics.has(kind) && !hasName(line, i.name)) return true
   return !requiredNames(line, i.topic) || changedFact(line, i.topic) || !conveys(reactions[kind], say)
 }
 function changedFact(line: Line, content: string) {
   const { i, mentions: found, target } = line
   const expected = new Set([target, 'name' in i ? i.name : undefined])
   for (const { p } of mentions(line.m, content.normalize('NFKC'))) expected.add(p.name)
-  return found.some(({ p, after }) => !expected.has(p.name) && /^(?:さん|くん|ちゃん)/.test(after))
+  if (i.kind === 'ask' && i.topic === 'rivals')
+    for (const p of line.m.view.players)
+      if (line.m.claims.some((c) => c.from === p.id && c.role === 'seer')) expected.add(p.name)
+  return found.some(
+    ({ p, start, after }) =>
+      !expected.has(p.name) &&
+      /^(?:さん|くん|ちゃん)/.test(after) &&
+      // Calling somebody by name at the start states nothing about them.
+      !(start === 0 && /^(?:さん|くん|ちゃん)よ?[、,]/.test(after)),
+  )
 }
 function wrongBallotDirection({ target, mentions }: Line) {
   return mentions.some(
@@ -265,7 +273,7 @@ function missingReason(line: Line) {
   if (!kind) return !say.includes(i.why)
   if (!requiredNames(line, i.why)) return true
   if (kind !== 'gut' && changedFact(line, i.why)) return true
-  if (kind === 'yesterday' && wrongBallotDirection(line)) return true
+  if (kind === 'votedMe' && wrongBallotDirection(line)) return true
   if (fact?.slot && /^(占い師|霊媒師)$/.test(fact.slot) && !say.includes(fact.slot)) return true
   return !conveys(reasons[kind], withoutNames(line))
 }
@@ -307,11 +315,13 @@ function inventedObservation(line: Line) {
     )
   return !!extra && !isFeelingTemplate(line)
 }
-function invalidResult({ i, say, text }: Line) {
+function invalidResult({ m, i, say, text }: Line) {
   if (i.kind !== 'claim') return false
   // Bind the stated result to the intended subject, not another clause.
   const start = say.indexOf(i.name)
-  if (start < 0 || !say.includes(names[i.role])) return true
+  const known = m.claims.some((c) => c.from === m.view.you.id && c.role === i.role)
+  const announced = known ? (i.role === 'seer' ? /占/ : /霊媒/).test(say) : say.includes(names[i.role])
+  if (start < 0 || !announced) return true
   const result = say
     .slice(start + i.name.length)
     .normalize('NFKC')
@@ -327,7 +337,8 @@ function invalidResult({ i, say, text }: Line) {
 const rules = {
   hearsay: ({ text }) => text.includes('とのこと'),
   echo: echoesQuestion,
-  repeated: ({ m, say }) => repeats(m, say),
+  // A new reading is news, however it is announced.
+  repeated: ({ m, say, i }) => i.kind !== 'claim' && repeats(m, say),
   missingJapanese: ({ say }) => !/[ぁ-んァ-ヶ一-龯]/u.test(say),
   controlCharacter: ({ raw }) => /[\p{Cc}\p{Cf}\p{Cs}]/u.test(raw),
   unsafe: ({ text }) =>

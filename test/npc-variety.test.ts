@@ -90,6 +90,40 @@ const good: [Intent, string][] = [
     { kind: 'answer', name: 'まめ', candidate: 'まめ', why: 'ただの勘' },
     'まめさん、オイラの候補はまめさんだなあ。ただの勘だけど、気になって夜もパンが喉を通らないんだ。',
   ],
+  [
+    ask('why', 'なぜゲンさんを候補に挙げたの？', 'こむぎ'),
+    'こむぎさん、どうしてゲンさんを候補にしたの？気になったワン',
+  ],
+  [
+    {
+      kind: 'react',
+      name: 'こむぎ',
+      topic: 'ゲンさんへの票が多ければ、理由を比べてみよう',
+      source: 'ゲンさんが怪しい',
+    },
+    'ホッホウ、ゲンさんに票が集まるなら、その理由を比べてみるのだ。',
+  ],
+  [
+    { kind: 'conclude', name: 'こむぎ', why: '占いで黒だと知らせた' },
+    'こむぎさん、本官の占いで黒が出たであります。発車の合図はこの一点であります！',
+  ],
+  [
+    { kind: 'conclude', name: 'モカ', why: '占いで黒だと知らせた' },
+    'モカさんは黒って知らせたので、わたしはすごく不安ですぅ…',
+  ],
+  [
+    { kind: 'conclude', name: 'ゲン', why: 'アオさんの占いでは黒だった' },
+    'まめさん、アオさんの占いで黒だったゲンさんが怪しいと思うべ。',
+  ],
+  [
+    {
+      kind: 'react',
+      name: 'まめ',
+      topic: '票にも注目だね。ゲンさんの結果と同じだよ',
+      source: 'ゲンさんが怪しい',
+    },
+    'まめさん、票にも注目だなあ。ゲンさんの結果とおんなじだべ。',
+  ],
 ]
 it.each(good)('accepts a paraphrase of %j: %s', (i, say) => {
   const m = village()
@@ -112,6 +146,14 @@ it('keeps observations out of feelings and resolves first-person names before pr
     expect(rejection('ムギさん、小' + name + 'さんかな。ただの勘。', m, i)).toBeTruthy()
   }
   expect(rejection('こむぎさん、モカさんが気になるのう。ただの勘じゃが。', m, good[7][0])).toBeUndefined()
+})
+it('may name the rival seers when asking whom to believe', () => {
+  const m = village()
+  const say = 'フクさんとアオさん、どっちの占いを信じたらいいと思うワン？'
+  const i = ask('rivals', 'どの占い師を信用する？')
+  expect(rejection(say, m, i)).toBe('incompleteQuestion')
+  m.claims = ['3', '5'].map((from) => ({ from, day: 3, role: 'seer' as const }))
+  expect(rejection(say, m, i)).toBeUndefined()
 })
 it('rejects substitutions, extra questions and other accusations', () => {
   const m = village()
@@ -178,7 +220,7 @@ it('checks all variants of each sampled persona and reason against swapped targe
             expect(rejection(say.replaceAll('モカ', 'ムギ'), m, i), say).toBeTruthy()
           }
           const other =
-            kind === 'ballot' || kind === 'yesterday' ? '占い師に人狼と言われた' : 'きのうの投票が気になる'
+            kind === 'ballot' || kind === 'votedMe' ? '占い師に人狼と言われた' : 'きのうの投票が気になる'
           const objection = i.kind === 'object' ? 'フクさんはまだ早い。' : ''
           expect(rejection(objection + 'モカさんだよ。' + other, m, i), kind).toBeTruthy()
         }
@@ -248,7 +290,7 @@ it('names only the actual public speaker, ballot and seer, falling back for long
       .map((e) => e.reason)
   expect(facts()).toEqual(
     expect.arrayContaining([
-      'きのうソラさんに入れた',
+      'きのう自分に入れられた',
       'こむぎさんも疑っている',
       'アオさんの占いで人狼と出た',
     ]),
@@ -299,7 +341,7 @@ it('quotes only previous public speech, varies delivery and avoids near repeats'
 
 it('separates names from reasons and keeps the direction of a public ballot', () => {
   const m = village()
-  const i: Intent = { kind: 'conclude', name: 'モカ', why: 'きのうソラさんに入れた' }
+  const i: Intent = { kind: 'conclude', name: 'モカ', why: 'きのう自分に入れられた' }
   expect(rejection('前回、モカさんがぼくに投票したのが気になるぞ。', m, i)).toBeUndefined()
   expect(rejection('前回、ぼくがモカさんに投票したんだ。', m, i)).toBeTruthy()
   m.view.players[4].name = '投票'

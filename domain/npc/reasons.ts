@@ -37,12 +37,7 @@ export const reasons = {
   mediumConflict: phrase([medium, /結果|答え/, mismatch], '霊媒師の結果と合わない', '霊媒師の答えとちがう'),
   seerWolf: phrase([seer, black], '占い師に人狼と言われた', '占いで黒と出た', white),
   namedWolf: phrase([seer, black], '{}さんの占いで人狼と出た', '{}さんの占いでは黒だった', white),
-  ownWolf: phrase(
-    [seer, black, /伝え|言っ|知らせ|報告/],
-    '占いで人狼と伝えたから',
-    '占いで黒だと知らせた',
-    white,
-  ),
+  ownWolf: phrase([black, /占|伝え|知らせ|報告/], '占いで人狼と伝えたから', '占いで黒だと知らせた', white),
   seerClear: phrase([seer, white], '占い師に人狼じゃないと言われた', '占いでは白と出た'),
   namedClear: phrase([seer, white], '{}さんの占いで白と出た', '{}さんの占いでは人狼じゃなかった'),
   mediumWolf: phrase([medium, black], '霊媒師に人狼と言われた', '霊媒師によると黒だった', /入れた|投票した/),
@@ -60,7 +55,16 @@ export const reasons = {
   ),
   exileClear: phrase([medium, white, ballot], '霊媒師が白と言った人に投票した', '霊媒師が白と見た人に入れた'),
   ballot: phrase([ballot], '{}の投票が気になる', '{}の票が引っかかる', otherBallotClue),
-  yesterday: phrase([ballot], 'きのう{}さんに入れた', '昨日の票は{}さんに入れた', otherBallotClue),
+  // The voter chose the speaker, who would never call itself by its name.
+  votedMe: phrase(
+    [
+      ballot,
+      /入れられ|票が来|入れてき|自分|わ[たし]|ぼく|ボク|あたし|アタシ|オイラ|お[れら]|うち|アタイ|本官|ワガハイ|こっち/,
+    ],
+    '{}自分に入れられた',
+    '{}自分に票が来た',
+    /霊媒|占い|夜に|候補と違|勘|直感/,
+  ),
   night: phrase([ballot, /夜/, /いなく|退場|消え/], '夜にいなくなった人に投票した', '夜に退場した人に入れた'),
   mismatch: phrase(
     [ballot, /言|話|発言|候補|宣言/, mismatch],
@@ -121,7 +125,8 @@ export function fact(kind: ReasonKind, slot = '') {
 export type Fact = ReturnType<typeof fact>
 export function named(m: Mind, id: string | undefined, kind: ReasonKind, short: Fact) {
   const name = m.view.players.find((p) => p.id === id)?.name
-  if (!name || reasons[kind].lines.some((line) => [...fill(line, name)].length > 24)) return short
+  if (!name || id === m.view.you.id || reasons[kind].lines.some((line) => [...fill(line, name)].length > 24))
+    return short
   return fact(kind, name)
 }
 export function reasonOf(text?: string) {

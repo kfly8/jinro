@@ -132,10 +132,6 @@ function ballotWeight(push: Add, factor: number, cutoff: number) {
   return (weight: number, reason: Fact, line = 0) =>
     push(weight * factor * (weight > 0 && line < cutoff ? 1 / 3 : 1), reason)
 }
-function ballotReason(m: Mind, day: number, to: string) {
-  if (day === m.view.day - 1) return named(m, to, 'yesterday', fact('ballot', 'きのう'))
-  return fact('ballot', day + '日目')
-}
 const ballots: Rule = ({ m, taste, votes, mediumByTarget, trust }, { id }, push) => {
   const cutoff = m.persuaded?.[id]?.raw ?? 0
   const add = ballotWeight(push, taste[0], cutoff)
@@ -144,7 +140,7 @@ const ballots: Rule = ({ m, taste, votes, mediumByTarget, trust }, { id }, push)
     if (vote.day >= v.day) continue
     const to = vote.votes.find((t) => t.from === id && !t.random)?.to
     if (!to) continue
-    if (to === v.you.id) add(0.8, ballotReason(m, vote.day, to))
+    if (to === v.you.id) add(0.8, fact('votedMe', vote.day === v.day - 1 ? 'きのう' : vote.day + '日目に'))
     if (m.departures.some((d) => d.night && d.id === to && d.day >= vote.day))
       add(0.18, named(m, to, 'namedNight', fact('night')))
     if (vote.exiled === to) {

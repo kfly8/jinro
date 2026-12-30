@@ -1283,6 +1283,6 @@ it('neither asks about nor holds against anybody a vote drawn at random', () => 
     s.lastVote!.votes[0].random = random
     return (evidence(mind(s)).get('1') ?? []).map((e) => e.reason)
   }
-  expect(why(false)).toContain('きのうソラさんに入れた')
-  expect(why(true)).not.toContain('きのうソラさんに入れた')
+  expect(why(false)).toContain('きのう自分に入れられた')
+  expect(why(true)).not.toContain('きのう自分に入れられた')
 })

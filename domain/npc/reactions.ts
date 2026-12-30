@@ -19,14 +19,18 @@ export const reactions = {
     '投票の前に、ほかの候補とも比べてみて',
     '候補を比べてから投票しよう',
   ),
-  repeat: phrase([vote, next, /同じ|変わ/], '次の票も前と同じか見てみよう', '今度の投票で変わるか注目だね'),
+  repeat: phrase(
+    [vote, next, /同じ|おんなじ|変わ/],
+    '次の票も前と同じか見てみよう',
+    '今度の投票で変わるか注目だね',
+  ),
   propose: phrase(
     [vote, /候補/, /一人|ひとり/],
     'じゃあ投票の前に候補を一人ずつ出そう',
     '一人ずつ候補を出してから投票しよう',
   ),
   agrees: phrase(
-    [/結果/, /合う|同じ|ぴったり/, vote],
+    [/結果/, /合う|同じ|おんなじ|ぴったり/, vote],
     '{}の結果と合うね。次の票も見よう',
     '票にも注目だね。{}の結果と同じだよ',
   ),
@@ -41,7 +45,7 @@ export const reactions = {
     '{}に票が集まったら理由を見比べよう',
   ),
   same: phrase(
-    [vote, /同じ|合う/, next],
+    [vote, /同じ|おんなじ|合う/, next],
     '{}への票と同じだね。次の票も見よう',
     '{}への投票と合うね。今度も注目だね',
   ),
@@ -144,4 +148,3 @@ export function roomReply(m: Mind, chat: ReturnType<typeof discussion>, random: 
   const kind = ask.topic && responses[ask.topic]
   if (source && speaker && kind) return replyTo(m, random, speaker.name, source.text, kind)
 }
-export const roomTopics = new Set(Object.values(responses))

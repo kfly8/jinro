@@ -27,9 +27,9 @@ export const questionRules: Record<Topic, RegExp[]> = {
   reveal: [/占い師/, /名乗|なのっ|出て|教えて/],
   quiet: [/静か|無口|話さない|おとなしい/, /よく話|おしゃべり|よくしゃべ/, /どっち|どちら/],
   wolf: [/人狼|狼/, /だま|騙|かくれ|隠れ/],
-  why: [/名前|疑|うたが|あやし|怪し|挙げ|あげた/, why],
+  why: [/名前|疑|うたが|あやし|怪し|挙げ|あげた|候補|選/, why],
   switch: [/変え|替え|変わ|かえた|かわった/, why],
-  rivals: [/占い師/, /何人|複数|ふたり|二人|どの|何名|何人も/, /信じ|信用/],
+  rivals: [/占い/, /何人|複数|ふたり|二人|どの|何名|どっち|どちら|だれ|誰/, /信じ|信用/],
   divine: [who, /占っ|占う|占いの/],
 }
 export const questionLines: Record<Topic, (subject: string, other?: string) => string[]> = {

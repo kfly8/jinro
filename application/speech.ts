@@ -45,7 +45,7 @@ function direction(i: Intent) {
   }
 }
 function delivery(i: Intent, random: Random) {
-  const styles = ['短く言い切る', '気持ちをひとこと添える']
+  const styles = ['短く言い切る', 'その人らしいくせを出す', '軽い冗談をまじえる', 'ひとりごとのように言う']
   if ('name' in i && i.kind !== 'claim') styles.push('相手に直接話しかける')
   if (i.kind === 'react' || i.kind === 'answer') styles.push('相手の話に乗って返す')
   if (i.kind === 'support' || i.kind === 'greet' || i.kind === 'hello') styles.push('好きなものにたとえる')

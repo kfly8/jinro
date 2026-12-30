@@ -24,14 +24,14 @@ export function repeats(m: Mind, say: string) {
     return text
   }
   const line = clean(say)
-  const prefix = [...line].slice(0, 6)
   const chars = [...anonymous(line)]
+  const prefix = chars.slice(0, 6)
   const runs = new Set<string>()
   for (let j = 0; j + 12 <= chars.length; j++) runs.add(chars.slice(j, j + 12).join(''))
   return previousLines(m).some((previous) => {
     const old = clean(previous)
-    if (line === old || (prefix.length === 6 && old.startsWith(prefix.join('')))) return true
     const rest = anonymous(old)
+    if (line === old || (prefix.length === 6 && rest.startsWith(prefix.join('')))) return true
     return [...runs].some((run) => rest.includes(run))
   })
 }
