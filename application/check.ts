@@ -103,7 +103,7 @@ function echoesQuestion({ say, m, i, mention }: Line) {
 }
 
 function intendedTarget(i: Intent) {
-  return i.kind === 'answer'
+  return 'candidate' in i
     ? i.candidate
     : i.kind === 'doubt' || i.kind === 'conclude' || i.kind === 'claim'
       ? i.name
@@ -226,6 +226,18 @@ const rules = {
   silentAttribution,
   wrongTarget,
   silentSubject,
+  incompleteDefence: ({ i, say }) => i.kind === 'defend' && !!i.why && !say.includes(i.why),
+  incompleteObjection: ({ i, say, mentions }) =>
+    i.kind === 'object' &&
+    (!say.includes(i.name) ||
+      !/(早|はや|待|まって|まだ|決めつけ)/.test(say) ||
+      mentions.some(
+        ({ p, after }) =>
+          p.name === i.name &&
+          /^(?:さん|くん|ちゃん)?(?:に(?:投票|入れ|一票)|を(?:追放|疑)|で決まり|が候補)/.test(after),
+      ) ||
+      (!!i.why && !say.includes(i.why)) ||
+      (!!i.candidate && (i.candidate === i.name || !say.includes(i.candidate) || !i.why))),
   incompleteAnswer: ({ i, say }) =>
     i.kind === 'answer' && !!i.candidate && (!say.includes(i.candidate) || !i.why || !say.includes(i.why)),
   inventedObservation,

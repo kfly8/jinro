@@ -14,6 +14,8 @@ function resetGame(r: Session, c: Clock) {
   r.hints = {}
   r.history = {}
   r.hunches = {}
+  r.independent = []
+  r.defences = []
   r.greeted = []
   r.votes = []
   r.asked = []
@@ -29,9 +31,12 @@ function morning(r: Session, c: Clock) {
   r.turns = []
   r.counts = {}
   r.hunches = {}
+  r.independent = []
+  r.defences = []
   for (const p of living(s).filter((p) => p.isNpc)) {
     const id = chooseHunch(mind(r, p, c.now), c.random)
     if (id) r.hunches[p.id] = id
+    if (c.random() >= 0.55) r.independent.push(p.id)
   }
   schedule(r, c)
 }

@@ -1,19 +1,43 @@
 import { living } from '../domain/game'
-import type { Session, Pending } from './session'
-import { opinion } from '../domain/npc/conversation'
+import { mind, type Session, type Pending } from './session'
+import { accusations } from '../domain/npc/mentions'
+import { denial, listeners } from '../domain/npc/defence'
+import type { Clock } from './state'
+import { opinion, discussion, unanswered } from '../domain/npc/conversation'
 
 export function record(r: Session) {
   const days = (r.history ??= {})
   return (days[r.state.day] ??= { said: {}, trusted: {}, missed: [] })
 }
 
-export function humanLine(r: Session, from: string, text: string, now: number) {
+export function respond(r: Session, id: string, line: number, kind: 'bare' | 'reason' | 'object', c: Clock) {
+  const objection = kind === 'object'
+  const past = (r.defences ??= [])
+  if (!objection && past.filter((d) => !d.objection && d.id === id).length >= 2) return
+  if (!objection && !accusations(r.state, id, r.turns).some((a) => a.line < line)) return
+  const m = mind(
+    r,
+    r.state.players.find((p) => p.id === id)!,
+    c.now,
+  )
+  m.view.log = m.view.log.slice(0, -1)
+  const missed = unanswered(m, discussion(m)).has(id)
+  past.push({ id, line, objection, missed, convinced: listeners(r.state.players, kind, c.random) })
+}
+
+export function humanLine(r: Session, from: string, text: string, c: Clock) {
+  const { now } = c
   const line = r.state.log.at(-1)!.id
   const day = record(r)
   const others = living(r.state)
     .filter((p) => p.id !== from && text.includes(p.name))
     .sort((a, b) => text.indexOf(a.name) - text.indexOf(b.name))
-  for (const p of others) {
+  const kind = denial(
+    text,
+    r.state.players.filter((p) => p.id !== from).map((p) => p.name),
+  )
+  if (kind) respond(r, from, line, kind, c)
+  for (const p of others.toSorted((a, b) => text.lastIndexOf(a.name) - text.lastIndexOf(b.name))) {
     const sign = opinion(text, p.name, r.state.players)
     if (sign > 0) day.said[from] = p.id
     if (sign < 0) {
@@ -27,12 +51,24 @@ export function humanLine(r: Session, from: string, text: string, now: number) {
   }
 }
 
-export function recordLine(r: Session, job: Pending, now: number) {
+function recordDefence(r: Session, { speaker, intent }: Pending, line: number, c: Clock) {
+  if (intent.kind === 'defend') respond(r, speaker, line, intent.why ? 'reason' : 'bare', c)
+  if (intent.kind === 'object') {
+    const subject = r.state.players.find((p) => p.name === intent.name)!
+    respond(r, subject.id, line, 'object', c)
+    const { said } = record(r)
+    if (said[speaker] === subject.id) delete said[speaker]
+  }
+}
+
+export function recordLine(r: Session, job: Pending, c: Clock) {
+  const { now } = c
   const { speaker: id, intent: i } = job
   const line = r.state.log.findLast((e) => e.from === id && e.channel === 'public')
   const candidate =
-    i.kind === 'answer' ? i.candidate : i.kind === 'doubt' || i.kind === 'conclude' ? i.name : undefined
+    'candidate' in i ? i.candidate : i.kind === 'doubt' || i.kind === 'conclude' ? i.name : undefined
   const target = r.state.players.find((q) => q.name === candidate)?.id
+  if (line) recordDefence(r, job, line.id, c)
   if (target) record(r).said[id] = target
   if (line && i.kind === 'support') {
     const trusted = r.state.players.find((q) => q.name === i.name)!
@@ -49,6 +85,7 @@ function recordTurn(r: Session, job: Pending, line: number, now: number, target?
   const { speaker: id, intent: i } = job
   ;(r.turns ??= []).push({
     line,
+    seen: job.seen,
     at: now,
     target,
     why: 'why' in i ? i.why : undefined,

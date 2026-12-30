@@ -1,11 +1,11 @@
 import type { Topic } from './questions'
 import type { Mind, Participant, Turn } from './mind'
 
-export function today(m: Mind) {
-  return m.view.log.filter(
+export function today({ view }: { view: Pick<Mind['view'], 'log' | 'day'> }) {
+  return view.log.filter(
     (e) =>
       e.channel === 'public' &&
-      e.day === m.view.day &&
+      e.day === view.day &&
       e.phase === 'day' &&
       (e.kind === 'chat' || e.kind === 'claim') &&
       e.from,
@@ -29,7 +29,10 @@ export function opinion(text: string, name: string, everyone: { name: string }[]
   for (const p of everyone) if (p.name !== name && p.name.includes(name)) text = text.replaceAll(p.name, '〇')
 
   for (const sentence of text.replace(/\s/g, '').split(/[。!！]/)) {
-    result = assertion(sentence, name) ?? result
+    // A shared predicate applies to each name in 「ゲンもココもあやしい」.
+    let clause = sentence
+    for (const p of everyone) if (p.name !== name) clause = clause.replaceAll('も' + p.name + 'も', 'も')
+    result = assertion(clause, name) ?? result
   }
   return result
 }
@@ -68,21 +71,22 @@ type Reply = {
 function humanOpinions(
   players: Participant[],
   line: Reply['line'],
-  opinions: Map<string, Map<string, number>>,
+  opinions: Map<string, Map<string, { value: number; line: number }>>,
 ) {
   const from = line.from!
-  let subject
-  let sign = 0
-  for (const p of players) {
-    const value = opinion(line.text, p.name, players)
-    if (!value || p.id === from) continue
-    if (!opinions.has(p.id)) opinions.set(p.id, new Map())
-    opinions.get(p.id)!.set(from, value)
-    subject = p
-    sign = value
+  const readings = players
+    .filter((p) => p.id !== from && line.text.includes(p.name))
+    .sort((a, b) => line.text.lastIndexOf(a.name) - line.text.lastIndexOf(b.name))
+    .map((subject) => ({ subject, sign: opinion(line.text, subject.name, players) }))
+    .filter((r) => r.sign)
+  if (readings.some((r) => r.sign > 0)) {
+    for (const previous of opinions.values()) if (previous.get(from)?.value === 1) previous.delete(from)
   }
-
-  return { subject, sign }
+  for (const { subject, sign } of readings) {
+    if (!opinions.has(subject.id)) opinions.set(subject.id, new Map())
+    opinions.get(subject.id)!.set(from, { value: sign, line: line.id })
+  }
+  return readings.at(-1) ?? { sign: 0 }
 }
 function isAnswer(
   reply: Reply,
@@ -120,7 +124,7 @@ function npcOpinion(players: Participant[], turn?: Turn) {
 export function discussion(m: Mind) {
   const players = m.view.players.filter((p) => p.alive)
   const lines = today(m)
-  const opinions = new Map<string, Map<string, number>>()
+  const opinions = new Map<string, Map<string, { value: number; line: number }>>()
   const turns = m.turns ?? []
 
   const replies: Reply[] = []

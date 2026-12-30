@@ -11,7 +11,13 @@ function direction(i: Intent) {
     case 'greet':
       return '話し合いを始めるひとこと'
     case 'defend':
-      return '疑われたので言い返す'
+      return '自分への疑いを否定する。根拠があれば言う'
+    case 'object':
+      return (
+        i.name +
+        'さんに決めるのは早いと言い、疑わない。' +
+        (i.candidate ? i.candidate + 'さんを候補にして根拠を言う' : '根拠があれば言ってかばう')
+      )
     case 'ask':
       return (i.name ? i.name + 'さん' : 'みんな') + 'に「' + i.question + '」と聞く'
     case 'react':

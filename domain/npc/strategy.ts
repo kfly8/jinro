@@ -2,7 +2,7 @@ import type { Choice } from '../game'
 import type { Random } from '../random'
 import { stance, suspects, type Mind, type Participant } from './mind'
 import { credibility, exposesPack } from './credibility'
-import { evidence, publicReason, scores, total, type Facts } from './evidence'
+import { evidence, publicReason, scores, silence, total, type Facts } from './evidence'
 export const gut = 'ただの勘'
 export const undecided = 'まだ決め手がなくて迷った'
 
@@ -28,22 +28,47 @@ function changedMind(choices: Participant[], facts: Facts, last: NonNullable<Ret
     return p.id === last.target ? delta < -0.1 : delta > 0.1
   })
 }
-function vote(m: Mind, choices: Participant[], facts: Facts, random: Random) {
-  const last = stance(m)
-  if (
-    !last &&
-    m.hunch &&
-    choices.some((p) => p.id === m.hunch) &&
-    !choices.some((p) => total(facts.get(p.id)) > 0 && publicReason(facts.get(p.id)))
-  )
-    return m.hunch
+export function keepsHunch(m: Mind, choices: Participant[], facts: Facts) {
+  if (!m.hunch || !choices.some((p) => p.id === m.hunch && total(facts.get(p.id)) > -1)) return false
 
+  return choices.every((p) => {
+    const value = total(facts.get(p.id))
+    if (value >= 5) return false
+    if (value <= 0 || !publicReason(facts.get(p.id))) return true
+    const grounds = total(facts.get(p.id)?.filter((e) => e.public && e.reason !== silence))
+    const defence = m.persuaded?.[p.id]
+    return (grounds < 0.43 && !!m.independent) || (!!defence && !defence.renewed && grounds < 1.35)
+  })
+}
+
+function afterObjection(m: Mind, choices: Participant[], facts: Facts) {
+  const last = stance(m)
+  const objection = m.turns?.findLast((t) => t.from === m.view.you.id && t.kind === 'object')
+  if (!objection || (last && last.line > objection.line)) return choices
+  const other = choices.filter((p) => p.name !== objection.name || total(facts.get(p.id)) >= 5)
+  return other.some((p) => p.role !== 'werewolf') ? other : choices
+}
+
+function reconsider(m: Mind, choices: Participant[], facts: Facts, random: Random) {
+  if (!m.hunch || random() >= 0.8 || choices.some((p) => total(facts.get(p.id)) >= 5)) return choices
+  const best = choices
+    .filter((p) => publicReason(facts.get(p.id)))
+    .sort((a, b) => total(facts.get(b.id)) - total(facts.get(a.id)))[0]
+  return best && total(facts.get(best.id)) >= 0.2 ? best.id : choices
+}
+
+function vote(m: Mind, candidates: Participant[], facts: Facts, random: Random) {
+  const choices = afterObjection(m, candidates, facts)
+  const last = stance(m)
+  const persuaded = !!last?.target && (m.persuaded?.[last.target]?.line ?? 0) > last.line
+  if ((!last?.target || persuaded) && keepsHunch(m, choices, facts)) return m.hunch!
   if (
     !last?.target ||
     !choices.some((p) => p.id === last.target && p.role !== 'werewolf') ||
+    persuaded ||
     changedMind(choices, facts, last)
   )
-    return choices
+    return reconsider(m, choices, facts, random)
   // Never turn from a known wolf, nor to somebody this NPC trusts.
   if (random() < 0.85 || total(facts.get(last.target)) >= 5) return last.target
   const alternatives = choices.filter(

@@ -1,34 +1,76 @@
-import type { Mind } from './mind'
+import type { Mind, Turn } from './mind'
 import type { Game } from '../game'
-import { today } from './conversation'
+import { today, opinion } from './conversation'
 export function latestMention(m: Mind, lines = today(m)) {
   const v = m.view
   const self = v.players.find((p) => p.id === v.you.id)!
   return lines.findLast((e) => e.kind === 'chat' && e.from !== self.id && e.text.includes(self.name))
 }
 
-export function directQuestion(m: Mind, lines = today(m)) {
-  const self = m.view.players.find((p) => p.id === m.view.you.id)!
+export function directQuestion(
+  view: Pick<Mind['view'], 'players' | 'day' | 'log'>,
+  id: string,
+  lines = today({ view }),
+  turns?: Turn[],
+) {
+  const self = view.players.find((p) => p.id === id)!
 
-  const last = lines.findLast((e) => e.from === self.id)?.id ?? 0
+  const own = lines.findLast((e) => e.from === self.id)?.id ?? 0
+  // A line that was being written when the question came does not answer it.
+  const last = turns?.findLast((t) => t.from === self.id && t.line === own)?.seen ?? own
   return lines.findLast(
     (e) =>
       e.id > last &&
       e.kind === 'chat' &&
       e.text.includes(self.name) &&
-      !m.view.players.some(
+      !view.players.some(
         (p) =>
           p.alive && p.isNpc && e.text.includes(p.name) && e.text.indexOf(p.name) < e.text.indexOf(self.name),
       ) &&
       /[?？]|どう思う|教えて|なぜ|どうして/.test(e.text) &&
-      m.view.players.some((p) => p.id === e.from && p.alive && !p.isNpc),
+      view.players.some((p) => p.id === e.from && p.alive && !p.isNpc),
   )
 }
 
-// Needs the full state: a projected log is renumbered per viewer, so its ids do not match `line`.
-export function freshAccuser(s: Pick<Game, 'day' | 'log' | 'claims'>, id: string) {
-  const latest = s.claims.findLast((c) => c.day === s.day && c.result?.playerId === id && c.result.isWolf)
-  if (!latest) return
-  const lastLine = s.log.findLast((e) => e.day === s.day && e.from === id && e.channel === 'public')
-  if (!lastLine || (latest.line ?? 0) > lastLine.id) return latest.from
+type PublicDay = Pick<Game, 'day' | 'log' | 'claims' | 'players'>
+export function accusations(s: PublicDay, id: string, turns: Turn[] = []) {
+  const player = s.players.find((p) => p.id === id)!
+  const reports = s.claims
+    .filter((c) => c.day === s.day && c.result?.playerId === id && c.result.isWolf)
+    .map((c) => ({ from: c.from, line: c.line ?? 0, direct: true as const }))
+  const human = s.log
+    .filter(
+      (e) =>
+        e.day === s.day &&
+        e.phase === 'day' &&
+        e.channel === 'public' &&
+        e.kind === 'chat' &&
+        e.from !== id &&
+        s.players.some((p) => p.id === e.from && !p.isNpc) &&
+        opinion(e.text, player.name, s.players) > 0,
+    )
+    .map((e) => ({ from: e.from!, line: e.id, direct: true as const }))
+  const npc = turns
+    .filter((t) => t.target === id)
+    .map((t) => ({ from: t.from, line: t.line, direct: false as const, why: t.why }))
+  return [...reports, ...human, ...npc].sort((a, b) => a.line - b.line)
+}
+
+// Compare raw log ids here, before projection renumbers them.
+export function pressure(s: PublicDay, id: string, turns?: Turn[]) {
+  const last = s.log.findLast((e) => e.day === s.day && e.from === id && e.channel === 'public')
+  const seen = turns?.findLast((t) => t.from === id && t.line === last?.id)?.seen ?? last?.id
+  const all = accusations(s, id, turns)
+  const fresh = all.filter((a) => seen === undefined || a.line > seen)
+  const latest =
+    fresh.some((a) => a.direct) || new Set(fresh.map((a) => a.from)).size >= 2 ? fresh.at(-1) : undefined
+  return {
+    accusedToday: all.length > 0,
+    accuser: latest?.from,
+    accuserWhy: latest?.direct ? undefined : latest?.why,
+  }
+}
+
+export function freshAccuser(s: PublicDay, id: string, turns?: Turn[]) {
+  return pressure(s, id, turns).accuser
 }

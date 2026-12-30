@@ -17,7 +17,10 @@ export type DayRecord = {
   trusted: Record<string, Record<string, number>>
   missed: string[]
 }
+export type Defence = { id: string; line: number; convinced: string[]; objection?: boolean; missed?: boolean }
 export type Mind = {
+  persuaded?: Record<string, { line: number; raw: number; renewed?: boolean; missed?: boolean }>
+  independent?: boolean
   history?: Record<number, DayRecord>
   hunch?: string
   available?: string[]
@@ -32,10 +35,13 @@ export type Mind = {
   votes?: VoteResult[]
   turns?: Turn[]
   asked?: string[]
-  // Who has just called this NPC a wolf, until it answers.
+  // Latest unanswered public accusation.
   accuser?: string
+  accuserWhy?: string
+  accusedToday?: boolean
 }
 export type Turn = {
+  seen?: number
   line: number
   from: string
   kind: Intent['kind']
@@ -48,7 +54,9 @@ export type Turn = {
   scores?: Record<string, number>
 }
 export type Intent =
-  | { kind: 'hello' | 'greet' | 'defend' }
+  | { kind: 'hello' | 'greet' }
+  | { kind: 'defend'; why?: string }
+  | { kind: 'object'; name: string; why?: string; candidate?: string }
   | { kind: 'support'; name: string }
   | { kind: 'answer'; name: string; source?: string; candidate?: string; why?: string }
   | { kind: 'doubt' | 'conclude'; name: string; why: string; confirm?: boolean }

@@ -9,7 +9,25 @@ export function known(m: Mind, id: string) {
 export function exposesPack(m: Mind, c: PublicClaim) {
   return m.view.you.role === 'werewolf' && c.result?.isWolf && known(m, c.result.playerId)
 }
+export function mediumConflict(m: Mind, seer: string) {
+  const reports = m.claims.filter((c) => c.from === seer && c.role === 'seer' && c.result)
+  if (!reports.length) return 0
+  const votes = m.votes?.length ? m.votes : m.view.lastVote ? [m.view.lastVote] : []
+  let strongest = 0
+  for (const medium of m.claims) {
+    if (medium.role !== 'medium' || !medium.result) continue
+    const { playerId, isWolf } = medium.result
+    if (!votes.some((v) => v.exiled === playerId)) continue
+    if (reports.some((c) => c.result!.playerId === playerId && c.result!.isWolf !== isWolf))
+      strongest = Math.max(strongest, baseCredibility(m, medium, true))
+  }
+  return strongest
+}
 export function credibility(m: Mind, claim: PublicClaim, publicOnly = false) {
+  const weight = baseCredibility(m, claim, publicOnly)
+  return claim.role === 'seer' && mediumConflict(m, claim.from) ? Math.min(weight, 0.5) : weight
+}
+function baseCredibility(m: Mind, claim: PublicClaim, publicOnly: boolean) {
   const { from, role } = claim
   const { you } = m.view
   if (!publicOnly && from === you.id) return 1
