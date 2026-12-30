@@ -530,16 +530,19 @@ it('greets before reporting unless asked or on the last line of the day', () => 
 
 it('links a published reply to its source in the numbering of each view', () => {
   const r = room()
-  log(r.state, 'ひみつ', 'result', null, 'private', 't')
+  for (const id of ['t', 'b']) log(r.state, 'ひみつ', 'result', null, 'private', id)
   const source = chat(r, 'どうしよう')
   log(r.state, 'ひみつ', 'result', null, 'private', 'h')
   chat(r, 'おはよう', 1, 'b')
   speak(r)
   expect(r.state.log.at(-1)!.replyTo).toBe(source)
-  for (const id of ['h', 'b']) {
+  for (const [id, line] of [
+    ['h', 1],
+    ['b', 2],
+  ] as const) {
     const { log } = project(r.state, id, 1)
     const reply = log.at(-1)!
-    expect(reply.replyTo).not.toBe(source)
+    expect(reply.replyTo).toBe(line)
     expect(log.find((e) => e.id === reply.replyTo)?.text).toBe('どうしよう')
   }
   r.state.log = r.state.log.filter((e) => e.id !== source)
