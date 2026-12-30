@@ -62,13 +62,24 @@ function drawCounters(r: Session, start: number, c: Clock) {
   }
 }
 const protectedKinds = new Set(['answer', 'reply', 'defend', 'claim', 'declare'])
-function interrupt(r: Session, c: Clock) {
+// 「ぼーっとしてた」 right after a newer line would sound like ignoring that line.
+function wake(r: Session, c: Clock) {
   const job = r.pending
-  if (!job || job.answered !== undefined || protectedKinds.has(job.intent.kind) || intermission(r)) return
-  if (!nextOwed(r) || !replyPool(r).length) return
+  if (job?.intent.kind !== 'reply' || !job.intent.daydream) return
+  ;(r.daydreamed ??= []).push(job.speaker)
+  prepareAgain(r, c)
+}
+function prepareAgain(r: Session, c: Clock) {
   r.pending = undefined
   r.publish = Math.max(r.publish ?? 0, c.now + 3000)
   r.next = canSpeak(r) ? c.now : r.publish
+}
+function interrupt(r: Session, c: Clock) {
+  wake(r, c)
+  const job = r.pending
+  if (!job || job.answered !== undefined || protectedKinds.has(job.intent.kind) || intermission(r)) return
+  if (!nextOwed(r) || !replyPool(r).length) return
+  prepareAgain(r, c)
 }
 function chatClaims(r: Session, cmd: Parameters<typeof step>[1]) {
   if (
@@ -120,9 +131,7 @@ function dropQuestion(r: Session, id: string, c: Clock) {
     overtaken(r) ||
     (i?.kind === 'ask' && (!i.name || r.state.players.some((p) => p.id === id && p.name === i.name)))
   ) {
-    r.pending = undefined
-    r.publish = Math.max(r.publish ?? 0, c.now + 3000)
-    r.next = canSpeak(r) ? c.now : r.publish
+    prepareAgain(r, c)
   }
 }
 // A claim answers a question that asks for one, or a claim of the same role.

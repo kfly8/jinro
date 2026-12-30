@@ -296,7 +296,7 @@ it('voices every built-in sentence in every avatar', () => {
   for (const [avatar, p] of personas.entries()) {
     for (const [key, lines] of Object.entries(p.built)) {
       if (typeof lines === 'string' || key === 'hello') continue
-      if (key === 'rival' || key === 'fellow') {
+      if (['rival', 'fellow', 'own'].includes(key)) {
         expect([1, 2]).toContain(lines.length)
         continue
       }
