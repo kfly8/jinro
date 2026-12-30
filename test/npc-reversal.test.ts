@@ -254,7 +254,7 @@ it('uses only public reports and deliberate ballots for favourable facts', () =>
   m.votes[0].votes[0].random = true
   expect(favourable(m, '2')).toBeUndefined()
   m.claims.push({ from: '3', day: 2, role: 'seer', result: { playerId: '2', isWolf: false } })
-  expect(favourable(m, '2')).toBe('ゲンさんの占いで白と出た')
+  expect(favourable(m, '2')).toBe('ゲンさんの占いで人狼じゃないと出た')
 })
 
 it('objects to a pile-on with a different grounded candidate and records the weak defence', () => {

@@ -57,7 +57,7 @@ export const personas: Persona[] = [
       ],
       support: ['ぼくは{n}を信じるぜ！', 'よーし、{n}を信じて進むぞ！', 'ぼくと組もうぜ、{n}！信じてるぞ！'],
       ask: ['{n}、教えてくれ！{question}', 'ずばっと聞くぜ、{n}！{question}', '{n}の番だぞ！{question}'],
-      react: ['よし、{n}、{topic}！', '{n}、いいぞ！{topic}！', 'じゃあこうしようぜ！{n}、{topic}！'],
+      react: ['よし、{n}、{topic}！', '{n}、いいぞ！{topic}！', 'ぼくも考えたぞ！{n}、{topic}！'],
       answer: [
         'ぼくはまだ決められないぞ！',
         'うーん、ぼくはまだ考え中だぜ。',
@@ -134,7 +134,7 @@ export const personas: Persona[] = [
       ],
       react: [
         'あのね、{n}、{topic}！',
-        'それでね、{n}、あたしならこう！{topic}！',
+        'ねえ、{n}、あたしも考えたよ！{topic}！',
         'わあ、{n}！それならね、{topic}！',
       ],
       answer: [
@@ -225,7 +225,7 @@ export const personas: Persona[] = [
         '待つのじゃ。{n}にも言い分があろう。{extra}',
         '{n}のことはまだ考えようぞ。{extra}',
       ],
-      justify: ['わしではないぞ。{why}。', '{why}。わしを信じておくれ。', 'ふむ、ぬれぎぬじゃよ。{why}。'],
+      justify: ['わしではないぞ。{why}。', '{why}。わしを信じておくれ。', 'ふむ、まちがいじゃよ。{why}。'],
       wolf: 'わしは{r}じゃ。{n}は人狼だった！',
       clear: 'わしは{r}じゃ。{n}は人狼ではなかった。',
     },
@@ -274,7 +274,11 @@ export const personas: Persona[] = [
         '順番に聞くぞ。{n}、{question}',
         'ワガハイに教えるのだ、{n}。{question}',
       ],
-      react: ['ホッホウ、{n}、{topic}。', 'なるほどなのだ、{n}。{topic}。', 'では次の手だ。{n}、{topic}。'],
+      react: [
+        'ホッホウ、{n}、{topic}。',
+        'なるほどなのだ、{n}。{topic}。',
+        'ふむ、考えてみたぞ。{n}、{topic}。',
+      ],
       answer: [
         'まだ一人にはしぼれないのだ。',
         'ホッホウ、まだ考える材料が足りないぞ。',
@@ -282,7 +286,7 @@ export const personas: Persona[] = [
       ],
       reply: [
         '答えは{candidate}なのだ。{why}。',
-        'まずはここだ。{why}。ゆえに{candidate}なのだ。',
+        'まずはここだ。{why}。だから{candidate}なのだ。',
         'ホッホウ、ワガハイなら{candidate}だぞ。{why}。',
       ],
       object: [
@@ -576,7 +580,7 @@ export const personas: Persona[] = [
       react: [
         '{n}、{topic}。よく考えるであります！',
         '了解であります！{n}、{topic}。',
-        '次の停車駅です。{n}、{topic}。',
+        'ふむふむ、{n}、{topic}。',
       ],
       answer: [
         '本官はただいま考え中であります！',
@@ -613,7 +617,7 @@ export const personas: Persona[] = [
     lines: 2,
     greets: true,
     built: {
-      hello: ['ひゃっ、ナ、{me}ですぅ…よろしくですぅ。'],
+      hello: ['ひゃっ、わ、わたし、{me}ですぅ…よろしくですぅ。'],
       greet: ['あわわ、だれかお話ししてくださいですぅ…', 'ひゃっ、静かだとこわいですぅ…'],
       defend: ['ひゃっ、ち、ちがうですぅ！ わたしじゃないですぅ！', 'あわわ、そんなに見ないでほしいですぅ…'],
       doubt: [
@@ -799,7 +803,7 @@ export const personas: Persona[] = [
       justify: [
         '…わたくしではありません。{why}。',
         '{why}。お疑いは晴れたかしら。',
-        '…心外ですわ。ちがいます。{why}。',
+        '…おどろきましたわ。ちがいます。{why}。',
       ],
       wolf: '…わたくし、{r}ですわ。{n}は人狼でした。',
       clear: '…わたくし、{r}ですわ。{n}は人狼ではありませんでした。',
@@ -850,7 +854,7 @@ export const personas: Persona[] = [
         'くんくん、{n}に聞くワン！{question}',
       ],
       react: [
-        '{n}、{topic}。わたしもついてくワン！',
+        '{n}、{topic}。耳をすませてるワン！',
         'くんくん、{n}、{topic}。わかったワン！',
         '耳に届いたよ、{n}！{topic}。',
       ],
@@ -905,7 +909,7 @@ export const personas: Persona[] = [
       ],
       vote: [
         '月の夜、{why}。{n}に一票。',
-        '春の風、{n}に票を届けてね。{why}。',
+        '春の風、わたしの一票は{n}へ。{why}。',
         '{why}。夏の雲、票は{n}へ。',
       ],
       hunch: ['月の夜、{n}かな。{why}。', '春の勘、浮かぶ名前は、{n}。', '星の夜、{n}が浮かぶ。{why}。'],
@@ -1061,7 +1065,7 @@ export const personas: Persona[] = [
         '次、次！{n}、{question}',
         '手がかりほしいっす、{n}！{question}',
       ],
-      react: ['{n}、{topic}。覚えたっす！', 'なるほどっす、{n}。{topic}！', '次はこれっす！{n}、{topic}！'],
+      react: ['{n}、{topic}。覚えたっす！', 'なるほどっす、{n}。{topic}！', 'ふむふむっす！{n}、{topic}！'],
       answer: [
         'あれれ？まだ決め手がないっす！',
         'あとひとつ手がかりがほしいっす！',

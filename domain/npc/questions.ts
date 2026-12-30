@@ -22,7 +22,7 @@ const who = /だれ|誰|どの人/
 export const questionRules: Record<Topic, RegExp[]> = {
   claim: [/占|名乗|なのっ|宣言/, why],
   vote: [/票|入れ/, why],
-  opinion: [who, /あやし|怪し|気になる|疑|うたが/],
+  opinion: [/だれ|誰|どの人|人はいる|人いる/, /あやし|怪し|気になる|疑|うたが/],
   trust: [who, /信じ|信用|味方/],
   reveal: [/占い師/, /名乗|なのっ|出て|教えて/],
   quiet: [/静か|無口|話さない|おとなしい/, /よく話|おしゃべり|よくしゃべ/, /どっち|どちら/],

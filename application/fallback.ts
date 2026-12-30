@@ -28,14 +28,14 @@ function templates(i: Intent, built: Persona['built']) {
 export function builtLines(i: Intent, self: Speaker) {
   const fields: Record<string, string> = fieldsFor(i, self)
   if (i.kind === 'object' && i.why)
-    fields.extra = (fields.candidate ? fields.candidate + 'は' : '') + fields.why + '。'
+    fields.extra = (fields.candidate ? '候補は' + fields.candidate + '。' : '') + fields.why + '。'
   else fields.extra = ''
   return templates(i, personas[self.avatar].built).map((line) => {
     const say = line.replace(/\{(\w+)\}/g, (_, key) => fields[key])
     if ([...say].length <= 60) return say
     if (i.kind === 'ask') return fields.n + '、' + i.question
     if (i.kind === 'react') return fields.n + '、' + i.topic + '。'
-    if (i.kind === 'object') return fields.n + 'はまだ早い。' + fields.extra
+    if (i.kind === 'object') return fields.n + 'はまだ。' + fields.extra
     return say
   })
 }

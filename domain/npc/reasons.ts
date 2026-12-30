@@ -12,6 +12,11 @@ const seer = /占|うらな/
 const medium = /霊媒/
 const rival = /ふたり|二人|２人|2人|何人|複数|ほかにも|対抗/
 const feeling = /勘|直感|カン|かんだけ|なんとなく|気がする/
+// @ marks the mention being checked. A future vote is not a past ballot.
+const reader = /@さんの(?:占い|結果)/
+const recipient = /@さん(?:に|へ)(?:の?票|投票(?!する)|入れ(?:た|てた|てい|まし))|@さんを(?:選ん|えらん|投票)/
+const trusted = /@さんに(?:黒|人狼)|(?:信じた|信用した)@さん/
+const doubter = /@さん(?:も|が)(?:疑|うたが|怪しん|あやしん)/
 export const reasons = {
   gut: phrase([feeling], 'ただの勘', 'ただの直感', /相手の|理由が勘/),
   accuserGut: phrase([feeling, /相手|疑った|向こう/], '相手の理由はただの勘だった', '向こうも勘で疑っただけ'),
@@ -35,35 +40,56 @@ export const reasons = {
   ),
   declared: phrase([/占い師|霊媒師/, /名乗|なのっ|宣言/], '{}と名乗った', '{}だと宣言した'),
   mediumConflict: phrase([medium, /結果|答え/, mismatch], '霊媒師の結果と合わない', '霊媒師の答えとちがう'),
-  seerWolf: phrase([seer, black], '占い師に人狼と言われた', '占いで黒と出た', white),
-  namedWolf: phrase([seer, black], '{}さんの占いで人狼と出た', '{}さんの占いでは黒だった', white),
-  ownWolf: phrase([black, /占|伝え|知らせ|報告/], '占いで人狼と伝えたから', '占いで黒だと知らせた', white),
-  seerClear: phrase([seer, white], '占い師に人狼じゃないと言われた', '占いでは白と出た'),
-  namedClear: phrase([seer, white], '{}さんの占いで白と出た', '{}さんの占いでは人狼じゃなかった'),
-  mediumWolf: phrase([medium, black], '霊媒師に人狼と言われた', '霊媒師によると黒だった', /入れた|投票した/),
+  seerWolf: phrase([seer, black], '占い師に人狼と言われた', '占いで人狼と出た', white),
+  namedWolf: phrase(
+    [/占|うらな|結果/, black],
+    '{}さんの占いで人狼と出た',
+    '{}さんの占いでは人狼だった',
+    white,
+    reader,
+  ),
+  ownWolf: phrase([black, /占|伝え|知らせ|報告/], '占いで人狼と伝えたから', '占いで人狼だと知らせた', white),
+  seerClear: phrase([seer, white], '占い師に人狼じゃないと言われた', '占いでは人狼じゃないと出た'),
+  namedClear: phrase(
+    [/占|うらな|結果/, white],
+    '{}さんの占いで人狼じゃないと出た',
+    '{}さんの占いでは人狼じゃなかった',
+    undefined,
+    reader,
+  ),
+  mediumWolf: phrase(
+    [medium, black],
+    '霊媒師に人狼と言われた',
+    '霊媒師によると人狼だった',
+    /入れた|投票した/,
+  ),
   mediumClear: phrase(
     [medium, white],
     '霊媒師に人狼じゃないと言われた',
-    '霊媒師によると白だった',
+    '霊媒師によると人狼じゃなかった',
     /入れた|投票した/,
   ),
   exileWolf: phrase(
     [medium, black, ballot],
     '霊媒師が人狼と言った人に投票した',
-    '霊媒師が黒と見た人に入れた',
+    '霊媒師が人狼と見た人に入れた',
     white,
   ),
-  exileClear: phrase([medium, white, ballot], '霊媒師が白と言った人に投票した', '霊媒師が白と見た人に入れた'),
+  exileClear: phrase(
+    [medium, white, ballot],
+    '霊媒師が人狼じゃないと言った人に投票した',
+    '霊媒師が人狼じゃないと見た人に入れた',
+  ),
   ballot: phrase([ballot], '{}の投票が気になる', '{}の票が引っかかる', otherBallotClue),
   // The voter chose the speaker, who would never call itself by its name.
   votedMe: phrase(
     [
       ballot,
-      /入れられ|票が来|入れてき|自分|わ[たし]|ぼく|ボク|あたし|アタシ|オイラ|お[れら]|うち|アタイ|本官|ワガハイ|こっち/,
+      /入れられ|投票され|票が来|入れてき|(?:自分|わたし|私|わし|ぼく|僕|ボク|あたし|あたしゃ|わたくし|アタシ|オイラ|お[れら]|うち|アタイ|本官|ワガハイ|こっち)[にへ]/,
     ],
     '{}自分に入れられた',
     '{}自分に票が来た',
-    /霊媒|占い|夜に|候補と違|勘|直感/,
+    /霊媒|占い|夜に|候補と違|勘|直感|ありがとう/,
   ),
   night: phrase([ballot, /夜/, /いなく|退場|消え/], '夜にいなくなった人に投票した', '夜に退場した人に入れた'),
   mismatch: phrase(
@@ -77,9 +103,15 @@ export const reasons = {
     '質問に答えていない',
     '聞かれたことにまだ返事がない',
   ),
-  trustWolf: phrase([/信じ|信用/, black], '信じた人が人狼と言われた', '信用した人に黒が出た', white),
+  trustWolf: phrase([/信じ|信用/, black], '信じた人が人狼と言われた', '信用した人に人狼が出た', white),
   discussion: phrase([talk], '話し合いで疑われている', '話し合いで疑う声が出た'),
-  doubter: phrase([/疑って|うたがって|怪しん|あやしん|疑う/], '{}さんも疑っている', '{}さんも怪しんでいる'),
+  doubter: phrase(
+    [/疑って|うたがって|怪しん|あやしん|疑う/],
+    '{}さんも疑っている',
+    '{}さんも怪しんでいる',
+    undefined,
+    doubter,
+  ),
   trust: phrase([/信じ|信用/, /人|声/], '信じる人がいる', '信用する人もいる'),
   silence: phrase(
     [/話してな|話していな|発言がな|声を聞いていな|無言/],
@@ -91,29 +123,43 @@ export const reasons = {
     [ballot, /夜/, /いなく|退場/],
     '夜に退場した{}さんに投票した',
     '夜にいなくなった{}さんに入れた',
+    undefined,
+    recipient,
   ),
   namedExileWolf: phrase(
     [medium, ballot, black],
-    '霊媒師が黒と見た{}さんに投票した',
-    '霊媒師が黒とした{}さんに入れた',
+    '霊媒師が人狼と見た{}さんに投票した',
+    '霊媒師が人狼とした{}さんに入れた',
     white,
+    recipient,
   ),
   namedExileClear: phrase(
     [medium, ballot, white],
-    '霊媒師が白と見た{}さんに投票した',
-    '霊媒師が白とした{}さんに入れた',
+    '霊媒師が人狼じゃないと見た{}さんに投票した',
+    '霊媒師が人狼じゃないとした{}さんに入れた',
+    undefined,
+    recipient,
   ),
-  namedConsistent: phrase([ballot, /通り|どおり/], '言った通り{}さんに投票した', '予告どおり{}さんに入れた'),
+  namedConsistent: phrase(
+    [ballot, /通り|どおり/],
+    '言った通り{}さんに投票した',
+    '予告どおり{}さんに入れた',
+    undefined,
+    recipient,
+  ),
   namedMismatch: phrase(
     [ballot, /言|候補|話/, mismatch],
     '言ったのと違って{}さんに入れた',
     '候補と違う{}さんに投票した',
+    undefined,
+    recipient,
   ),
   namedTrustWolf: phrase(
     [/信じ|信用/, black],
-    '信じた{}さんに黒が出た',
-    '信用した{}さんに黒の報告が出た',
+    '信じた{}さんに人狼が出た',
+    '信用した{}さんに人狼の報告が出た',
     white,
+    trusted,
   ),
   voteGut: phrase([feeling], '勘で選んだ', '直感で決めた'),
   undecided: phrase([/迷|悩/, /決め手/], 'まだ決め手がなくて迷った', '決め手がなくて悩んだ'),
@@ -129,8 +175,17 @@ export function named(m: Mind, id: string | undefined, kind: ReasonKind, short: 
     return short
   return fact(kind, name)
 }
+// Older saved turns used shorthand for readings. Translate templates only, never player names.
+const shorthand = (line: string) =>
+  line
+    .replace('によると人狼じゃなかった', 'によると白だった')
+    .replace('人狼じゃない', '白')
+    .replace('人狼', '黒')
+const previousReasons = { ...reasons }
+for (const kind of Object.keys(reasons) as ReasonKind[])
+  previousReasons[kind] = { ...reasons[kind], lines: reasons[kind].lines.map(shorthand) }
 export function reasonOf(text?: string) {
-  return text ? identify(reasons, text) : undefined
+  return text ? (identify(reasons, text) ?? identify(previousReasons, text)) : undefined
 }
 export function reasonWords(
   m: Mind,

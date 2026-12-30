@@ -8,7 +8,7 @@ const vote = /票|入れ/
 const next = /今度|次|今日|きょう/
 const compare = /比べ|くらべ|見比べ/
 export const reactions = {
-  others: phrase([/ほか|別/, /候補|名前/], 'それならほかの候補を出し合おう', 'じゃあ別の候補も挙げよう'),
+  others: phrase([/ほか|別/, /候補|名前/], 'ほかの候補を出し合おう', '別の候補も挙げよう'),
   own: phrase(
     [vote, /だけ|一票/, next],
     '{}だけで決めず、今日の票も見てね',
@@ -26,7 +26,7 @@ export const reactions = {
   ),
   propose: phrase(
     [vote, /候補/, /一人|ひとり/],
-    'じゃあ投票の前に候補を一人ずつ出そう',
+    '投票の前に候補を一人ずつ出そう',
     '一人ずつ候補を出してから投票しよう',
   ),
   agrees: phrase(
@@ -77,7 +77,7 @@ export const reactions = {
   wolf: phrase(
     [vote, /同じ|合わせ/, /かくれ|隠れ|まぎれ/],
     'みんなと同じ人に投票してかくれるかも',
-    '票をみんなに合わせてまぎれこむよ',
+    '票をみんなに合わせてまぎれこむかも',
   ),
   reveal: phrase(
     [/名乗|なの|出る/, /票の?前|票する前/, /結果/, compare],

@@ -14,12 +14,27 @@ export function chooseWords(
   return pick(fresh.length ? fresh : choices, random)
 }
 
-export type Phrase = { lines: readonly string[]; requires: RegExp[]; excludes?: RegExp }
-export function phrase(requires: RegExp[], first: string, second: string, excludes?: RegExp): Phrase {
-  return { requires, lines: [first, second], excludes }
+export type Phrase = { lines: readonly string[]; requires: RegExp[]; excludes?: RegExp; slotPattern?: RegExp }
+export function phrase(
+  requires: RegExp[],
+  first: string,
+  second: string,
+  excludes?: RegExp,
+  slotPattern?: RegExp,
+): Phrase {
+  return { requires, lines: [first, second], excludes, slotPattern }
+}
+// Match the predicate, not a general negative ending (e.g. unanswered questions).
+const denied = [
+  /(?:言われ|出し|出さ|出|疑っ|うたがっ|怪しん|あやしん|投票し|入れ|信じ|名乗っ|伝え|知らせ)(?:[てで]い?)?(?:な[いかく]|ません)/,
+  /(?:同じ|逆|一緒|通り|どおり|勘|直感)(?:じゃ|では)(?:な[いかく]|ありません)/,
+  /(?:うそ|嘘)だ|だから安心/,
+]
+export function negated(say: string) {
+  return denied.some((pattern) => pattern.test(say))
 }
 export function conveys(rule: Phrase, say: string) {
-  return rule.requires.every((r) => r.test(say)) && !rule.excludes?.test(say)
+  return rule.requires.every((r) => r.test(say)) && !rule.excludes?.test(say) && !negated(say)
 }
 
 // The slot holds a public name, role or day. Never interpret a player's name as a pattern.

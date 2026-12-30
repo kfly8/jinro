@@ -6,7 +6,7 @@ import { latestMention } from '../domain/npc/mentions'
 import { reasons, reasonOf } from '../domain/npc/reasons'
 import { questionRules } from '../domain/npc/questions'
 import { reactions } from '../domain/npc/reactions'
-import { identify, conveys } from '../domain/npc/wording'
+import { identify, conveys, negated } from '../domain/npc/wording'
 import { repeats } from './repetition'
 import { builtLines } from './fallback'
 import { record } from './validate'
@@ -120,7 +120,7 @@ function intendedTarget(i: Intent) {
 }
 function* mentions(m: Mind, compact: string) {
   const roster = m.view.players
-    .map((p) => ({ p, name: p.name.normalize('NFKC').replace(/\s/g, '') }))
+    .map((p) => ({ p, name: normalize(p.name) }))
     .filter((x) => x.name)
     .sort((a, b) => b.name.length - a.name.length)
   for (let start = 0; start < compact.length; start++) {
@@ -140,10 +140,13 @@ function* mentions(m: Mind, compact: string) {
     start = end - 1
   }
 }
+function normalize(value: string) {
+  return value.normalize('NFKC').replace(/\s/g, '')
+}
 function prepare(raw: string, m: Mind, i: Intent) {
   const say = raw.trim()
   const lines = today(m)
-  const compact = say.normalize('NFKC').replace(/\s/g, '')
+  const compact = normalize(say)
   const text = compact.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96))
   return {
     raw,
@@ -219,14 +222,25 @@ function refersTo(line: Line, name: string) {
   )
 }
 function requiredNames(line: Line, content: string) {
-  const expected = [...mentions(line.m, content.normalize('NFKC').replace(/\s/g, ''))]
+  const expected = [...mentions(line.m, normalize(content))]
   return expected.every(({ p, after }) => !after.startsWith('さん') || refersTo(line, p.name))
+}
+function switchOrder(line: Line, content: string) {
+  const [from, to] = [...mentions(line.m, normalize(content))]
+  return line.mentions.some(
+    (x, index) =>
+      x.p.id === from?.p.id &&
+      x.after.startsWith('さんから') &&
+      line.mentions.slice(index + 1).some((y) => y.p.id === to?.p.id && /^さん[にへ]/.test(y.after)),
+  )
 }
 function incompleteQuestion(line: Line) {
   const { i, say } = line
   if (i.kind !== 'ask') return false
   if (i.name && !hasName(line, i.name)) return true
   if (!requiredNames(line, i.question) || changedFact(line, i.question)) return true
+  if (negated(withoutNames(line))) return true
+  if (i.topic === 'switch' && !switchOrder(line, i.question)) return true
   if (!i.topic) return !say.includes(i.question)
   if (
     i.topic === 'claim' &&
@@ -240,12 +254,16 @@ function incompleteReaction(line: Line) {
   if (i.kind !== 'react') return false
   const kind = i.reactionKind ?? identify(reactions, i.topic)?.kind
   if (!kind) return !hasName(line, i.name) || !say.includes(i.topic)
-  return !requiredNames(line, i.topic) || changedFact(line, i.topic) || !conveys(reactions[kind], say)
+  return (
+    (line.mentions.length > 0 && !requiredNames(line, i.topic)) ||
+    changedFact(line, i.topic) ||
+    !conveys(reactions[kind], withoutNames(line))
+  )
 }
 function changedFact(line: Line, content: string) {
   const { i, mentions: found, target } = line
   const expected = new Set([target, 'name' in i ? i.name : undefined])
-  for (const { p } of mentions(line.m, content.normalize('NFKC'))) expected.add(p.name)
+  for (const { p } of mentions(line.m, normalize(content))) expected.add(p.name)
   if (i.kind === 'ask' && i.topic === 'rivals')
     for (const p of line.m.view.players)
       if (line.m.claims.some((c) => c.from === p.id && c.role === 'seer')) expected.add(p.name)
@@ -260,7 +278,20 @@ function changedFact(line: Line, content: string) {
 function wrongBallotDirection({ target, mentions }: Line) {
   return mentions.some(
     ({ p, after }) =>
-      p.name === target && /^(?:さん|くん|ちゃん)?に(?:一?票を入れた|投票した|入れた)/.test(after),
+      p.name === target &&
+      /^(?:さん|くん|ちゃん)?[にへ][^。!?]{0,12}?(?:一?票を入れた|投票した|入れた|票を入れました|投票しました)/.test(
+        after,
+      ),
+  )
+}
+function matchesSlot(line: Line, pattern: RegExp, slot = '') {
+  const inRole = line.mentions.filter(({ before, after }) =>
+    pattern.test(before.replaceAll('@', '') + '@' + after.replaceAll('@', '')),
+  )
+
+  return (
+    inRole.some(({ p }) => normalize(p.name) === normalize(slot)) &&
+    !inRole.some(({ p }) => p.name === line.target)
   )
 }
 function missingReason(line: Line) {
@@ -272,16 +303,21 @@ function missingReason(line: Line) {
   const kind = i.reasonKind ?? fact?.kind
   if (!kind) return !say.includes(i.why)
   if (!requiredNames(line, i.why)) return true
-  if (kind !== 'gut' && changedFact(line, i.why)) return true
-  if (kind === 'votedMe' && wrongBallotDirection(line)) return true
-  if (fact?.slot && /^(占い師|霊媒師)$/.test(fact.slot) && !say.includes(fact.slot)) return true
-  return !conveys(reasons[kind], withoutNames(line))
+  return !matchesReason(line, i.why, kind, fact?.slot)
+}
+function matchesReason(line: Line, why: string, kind: keyof typeof reasons, slot = '') {
+  if (kind !== 'gut' && changedFact(line, why)) return false
+  if (kind === 'votedMe' && wrongBallotDirection(line)) return false
+  if (/^(占い師|霊媒師)$/.test(slot) && !line.say.includes(slot)) return false
+  const rule = reasons[kind]
+  if (rule.slotPattern && !matchesSlot(line, rule.slotPattern, slot)) return false
+  return conveys(rule, withoutNames(line))
 }
 function extraQuestion({ i, say }: Line) {
   const marks = say.match(/[?？]/g)?.length ?? 0
   const asks = say.match(/だれ|誰|どっち|どちら|どうして|なぜ|なんで|どう思|どうやって/g)?.length ?? 0
   if (i.kind === 'ask')
-    return marks > 1 || asks > 1 || /[?？].+(?:教えて|聞かせて|かな|かい|ですか)/.test(say)
+    return marks > 1 || asks > 1 || /[?？].+(?:教えて|聞かせて(?!おくれ)|かな|かい|ですか)/.test(say)
   return (
     marks > 1 ||
     /(?:だれ|誰)が(?:あやしい|怪しい)と思う/.test(say) ||
@@ -297,23 +333,20 @@ function withoutNames({ mentions, compact }: Line) {
   }
   return rest + compact.slice(cursor)
 }
+const observations = [
+  /票|入れた|流れ|見え|見た|見て|言っ|言う|言葉|話|発言|結果|占い|霊媒|きのう|昨日|前回/,
+  /黙|静か|行動|様子|顔|目|しっぽ|賛成|反対|意見|声|態度|動き|笑|うなず|返事|質問/,
+  /さん(?:が|は|の)[^。!?、]{1,15}(?:から|ので|せい|ため)/,
+]
+const choice =
+  /怪しい|あやしい|気にな|疑う|疑って|うたが|候補|しぼ|絞|選|決め|にする|でいく|赤信号|黄色信号|さん(?:だと思|かな|だべ|っす|にゃ|だよ|にしよう)/
 function inventedObservation(line: Line) {
   const { i, target, mentions } = line
   if (!('why' in i) || !target || (i.reasonKind ?? reasonOf(i.why)?.kind) !== 'gut') return false
-  // Resolve roster names before consuming first persons, including repeated names.
   if (mentions.some(({ p }) => p.name !== target && !(i.kind === 'answer' && p.name === i.name))) return true
-  let rest = withoutNames(line)
-  if (!mentions.some((x) => x.p.name === target)) rest = rest.replaceAll(target, '')
-
-  if (/(?:ワン|だべ|っす|にゃ)さん/.test(rest)) return true
-  const extra = rest
-    .replace(/気になって(?:夜も)?(?:パン|ごはん|おやつ)が(?:喉|のど)を通らない(?:んだ)?/g, '')
-    .replace(/[\p{P}\s♪〜]/gu, '')
-    .replace(
-      /ふぉっふぉ|ただの|ちょっと|少し|なんとなく|なんか|どうも|やっぱり|気がする|気がして|あんた|直感|カン|勘|だけだよ|あのね|だから|理由|入れよう|入れる|投票する|一票|票|する|よって|ねえねえ|ホッホウ|月の夜|クスクス|ふむ|あわわ|ほんとに|だけどなあ|だけど|なんだけど|であります|ですぅ|ですわ|なのだ|だと思う|と思う|わたくし|わたし|あたしゃ|あたし|アタシ|オイラ|おら|うち|アタイ|ぼく|ボク|わし|本官|ワガハイ|候補|さん|かねえ|かしら|かなあ|かも|かのう|かな|じゃが|じゃ|だよ|だが|だぜ|です|気になる|あやしい|怪しい|ワン|だべ|だなあ|っす|にゃ|[のはがになぞよねださぁあえうもで]/g,
-      '',
-    )
-  return !!extra && !isFeelingTemplate(line)
+  const rest = withoutNames(line)
+  if (choice.test(rest) && !observations.some((pattern) => pattern.test(rest))) return false
+  return !isFeelingTemplate(line)
 }
 function invalidResult({ m, i, say, text }: Line) {
   if (i.kind !== 'claim') return false
@@ -334,6 +367,26 @@ function invalidResult({ m, i, say, text }: Line) {
   if (i.wolf ? !affirmative.has(match[1]) : !negative.test(match[1].replace(/、なのだ$/, ''))) return true
   return false
 }
+const concessions = [
+  /(?:疑|うたが|意見|あやし|怪し)[^。!]{0,10}(?:正しい|当たり|当たって|もっとも)/,
+  /(?:人狼|怪しい|あやしい)かも|に決めた|(?:追放|投票)(?:したい|しよう|すべき|していい|だ(?:$|[。!]))/,
+]
+const roleOrResult = new RegExp('白|黒|' + roleWord)
+const aboutPlayer = /^(?:さん|くん|ちゃん)?(?:は|が|も|って)?[、,]?(?:実は|本物の)?/
+const directRole = new RegExp('^(?:' + roleOrResult.source + ')(?!に|の|が|と見|と名乗)')
+function unsupportedProtection(line: Line) {
+  const { i, mentions } = line
+  if (i.kind !== 'object') return false
+  if (!i.why) return roleOrResult.test(withoutNames(line))
+  const kind = i.reasonKind ?? reasonOf(i.why)?.kind
+  const clear = !i.candidate && (kind === 'namedClear' || kind === 'seerClear')
+  return mentions.some(({ p, after }) => {
+    if (p.name !== i.name) return false
+    const statement = after.replace(aboutPlayer, '')
+    if (clear && /^(?:白|人狼(?:じゃ|では)な)/.test(statement)) return false
+    return directRole.test(statement)
+  })
+}
 const rules = {
   hearsay: ({ text }) => text.includes('とのこと'),
   echo: echoesQuestion,
@@ -347,7 +400,9 @@ const rules = {
     ),
   uncertainty: ({ i, text }) =>
     !(i.kind === 'answer' && !i.candidate) &&
-    /わから|分から|わかんない|分かんない|迷って|決められな|決め手がな|考え中/.test(text),
+    /わから|分から|わかんない|分かんない|迷って|決められな|決め手がな|考え中/.test(
+      i.kind === 'defend' ? text.replace(/疑われる理由が(?:わ|分)からない/g, '') : text,
+    ),
   appearance: ({ i, text }) =>
     i.kind !== 'hello' && /帽子|ぼうし|髪|ひげ|眼鏡|めがね|かみかざり|花かざり/.test(text),
   silentAttribution,
@@ -355,11 +410,9 @@ const rules = {
   silentSubject,
   missingReason,
   // Both count as a defence, so neither may side with the accusers.
-  concession: ({ i, say }) =>
-    (i.kind === 'defend' || i.kind === 'object') &&
-    /(?:疑い|疑う|うたがう|意見)[^。!！]{0,6}(?:正しい|当たり|もっとも)|に決めた|(?:追放|投票)(?:したい|しよう|すべき|だ(?:$|[。!！]))/.test(
-      say,
-    ),
+  concession: ({ i, compact }) =>
+    (i.kind === 'defend' || i.kind === 'object') && concessions.some((pattern) => pattern.test(compact)),
+  unsupportedProtection,
   incompleteObjection: (line) => {
     const { i, say, mentions } = line
     return (

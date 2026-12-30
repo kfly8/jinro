@@ -207,6 +207,7 @@ it('recognizes every public reason and both forms of each reaction', () => {
   for (const kind of kinds)
     for (const index of [0, 1]) {
       const why = example(kind, index)
+      expect(why).not.toMatch(/[黒白]/)
       expect(reasonOf(why)?.kind, why).toBe(kind)
       expect(conveys(reasons[kind], why), why).toBe(true)
       expect([...why].length).toBeLessThanOrEqual(24)
@@ -296,8 +297,10 @@ it('voices every built-in sentence in every avatar', () => {
       expect(new Set(lines).size).toBeGreaterThanOrEqual(['greet', 'defend'].includes(key) ? 2 : 3)
     }
     for (const i of intents)
-      for (const say of builtLines(i, { avatar, name: 'ソラ' }))
+      for (const say of builtLines(i, { avatar, name: 'ソラ' })) {
+        expect(say).not.toMatch(/(それなら|じゃあ|だから).*\1/)
         expect(rejection(say, m, i), say).toBeUndefined()
+      }
   }
 })
 it('names only the actual public speaker, ballot and seer, falling back for long names', () => {
@@ -370,4 +373,119 @@ it('separates names from reasons and keeps the direction of a public ballot', ()
     rejection('投票さんが気になるぞ。', m, { kind: 'doubt', name: '投票', why: 'きのうの投票が気になる' }),
   ).toBeTruthy()
   expect(rejection('投票さんだね。', m, { kind: 'answer', name: 'こむぎ', candidate: '投票' })).toBeTruthy()
+})
+
+function suspect(name: string, kind: ReasonKind): Intent {
+  return { kind: 'conclude', name, why: example(kind, 0) }
+}
+it.each([
+  ['namedWolf', 'ゲンさんの占いでアオさんに黒が出た'],
+  ['namedWolf', 'ゲンさんがアオさんを占って人狼と出た'],
+  ['namedWolf', 'アオさんの占いもゲンさんの占いも黒だった'],
+  ['namedExileWolf', 'アオさんは霊媒師が黒と見たゲンさんに投票した'],
+  ['namedMismatch', 'アオさんは言ったのと違ってゲンさんに入れた'],
+  ['namedTrustWolf', 'アオさんが信じたゲンさんに人狼と出た'],
+  ['doubter', 'ゲンさんもアオさんを疑ってる'],
+  ['seerWolf', 'ゲンさんは占い師に人狼と言われてない'],
+  ['seerWolf', 'ゲンさんは占い師に人狼と言われなかった'],
+  ['seerWolf', 'ゲンさんは占い師に人狼と言われたけど、うそだと思う'],
+  ['seerWolf', 'ゲンさんは占い師に人狼と言われた。だから安心'],
+  ['namedWolf', 'アオさんの占いでゲンさんに黒が出ていない'],
+  ['doubter', 'アオさんもゲンさんを疑っていない'],
+  ['doubter', 'アオさんも疑ってないゲンさんだよ'],
+  ['conflict', 'ゲンさんは同じ人に違う結果を出してない'],
+  ['consistent', 'ゲンさんは言った通りに投票しなかった'],
+  ['consistent', 'ゲンさんの票は話した候補と同じじゃない'],
+  ['votedMe', 'ゲンさんにきのうぼくが入れた'],
+  ['votedMe', 'ゲンさんがぼくに投票した。ありがとう'],
+  ['gut', 'ゲンさん、ただの勘だよ'],
+  ['gut', 'ゲンさんが笑ったから怪しい。勘だよ'],
+] as [ReasonKind, string][])('rejects a changed %s fact: %s', (kind, say) => {
+  expect(rejection(say, village(), suspect('ゲン', kind))).toBeTruthy()
+})
+const switched = ask('switch', questionLines.switch('アオ', 'ゲン')[0], 'まめ')
+const objection: Intent = { kind: 'object', name: 'ゲン' }
+it.each([
+  [suspect('モカ', 'votedMe'), 'ぼくは昨日モカさんへ投票した'],
+  [suspect('モカ', 'gut'), 'モカさんが気になるのう。勘じゃが、しっぽのゆれが妙に見えたわい。'],
+  [switched, 'まめさん、ゲンさんからアオさんに変えたのはなぜ？'],
+  [
+    { kind: 'react', name: 'まめ', source: '', topic: fill(reactions.agrees.lines[0], 'ゲンさん') },
+    'まめさん、票にも注目。ゲンさんの結果と同じじゃない',
+  ],
+  [
+    { kind: 'react', name: 'まめ', source: '', topic: fill(reactions.disagrees.lines[0], 'ゲンさん') },
+    'ゲンさんの結果と逆じゃないね。どちらを信じる？',
+  ],
+  [
+    { kind: 'react', name: 'まめ', source: '', topic: reactions.propose.lines[0] },
+    '投票前に候補を一人ずつ出さないで',
+  ],
+  [objection, 'まだ早いけど、ゲンさんに決めたよ'],
+  [objection, 'ゲンさんは白だよ。まだ早い'],
+  [
+    { ...objection, candidate: 'モカ', why: example('namedWolf', 0) },
+    'ゲンさんは白だよ。まだ早い。候補はモカさん。アオさんの占いで人狼と出た。',
+  ],
+  [objection, 'ゲンさんは占い師だから、まだ早いよ'],
+] as [Intent, string][])('rejects a reversal of %j: %s', (i, say) => {
+  expect(rejection(say, village(), i)).toBeTruthy()
+})
+it.each([
+  'ぼくが疑われたのは正しい',
+  'ぼくがあやしいのは当たってる',
+  'ぼくは人狼かも',
+  'ぼくは怪しいかも',
+  'ぼくに投票していいよ',
+])('rejects a concession: %s', (say) => {
+  expect(rejection(say, village(), { kind: 'defend' })).toBeTruthy()
+})
+it.each([
+  [suspect('まめ', 'gut'), 'あらあら、まめさんかい。あたしゃの勘だけど、まめさんが怪しい気がするねえ。'],
+  [suspect('アオ', 'gut'), 'クスクス、アオさんが怪しいかもね？ ボクの勘だけどね。'],
+  [suspect('こむぎ', 'gut'), 'こむぎさん、ただの直感だが赤信号であります。'],
+  [
+    ask('why', questionLines.why('ゲン')[0], 'こむぎ'),
+    'こむぎさん、ゲンさんの名前を出したのはどうしてだい？お茶でも飲みながら聞かせておくれ。',
+  ],
+  [
+    ask('opinion', questionLines.opinion('')[0], 'まめ'),
+    'あらあら、まめさん。今あやしいと思う人はいるかい？',
+  ],
+  [
+    { kind: 'react', name: 'こむぎ', source: '', topic: fill(reactions.reasons.lines[0], 'ゲンさん') },
+    'ホッホウ、票が集まったら、みんなの理由を見比べてみるのだ。',
+  ],
+  [{ kind: 'defend' }, '疑われる理由がわからないワン'],
+  [suspect('ゲン', 'namedMismatch'), 'ゲンさんは言ったのと違ってアオさんへ投票した'],
+  [suspect('ゲン', 'votedMe'), 'ゲンさんがぼくへ投票した'],
+  [{ ...objection, why: example('seerClear', 0) }, 'ゲンさんは占い師に人狼じゃないと言われた。まだ早いよ'],
+  [suspect('ゲン', 'namedWolf'), 'アオさんの結果でゲンさんに人狼と出たよ'],
+  [
+    { ...objection, why: example('namedClear', 0) },
+    'ゲンさんはアオさんの占いで人狼じゃないと出た。まだ早いよ',
+  ],
+] as [Intent, string][])('accepts natural wording for %j: %s', (i, say) => {
+  expect(rejection(say, village(), i)).toBeUndefined()
+})
+it('matches a spaced name in the fact and the reply', () => {
+  const m = village()
+  m.view.players[5].name = 'ア オ'
+  const i: Intent = { kind: 'doubt', name: 'ゲン', why: 'ア オさんの占いで人狼と出た' }
+  expect(rejection('ゲンさんはアオさんの占いで人狼と出たよ', m, i)).toBeUndefined()
+})
+
+it('introduces an alternative candidate separately from the reason', () => {
+  for (const kind of ['doubter', 'votedMe', 'rivals'] as const) {
+    const why = example(kind, 0)
+    const i: Intent = { kind: 'object', name: 'ゲン', candidate: 'モカ', why }
+    for (const line of builtLines(i, { avatar: 0, name: 'ソラ' }))
+      expect(line).toContain('候補はモカさん。' + why)
+  }
+})
+it('allows a new claim even when its wording repeats', () => {
+  const m = village()
+  const say = '占い師だよ。ゲンさんは人狼だったよ。'
+  chat(m, '0', say, 2)
+  expect(rejection(say, m, { kind: 'claim', name: 'ゲン', role: 'seer', wolf: true })).toBeUndefined()
 })

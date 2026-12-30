@@ -921,7 +921,7 @@ it('connects an earlier exile to a medium report, without confusing it with a ni
   m.votes = [{ day: 1, round: 1, exiled: '3', votes: [{ from: '2', to: '3' }] }]
   expect(suspicion(m, '2')).toBeLessThan(0)
   s.claims[0].result!.isWolf = false
-  expect(publicReason(evidence(m).get('2'))).toBe('霊媒師が白と見たココさんに投票した')
+  expect(publicReason(evidence(m).get('2'))).toBe('霊媒師が人狼じゃないと見たココさんに投票した')
 })
 
 it('asks a human once, waits, reacts to the actual answer, then narrows down', () => {
