@@ -144,7 +144,7 @@ function declaration(context: Context, owed: Owed, claim?: PublicClaim) {
     (mayReport ? report(context) : undefined) ??
     claimResponse(context, owed, claim) ??
     // A bluffer may do the same, so that the order is no proof of a real seer.
-    (mayReport && !claim ? bluff(context) : undefined)
+    (mayReport && !claim ? bluff({ ...context, second: false }) : undefined)
   )
 }
 function claimResponse(context: Context, owed: Owed, claim?: PublicClaim) {

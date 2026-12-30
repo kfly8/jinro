@@ -26,7 +26,7 @@ export function opinionQuestion(text: string) {
   if (eitherRole.test(text)) return false
   if (/(?:^|は|こと|さん|くん|ちゃん|[、,。!！?？\s])どう(?:思|おも)う/.test(text)) return true
   if (/(?:怪しい|あやしい)(?:人|ひと|やつ|子)(?:って|は|、)?(?:いる|いない|いそう)/.test(text)) return true
-  return /だれ|誰|どの人|どっち|どちら/.test(text) && suspicion.test(text)
+  return /(?:だれ|誰)(?!も)|どの人|どっち|どちら/.test(text) && suspicion.test(text)
 }
 
 export function namedQuestion(

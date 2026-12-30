@@ -1,5 +1,5 @@
 import { ownBallot } from '../domain/npc/smalltalk'
-import { about, rolePattern, statedRole } from '../domain/npc/claims'
+import { about, compact as compactText, namedPlayers, rolePattern, statedRole } from '../domain/npc/claims'
 import { personas } from '../domain/npc/personas'
 import { names } from '../domain/roles'
 import { suspects, type Mind, type Intent } from '../domain/npc/mind'
@@ -192,12 +192,17 @@ const acknowledgement =
   /^(?:さん|くん|ちゃん)?(?:が|を|は|のことを?)(?:怪しい|あやしい|疑ってる|うたがってる)(?:と思ってる|って思う)?んだね(?=$|[、,♪])/
 // 「疑ってないよ」 accuses nobody.
 const reassurance = /(?:疑|うたが)(?:ってい?ない|ってい?ません|わない)(?!の?[?？は])/g
-function wrongTarget({ mentions, target, i }: Line) {
+function wrongTarget({ mentions, target, i, m }: Line) {
   for (const { p, after: rest, before } of mentions) {
     const after = i.kind === 'reply' ? rest.replace(reassurance, '') : rest
     if (
       p.name !== target &&
-      !(i.kind === 'reply' && i.subject === p.id && doubted(i.source) && acknowledgement.test(after)) &&
+      !(
+        i.kind === 'reply' &&
+        i.subject === p.id &&
+        doubted(saidOf(m, i.source, p.id)) &&
+        acknowledgement.test(after)
+      ) &&
       !(i.about && /^(?:さん)?[、,]?人狼を(?:やっつけ|ねら|退治)/.test(after)) &&
       !(i.about && i.subject === p.id && /^(?:さん)?[はが]?人狼(?:なら|だった[?]|だったら)/.test(after)) &&
       !attributedSuspicion(i, p.name, after) &&
@@ -462,7 +467,7 @@ function unauthorizedClaim({ i, text, compact, m }: Line) {
   return selfClaim.test(text) || bareClaim.test(speech) || !!statedRole(compact)
 }
 const replyFacts = [
-  /(?:占|うらな|調べ|しらべ|霊媒|れいばい)(?:っ[たて](?!み)|た|て(?!み)|いました|ました|した|しました|結果|いの?結果)/,
+  /(?:占|うらな|調べ|しらべ|霊媒|れいばい)(?:っ[たて](?!み[よなる])|た|て(?!み[よなる])|いました|ました|した|しました|結果|いの?結果)/,
   /(?:投票|とうひょう|追放)(?:した|して|しました|された|先|だった)|(?:に|へ|票を?)(?:入れ|いれ)(?:た|て|ました)|(?:投票|とうひょう|追放)(?:は|で|の).{0,6}@.{0,4}(?:だった|でした)|票(?:が|を|は)(?:集ま|もら|あつま|@)|[0-9一二三四五六七八九十]票/,
   /(?:守|まも|襲|おそ|かば|狙|ねら)(?:った|ってい?た|りました|われた|いました|られた|ってあげた|ってくれた)|(?:噛|か)(?:んだ|まれた|みました)|護衛し|襲撃し|助けた/,
   /(?<!面)白(?!い|く)|黒(?!い)|(?:しろ|くろ)(?:だ|です)|結果(?:は|が|で|を出)|(?:人狼|狼|じんろう|おおかみ)(?:じゃ|では)(?:な|あり)/,
@@ -473,9 +478,15 @@ const replyFacts = [
 const doubting = /怪し|あやし|疑|うたが|うそ|嘘|(?:人狼|狼)(?!じゃ|では)/
 const doubted = (source: string) =>
   doubting.test(source.replace(reassurance, '').replace(/(?:怪し|あやし)くな/g, ''))
+// The words between this name and the next one.
+function saidOf(m: Mind, source: string, id: string) {
+  const names = namedPlayers(source, m.view.players)
+  const index = names.findIndex((x) => x.player.id === id)
+  return index < 0 ? '' : compactText(source).slice(names[index].end, names[index + 1]?.start)
+}
 // The doubt that was just voiced, or the speaker's own public ballot.
 function known({ i, m, mentions }: Line, { p, start, after }: Line['mentions'][number]) {
-  if (i.kind === 'reply' && p.id === i.subject && doubted(i.source)) {
+  if (i.kind === 'reply' && p.id === i.subject && doubted(saidOf(m, i.source, p.id))) {
     const ack = acknowledgement.exec(after)
     if (ack) return ack
   }
@@ -484,7 +495,7 @@ function known({ i, m, mentions }: Line, { p, start, after }: Line['mentions'][n
     (x) => x.start < start && /^(?:さん|くん|ちゃん)?(?:は|が|も|って)/.test(x.after),
   )
   if (other || p.id !== ownBallot(m)) return null
-  return /^(?:さん|くん|ちゃん)?に(?:入れ|いれ|投票し)(?:た|ました)/.exec(after)
+  return /^(?:さん|くん|ちゃん)?に(?:入れ|いれ|投票し)(?:た|ました)(?!の|人|ひと)/.exec(after)
 }
 function inventedReply(line: Line) {
   const { i, m, mentions } = line
@@ -525,8 +536,9 @@ const rules = {
   repeated: ({ m, say, i }) => i.kind !== 'claim' && i.kind !== 'declare' && repeats(m, say),
   missingJapanese: ({ say }) => !/[ぁ-んァ-ヶ一-龯]/u.test(say),
   controlCharacter: ({ raw }) => /[\p{Cc}\p{Cf}\p{Cs}]/u.test(raw),
-  unsafe: ({ text }) =>
-    /https?|www|[a-z0-9-]+\.[a-z]{2,}|:\/\/|殺|死|処刑|馬鹿|阿呆|ばか|あほ|(?<!(?<!お)い|[うるただな])しね|きもい|くそ|消えろ|きえろ|うざい|ぶす|ごみ|くず|でぶ|ころす|ころせ|まぬけ|暴力|流血|殴|血まみれ|えろ|せっくす/i.test(
+  unsafe: ({ text, raw }) =>
+    /[\s、。！!]しね/.test(raw) ||
+    /https?|www|[a-z0-9-]+\.[a-z]{2,}|:\/\/|殺|死|処刑|馬鹿|阿呆|ばか|あほ|(?<!しい|ない|だ)しね|きもい|くそ|消えろ|きえろ|うざい|ぶす|ごみ|くず|でぶ|ころす|ころせ|まぬけ|暴力|流血|殴|血まみれ|えろ|せっくす/i.test(
       text,
     ),
   uncertainty: ({ i, text }) =>

@@ -7,7 +7,7 @@ import { nextSpeaker, schedule, canSpeak } from './speakers'
 import { intermission, nextOwed, replyPool } from './replies'
 import { humanLine, recordLine, respond } from './history'
 import { personas } from '../domain/npc/personas'
-import { invitesClaim } from '../domain/npc/mentions'
+import { invitesClaim, opinionQuestion } from '../domain/npc/mentions'
 import { enterPhase } from './phases'
 import { assess, intent } from '../domain/npc/intent'
 import { suspects, type Intent, type Owed } from '../domain/npc/mind'
@@ -89,7 +89,8 @@ function dropQuestion(r: Session, id: string, c: Clock) {
 }
 // A claim answers a question that asks for one, or a claim of the same role.
 function answeredBy({ state }: Session, i: Intent, duty?: Owed | null) {
-  if (!duty || i.kind !== 'claim' || invitesClaim(duty.text)) return duty?.line
+  if (!duty || i.kind !== 'claim' || opinionQuestion(duty.text)) return duty?.line
+  if (invitesClaim(duty.text) && duty.text.includes('霊媒') === (i.role === 'medium')) return duty.line
   return state.claims.some((c) => c.line === duty.line && c.role === i.role) ? duty.line : undefined
 }
 export function begin(r: Session, c: Clock) {

@@ -452,7 +452,10 @@ it('acknowledges a doubt only when it was voiced, and tells only its own ballot'
   expect(rejection('まめさんはゲンさんに入れたよ', m, reply)).toBeTruthy()
   const cleared = { ...reply, source: 'ムギさん、ゲンは怪しくないよ' } as Intent
   expect(rejection('ゲンさんが怪しいんだね', m, cleared)).toBeTruthy()
-  expect(rejection('おい しね', m, reply)).toBeTruthy()
+  for (const say of ['おい しね', 'もうしね', 'ゲンさんを占ってみたよ', 'ゲンさんに入れたのはまめさんだよ'])
+    expect(rejection(say, m, reply), say).toBeTruthy()
+  const mixed = { ...reply, source: 'ムギさん、ゲンを信じてるけどゲンタは怪しいよ' } as Intent
+  expect(rejection('ゲンさんが怪しいんだね', m, mixed)).toBeTruthy()
 })
 it.each([
   ['ムギ、犬と猫どっち好き？', 'reply'],
@@ -461,6 +464,7 @@ it.each([
   ['だれを信じる？', 'reply'],
   ['ムギさん、人狼と村人どっち？', 'reply'],
   ['誰に投票したい？', 'answer'],
+  ['誰も怪しくないよ', 'reply'],
   ['ムギさんはどう思う？', 'answer'],
   ['怪しい人いる？', 'answer'],
   ['ゲンとココ、どっちが怪しい？', 'answer'],
