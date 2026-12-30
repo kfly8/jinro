@@ -26,8 +26,8 @@ export function mediumConflict(m: Mind, seer: string) {
 }
 export function credibility(m: Mind, claim: PublicClaim, publicOnly = false) {
   const weight = baseCredibility(m, claim, publicOnly)
-  const trust = claim.role === 'seer' && mediumConflict(m, claim.from) ? Math.min(weight, 0.5) : weight
-  return claim.from === m.view.you.id ? trust : trust * judgement(m.traits).trust
+  const trust = claim.from === m.view.you.id ? weight : weight * judgement(m.traits).trust
+  return claim.role === 'seer' && mediumConflict(m, claim.from) ? Math.min(trust, 0.5) : trust
 }
 function baseCredibility(m: Mind, claim: PublicClaim, publicOnly: boolean) {
   const { from, role } = claim

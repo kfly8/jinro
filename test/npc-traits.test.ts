@@ -265,6 +265,15 @@ it('lets one liar at most answer a claim, never a teammate, and keeps the role f
   const liars = Object.keys(r.counters!)
   expect(liars).toHaveLength(1)
   expect(r.disguises).toEqual({ [liars[0]]: 'seer' })
+  const wolves = room('madman')
+  wolves.state.players[6].isNpc = wolves.state.players[7].isNpc = true
+  Object.assign(wolves.traits!, { 6: active, 7: active })
+  say(wolves, '私は占い師です')
+  expect(Object.keys(wolves.counters!)).toHaveLength(1)
+  // The result that follows draws nobody else.
+  say(wolves, 'ハナを占ったよ。人狼じゃなかった')
+  expect(wolves.state.claims).toHaveLength(2)
+  expect(Object.keys(wolves.counters!)).toHaveLength(1)
   const pack = room('madman')
   pack.state.players[6].isNpc = pack.state.players[7].isNpc = true
   pack.traits![7] = active
@@ -392,6 +401,7 @@ it('rejects borrowed or conditional readings even after the reader comes forward
     'こ む ぎさんの占いでは、',
     '占いが正しいなら、',
     '本当だったら、',
+    '占いが正しければ、',
   ]) {
     expect(
       check(JSON.stringify({ say: 'あたしゃ占い師だよ。' + intro + 'ハナさんは人狼だったねえ' }), m, i),
@@ -440,4 +450,23 @@ it('limits competing seers and false claimants throughout random games', async (
     }),
     { numRuns: 35 },
   )
+})
+
+it('takes back a decoy declaration when a knight comes forward first', () => {
+  const r = room('villager', 'knight')
+  r.greeted = ['1']
+  expect(begin(r, clock)!.i).toMatchObject({ kind: 'declare', role: 'knight' })
+  say(r, '騎士です')
+  expect(r.pending).toBeUndefined()
+  expect(speak(r).kind).not.toBe('declare')
+})
+it('keeps a planned bluff where the role has more than one seat', () => {
+  const r = room('madman', 'seer')
+  r.state.settings.roles.seer = 2
+  r.state.players[2].isNpc = true
+  apply(r, { type: 'line', id: '2', text: '占い師です', claim: { role: 'seer' } }, clock)
+  expect(intent(speaker(r), zero, false)).toMatchObject({
+    kind: expect.stringMatching(/claim|declare/),
+    role: 'seer',
+  })
 })

@@ -243,7 +243,8 @@ function eligibleBluff({ m, v, self, chat }: Context) {
     if (role !== 'knight' || rival || !m.traits?.bold || m.owed) return
   } else if (self.role !== 'werewolf' && self.role !== 'madman') return
   // Speaking second is for those who drew it when the rival claimed.
-  if (!own.length && rival && (!m.counter || rivals(m, self.id, role) > 2)) return
+  if (v.settings.roles[role] === 1 && !own.length && rival && (!m.counter || rivals(m, self.id, role) > 2))
+    return
   return { role, own }
 }
 function plannedBluff(context: Context): Intent | undefined {

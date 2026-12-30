@@ -41,15 +41,19 @@ export function apply(r: Session, cmd: Parameters<typeof step>[1], c: Clock) {
 // Decide when the public claim arrives, even if a pending turn is interrupted.
 function drawCounters(r: Session, start: number, c: Clock) {
   const { players, settings, claims } = r.state
-  for (const claim of claims.slice(start)) {
-    if (settings.roles[claim.role] !== 1) continue
+  for (const claim of claims.slice(start).filter((x) => settings.roles[x.role] === 1)) {
+    // A result added to a claim is no new rival.
+    const before = claims
+      .slice(0, claims.indexOf(claim))
+      .filter((x) => x.from === claim.from && x.role === claim.role)
+    if (before.some((x) => x.day === claim.day)) continue
     const drawn = players.filter(
       (p) =>
         p.isNpc && p.alive && !p.claim && p.id !== claim.from && counters(mind(r, p, c.now), claim, c.random),
     )
-    const liars = drawn.filter((p) => p.role !== claim.role)
     const chosen = drawn.filter((p) => p.role === claim.role)
     // One liar at most, or two wolves would crowd the same claim.
+    const liars = before.length ? [] : drawn.filter((p) => p.role !== claim.role)
     if (liars.length) chosen.push(pick(liars, c.random))
     for (const p of chosen) {
       ;(r.counters ??= {})[p.id] = about(claim)
@@ -99,10 +103,16 @@ function planned({ told, state }: Session) {
 // Never ask what has just been told, even as the answer to an earlier line.
 function dropQuestion(r: Session, id: string, c: Clock) {
   const i = r.pending?.intent
+  // An unprompted 「騎士だよ」 must not turn into a counterclaim.
+  const late =
+    i?.kind === 'declare' &&
+    !i.name &&
+    r.state.claims.some((x) => x.role === i.role && x.from !== r.pending?.speaker)
   const reveal =
     i?.kind === 'react' && i.reactionKind === 'reveal' && r.state.claims.some((c) => c.role === 'seer')
   if (
     reveal ||
+    late ||
     (i?.kind === 'ask' && (!i.name || r.state.players.some((p) => p.id === id && p.name === i.name)))
   ) {
     r.pending = undefined
