@@ -25,7 +25,10 @@ function personalDenial(sentence: string) {
     const claim = clause.slice(about)
     for (const rule of other && !about ? [] : denials) {
       const match = claim.match(rule)
-      if (match && /^(?:よね|よ|ね|もん|じゃん|ぞ|って)?(?:[、,…〜ー]|$)/.test(claim.slice(match[0].length)))
+      if (
+        match &&
+        /^(?:よね|よ|ね|もん|じゃん|ぞ|って)?(?:[、,…〜ー]|から|ので|$)/.test(claim.slice(match[0].length))
+      )
         return start + about + match[0].length
     }
     other = /[はがも][、,]$/.test(clause) && !/^[、,]?$/.test(claim)

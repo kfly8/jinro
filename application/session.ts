@@ -72,7 +72,7 @@ export function mind(r: Session, p: Player, now: number): Mind {
       .filter((q) => q.isNpc && (r.counts[q.id] ?? 0) < personas[q.avatar].lines)
       .map((q) => q.id),
     asked: r.asked,
-    turns: r.turns?.map((t) => ({ ...t, line: ids.get(t.line) ?? 0 })),
+    turns: r.turns?.map((t) => ({ ...t, line: ids.get(t.line) ?? 0, seen: ids.get(t.seen ?? 0) })),
     results: p.results,
     claims: r.state.claims,
     departures: publicDepartures(r.state),

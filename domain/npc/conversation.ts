@@ -76,7 +76,7 @@ function humanOpinions(
   const from = line.from!
   const readings = players
     .filter((p) => p.id !== from && line.text.includes(p.name))
-    .sort((a, b) => line.text.indexOf(a.name) - line.text.indexOf(b.name))
+    .sort((a, b) => line.text.lastIndexOf(a.name) - line.text.lastIndexOf(b.name))
     .map((subject) => ({ subject, sign: opinion(line.text, subject.name, players) }))
     .filter((r) => r.sign)
   if (readings.some((r) => r.sign > 0)) {

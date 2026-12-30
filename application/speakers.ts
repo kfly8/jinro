@@ -17,7 +17,7 @@ function speakers(r: Session) {
     if (used > lines) return []
     if (freshAccuser(s, p.id, r.turns) || r.turns?.some((t) => t.from === p.id && t.kind === 'defend'))
       return [p]
-    if (directQuestion(s, p.id)) return [p]
+    if (directQuestion(s, p.id, undefined, r.turns)) return [p]
     if (lines !== 1) return []
     // The same for every role, so that a second turn does not prove a real seer.
     const accused = s.claims.some((c) => c.day === s.day && c.result?.playerId === p.id && c.result.isWolf)
@@ -43,7 +43,8 @@ export function preferMention(r: Session, text: string) {
         p.isNpc &&
         text.includes(p.name) &&
         ((r.counts[p.id] ?? 0) < Math.max(2, personas[p.avatar].lines) ||
-          ((r.counts[p.id] ?? 0) === personas[p.avatar].lines && directQuestion(r.state, p.id))),
+          ((r.counts[p.id] ?? 0) === personas[p.avatar].lines &&
+            directQuestion(r.state, p.id, undefined, r.turns))),
     )
     .sort((a, b) => text.indexOf(a.name) - text.indexOf(b.name))[0]
   if (target) r.preferred = target.id
@@ -56,7 +57,7 @@ export function nextSpeaker(r: Session, c: Clock) {
   const owed =
     ask &&
     pool.find((p) => p.name === ask.name && !r.turns?.some((t) => t.from === p.id && t.line > ask.line))
-  const question = pool.find((p) => directQuestion(r.state, p.id))
+  const question = pool.find((p) => directQuestion(r.state, p.id, undefined, r.turns))
   const preferred =
     owed ??
     question ??

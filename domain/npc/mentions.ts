@@ -11,10 +11,13 @@ export function directQuestion(
   view: Pick<Mind['view'], 'players' | 'day' | 'log'>,
   id: string,
   lines = today({ view }),
+  turns?: Turn[],
 ) {
   const self = view.players.find((p) => p.id === id)!
 
-  const last = lines.findLast((e) => e.from === self.id)?.id ?? 0
+  const own = lines.findLast((e) => e.from === self.id)?.id ?? 0
+  // A line that was being written when the question came does not answer it.
+  const last = turns?.findLast((t) => t.from === self.id && t.line === own)?.seen ?? own
   return lines.findLast(
     (e) =>
       e.id > last &&

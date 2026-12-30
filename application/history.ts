@@ -37,7 +37,7 @@ export function humanLine(r: Session, from: string, text: string, c: Clock) {
     r.state.players.filter((p) => p.id !== from).map((p) => p.name),
   )
   if (kind) respond(r, from, line, kind, c)
-  for (const p of others) {
+  for (const p of others.toSorted((a, b) => text.lastIndexOf(a.name) - text.lastIndexOf(b.name))) {
     const sign = opinion(text, p.name, r.state.players)
     if (sign > 0) day.said[from] = p.id
     if (sign < 0) {

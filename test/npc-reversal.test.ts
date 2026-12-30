@@ -10,7 +10,7 @@ import { discussion } from '../domain/npc/conversation'
 import { denial, favourable, listeners } from '../domain/npc/defence'
 import { evidence, suspicion } from '../domain/npc/evidence'
 import { intent } from '../domain/npc/intent'
-import { freshAccuser } from '../domain/npc/mentions'
+import { directQuestion, freshAccuser } from '../domain/npc/mentions'
 import type { Intent, Mind } from '../domain/npc/mind'
 import { personas } from '../domain/npc/personas'
 import { decide, gut } from '../domain/npc/strategy'
@@ -71,6 +71,7 @@ it('recognizes personal denials and separates reasons from questions and third-p
     'やってない。票を見て',
     '信じて。ゲンに聞いて',
     'ちがう。理由がある',
+    'ぼくは人狼じゃないから信じて',
   ])
     expect(read(text)).toBe('reason')
   for (const text of [
@@ -489,4 +490,22 @@ it('requires tastes and rebuttal voices and gives the bear more chances to objec
     m.view.players[0].avatar = 14
     expect(intent(m, () => 0.3, false).kind).toBe('object')
   }
+})
+
+it('still owes an answer to a question that arrived while its line was being written', () => {
+  const log = [
+    { id: 1, day: 1, phase: 'day', channel: 'public', kind: 'chat', from: 'h', text: 'こんにちは' },
+    { id: 2, day: 1, phase: 'day', channel: 'public', kind: 'chat', from: 'h', text: 'ソラはどう思う？' },
+    { id: 3, day: 1, phase: 'day', channel: 'public', kind: 'chat', from: 'n', text: 'いい朝だ' },
+  ] as Session['state']['log']
+  const players = [
+    { ...seat('h', 'こむぎ', 1), connected: true },
+    { ...seat('n', 'ソラ', 0, true), connected: true },
+  ]
+  const turn = { line: 3, from: 'n', kind: 'greet' } as const
+  const asked = (seen?: number) =>
+    directQuestion({ players, day: 1, log }, 'n', undefined, [{ ...turn, seen }])
+  expect(asked(1)?.id).toBe(2)
+  expect(asked(2)).toBeUndefined()
+  expect(asked()).toBeUndefined()
 })

@@ -82,7 +82,8 @@ function answer(context: Context): Intent | undefined {
     (t) => t.kind === 'ask' && !t.human && t.name === self.name && t.line > after,
   )
   const source =
-    (addressed && chat.lines.find((e) => e.id === addressed.line)) ?? directQuestion(v, self.id, chat.lines)
+    (addressed && chat.lines.find((e) => e.id === addressed.line)) ??
+    directQuestion(v, self.id, chat.lines, m.turns)
   if (source) {
     const answer = {
       kind: 'answer' as const,
