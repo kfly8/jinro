@@ -343,13 +343,7 @@ const rules = {
   wrongTarget,
   silentSubject,
   missingReason,
-  // Both count as a defence, so they must not agree with the accusers.
-  missingDenial: ({ i, say }) =>
-    i.kind === 'defend' &&
-    !i.why &&
-    !/ちが|違|じゃな|じゃね|ではな|ではあり|じゃあり|やってな|勘ちがい|早とちり|誤解|信じ|決めつけ|早い|待|まって|疑|うたが|だまされ|落ちつ|よく考え|見て|聞いて/.test(
-      say,
-    ),
+  // Both count as a defence, so neither may side with the accusers.
   concession: ({ i, say }) =>
     (i.kind === 'defend' || i.kind === 'object') &&
     /(?:疑い|疑う|うたがう|意見)[^。!！]{0,6}(?:正しい|当たり|もっとも)|(?:追放|投票)(?:したい|しよう|すべき|だ(?:$|[。!！]))/.test(
