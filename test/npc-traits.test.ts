@@ -402,6 +402,7 @@ it('rejects borrowed or conditional readings even after the reader comes forward
     '占いが正しいなら、',
     '本当だったら、',
     '占いが正しければ、',
+    '別の占い師によると、',
   ]) {
     expect(
       check(JSON.stringify({ say: 'あたしゃ占い師だよ。' + intro + 'ハナさんは人狼だったねえ' }), m, i),
@@ -469,4 +470,22 @@ it('keeps a planned bluff where the role has more than one seat', () => {
     kind: expect.stringMatching(/claim|declare/),
     role: 'seer',
   })
+})
+
+it('takes back a planned reading when the draw to counter fails, and keeps a drawn one', () => {
+  for (const random of [high, zero]) {
+    const r = room('madman', 'seer')
+    r.greeted = ['1']
+    expect(begin(r, clock)!.i).toMatchObject({ kind: 'claim', role: 'seer' })
+    say(r, '占い師です', random)
+    if (random === high) expect(r.pending).toBeUndefined()
+    else expect(r.pending?.intent.kind).toBe('claim')
+  }
+})
+it('remembers a counter when the rival adds a result', () => {
+  const r = room('seer')
+  say(r, '占い師です')
+  say(r, 'ハナを占ったよ。人狼じゃなかった')
+  expect(r.state.claims).toHaveLength(2)
+  expect(intent(speaker(r), high, false)).toMatchObject({ kind: 'declare', role: 'seer' })
 })

@@ -168,9 +168,13 @@ function chance(m: Mind, c: PublicClaim) {
   if (count(m, c.role) >= 2) return 0
   return role === 'madman' ? rates.legacy.madman : rates.legacy.werewolf
 }
+// A result added later belongs to the same claim.
+function sameClaim(key: string | undefined, c: PublicClaim) {
+  return !!key && key.startsWith(JSON.stringify([c.from, c.day, c.role]).slice(0, -1) + ',')
+}
 function accepts(m: Mind, c: PublicClaim, random: Random, previous?: Turn) {
   if (m.traits && m.view.settings.roles[c.role] === 1)
-    return m.counter === about(c) && (!liar(m.view.you.role) || count(m, c.role) < 3)
+    return sameClaim(m.counter, c) && (!liar(m.view.you.role) || count(m, c.role) < 3)
   if (previous && (previous.seen ?? previous.line) >= projectedLine(m, c.line)) return false
   const probability = chance(m, c)
   return probability && random() < probability

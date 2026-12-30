@@ -232,6 +232,11 @@ function mayFakeReading({ self, m, v, random }: Context) {
 function rivals(m: Mind, id: string, role: PublicClaim['role']) {
   return new Set(m.claims.filter((c) => c.role === role && c.from !== id).map((c) => c.from)).size
 }
+// Speaking second is for those who drew it when the rival claimed.
+function mayFollow(m: Mind, id: string, role: PublicClaim['role']) {
+  const n = rivals(m, id, role)
+  return n < 3 && (!n || !!m.counter || m.view.settings.roles[role] > 1)
+}
 function eligibleBluff({ m, v, self, chat }: Context) {
   const role = m.disguise
   if (!role || !v.settings.roles[role] || (self.claim && self.claim !== role)) return
@@ -242,9 +247,7 @@ function eligibleBluff({ m, v, self, chat }: Context) {
   if (self.role === 'villager') {
     if (role !== 'knight' || rival || !m.traits?.bold || m.owed) return
   } else if (self.role !== 'werewolf' && self.role !== 'madman') return
-  // Speaking second is for those who drew it when the rival claimed.
-  if (v.settings.roles[role] === 1 && !own.length && rival && (!m.counter || rivals(m, self.id, role) > 2))
-    return
+  if (!own.length && !mayFollow(m, self.id, role)) return
   return { role, own }
 }
 function plannedBluff(context: Context): Intent | undefined {

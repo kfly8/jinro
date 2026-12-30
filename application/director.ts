@@ -100,19 +100,22 @@ function planned({ told, state }: Session) {
   const last = told?.at(-1)
   return !!last?.topic && last.line === state.log.at(-1)?.id
 }
+// An unprompted first claim must not turn into a counterclaim nobody drew.
+function overtaken({ pending, state, counters }: Session) {
+  const i = pending?.intent
+  if ((i?.kind !== 'claim' && i?.kind !== 'declare') || state.settings.roles[i.role] !== 1) return false
+  const id = pending!.speaker
+  if (counters?.[id] || state.claims.some((c) => c.from === id)) return false
+  return state.claims.some((c) => c.role === i.role)
+}
 // Never ask what has just been told, even as the answer to an earlier line.
 function dropQuestion(r: Session, id: string, c: Clock) {
   const i = r.pending?.intent
-  // An unprompted 「騎士だよ」 must not turn into a counterclaim.
-  const late =
-    i?.kind === 'declare' &&
-    !i.name &&
-    r.state.claims.some((x) => x.role === i.role && x.from !== r.pending?.speaker)
   const reveal =
     i?.kind === 'react' && i.reactionKind === 'reveal' && r.state.claims.some((c) => c.role === 'seer')
   if (
     reveal ||
-    late ||
+    overtaken(r) ||
     (i?.kind === 'ask' && (!i.name || r.state.players.some((p) => p.id === id && p.name === i.name)))
   ) {
     r.pending = undefined
