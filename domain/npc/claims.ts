@@ -118,7 +118,8 @@ function introduces(tail: string, answering: boolean) {
 }
 function verdict(words: string, expected: boolean) {
   const result = outcome.exec(words)
-  if (result) return !/白|シロ/.test(result[1]) && !result[2]
+  // 「白じゃない」 is a wolf.
+  if (result) return /白|シロ/.test(result[1]) === !!result[2]
   // 「ちがったよ」 needs a question or an action it can belong to.
   if (expected && cleared.test(words)) return false
 }
@@ -159,8 +160,22 @@ function readerOf(text: string, role?: RoleId | null): Reader | undefined {
 }
 function subjectOf(speaker: string, context: Context, role: Reader) {
   const { asked, previous, players } = context
+  const named = previous && readings(plain(previous), speaker, context, role).last
+  if (named) return named
   if (asked?.topic === 'outcome') return players.find((p) => p.id === asked.subject)
-  if (previous) return readings(plain(previous), speaker, context, role).last
+}
+// 「モカは黒。今夜はゲンを占う」 has a plan beside the reading; 「モカは黒。たぶん」 is a guess.
+function settled(text: string, players: Player[]) {
+  const sentences = text.split(/[。.!]+/)
+  const doubtful = sentences.filter((s) => uncertain.test(s))
+  if (doubtful.some((s) => /[?]/.test(s) || !namedPlayers(s, players).length)) return ''
+  return sentences.filter((s) => !uncertain.test(s)).join('。')
+}
+// 「モカが占った結果」 is somebody else's reading.
+function secondhand(text: string, players: Player[]) {
+  return namedPlayers(text, players).some(({ end }) =>
+    /^(?:さん|くん|ちゃん)?が(?:占|調べ|見た)/.test(text.slice(end)),
+  )
 }
 const reported =
   /占|結果|調べ|霊媒|白|黒|(?:人狼|狼)(?:だった|でした|じゃなかった|ではなかった|ではありませんでした)/
@@ -169,10 +184,11 @@ export function statedClaims(text: string, speaker: string, context: Context): C
   if (withdrawn.test(s)) return []
   const stated = statedRole(s)
   const role = readerOf(s, stated ?? context.claim)
-  if (role && !uncertain.test(s) && !ambiguous(s, context.players)) {
+  const certain = settled(s, context.players)
+  if (role && certain && !ambiguous(certain, context.players) && !secondhand(s, context.players)) {
     const subject = subjectOf(speaker, context, role)
     if (stated || subject || reported.test(s) || context.asked?.topic === 'reading') {
-      const { claims } = readings(s, speaker, context, role, subject)
+      const { claims } = readings(certain, speaker, context, role, subject)
       if (claims.length) return claims
     }
   }
@@ -196,10 +212,11 @@ const plans: Partial<Record<RoleId, [Turn['topic'], RegExp][]>> = {
   knight: [['guard', /守|まも/]],
   hunter: [['aim', /ねら|狙|道連れ|撃/]],
 }
+export const declines = /(?:守|まも|ねら|狙|占|撃)[らわた]*な[いかく]/
 /** What a claimant tells without being asked: 「アオをねらうよ」. */
 export function volunteered(text: string, speaker: string, claims: PublicClaim[], day: number) {
   const claim = latest(claims, day).find((c) => c.from === speaker)
-  if (!claim || /[?？]/.test(text)) return
+  if (!claim || /[?？]/.test(text) || declines.test(text)) return
   const topic = plans[claim.role]?.find(([, pattern]) => pattern.test(text))?.[0]
   return topic && { topic, about: about(claim) }
 }

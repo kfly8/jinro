@@ -46,7 +46,7 @@ export function accusations(s: PublicDay, id: string, turns: Turn[] = []) {
         e.channel === 'public' &&
         e.kind === 'chat' &&
         e.from !== id &&
-        !s.claims.some((c) => c.line === e.id) &&
+        !s.claims.some((c) => c.line === e.id && c.result) &&
         s.players.some((p) => p.id === e.from && !p.isNpc) &&
         opinion(e.text, player.name, s.players) > 0,
     )

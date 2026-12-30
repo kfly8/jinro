@@ -19,7 +19,9 @@ function reportOptions(m: Mind, c: PublicClaim): Option[] {
   const { playerId, isWolf } = c.result!
   if (playerId === m.view.you.id) return isWolf ? [] : [{ react: 'cleared' }]
   const target = m.view.players.find((p) => p.id === playerId)
-  return [{ react: isWolf ? 'readWolf' : 'readClear', slot: target?.name, subject: playerId }]
+  // A medium's subject has left and cannot answer.
+  if (!target?.alive) return [{ react: isWolf ? 'exiledWolf' : 'exiledClear' }]
+  return [{ react: isWolf ? 'readWolf' : 'readClear', slot: target.name, subject: playerId }]
 }
 function readerOptions(m: Mind, c: PublicClaim, used: Turn[]): Option[] {
   const cheer: Option = { react: c.role }

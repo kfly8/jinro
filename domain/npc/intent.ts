@@ -261,7 +261,7 @@ function sameReason(previous: NonNullable<ReturnType<typeof stance>>, why: strin
 function discuss(context: Context): Intent {
   const { chat, v, random, closing, previous, m } = context
 
-  const response = followup(m, chat, closing, random) ?? objection(context)
+  const response = followup(m, chat, !!closing, random) ?? objection(context)
   if (response) return response
   const candidate = position(context)
   const repeat =

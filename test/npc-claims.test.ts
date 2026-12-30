@@ -10,6 +10,7 @@ import { ROLE_IDS, type RoleId } from '../domain/game'
 import { about, statedRole, statedClaims } from '../domain/npc/claims'
 import { declare, followupOptions, followup } from '../domain/npc/followups'
 import { discussion } from '../domain/npc/conversation'
+import { accusations } from '../domain/npc/mentions'
 import { credibility } from '../domain/npc/credibility'
 import { personas } from '../domain/npc/personas'
 import { intent } from '../domain/npc/intent'
@@ -187,6 +188,44 @@ it('keeps a suspicion told together with a claim', () => {
   say(r, '私は占い師です。モカさんが怪しい')
   expect(r.history?.[1].said['0']).toBe('2')
   expect(discussion(view(r)).opinions.get('2')?.has('0')).toBe(true)
+})
+it('keeps each reading with its own subject and its own reader', () => {
+  const { players } = room().state
+  const read = (text: string, context: object = {}) =>
+    statedClaims(text, '0', { players, claim: 'seer', ...context }).map((c) => c.result)
+  expect(read('モカが占った結果、ゲンは黒', { claim: null })).toEqual([])
+  expect(read('モカが占った結果、ゲンは黒')).toEqual([])
+  expect(read('モカは白じゃない')).toEqual([{ playerId: '2', isWolf: true }])
+  expect(read('モカは黒じゃなかった')).toEqual([{ playerId: '2', isWolf: false }])
+  expect(read('モカは黒。今夜はゲンを占う')).toEqual([{ playerId: '2', isWolf: true }])
+  expect(read('モカは黒。たぶん')).toEqual([])
+  expect(
+    read('人狼だった', { asked: { topic: 'outcome', subject: '2' }, previous: 'ゲンを占ったよ' }),
+  ).toEqual([{ playerId: '3', isWolf: true }])
+})
+it('counts a repeated report once and lets the accused answer a suspicion told with a claim', () => {
+  const r = room()
+  say(r, '占い師です。モカは人狼です')
+  say(r, '占い師です。モカは人狼です')
+  expect(r.state.claims).toHaveLength(1)
+  expect(discussion(view(r)).opinions.get('2')?.size ?? 0).toBe(0)
+  const other = room()
+  say(other, '私は占い師です。モカさんが怪しい')
+  expect(accusations(other.state, '2')).toMatchObject([{ from: '0', direct: true }])
+})
+it('does not turn a refusal into a plan', () => {
+  const r = room()
+  say(r, '騎士です')
+  say(r, 'モカは守らないよ')
+  expect(discussion(view(r)).replies.some((x) => x.about)).toBe(false)
+})
+it('does not ask to hear an exiled wolf', () => {
+  const r = room()
+  r.state.players[3].alive = false
+  r.state.settings.roles.medium = 1
+  say(r, '霊媒師です。ゲンは人狼でした')
+  const m = view(r)
+  expect(followup(m, discussion(m), false, zero)).toMatchObject({ reactionKind: 'exiledWolf' })
 })
 it.each([
   'モカは人狼だよ',

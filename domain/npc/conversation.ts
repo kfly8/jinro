@@ -1,4 +1,4 @@
-import { namedPlayers, volunteered } from './claims'
+import { declines, namedPlayers, statedClaims, volunteered } from './claims'
 import { prompts } from './claim-phrases'
 import type { Topic } from './questions'
 import type { Mind, Participant, Turn } from './mind'
@@ -76,6 +76,7 @@ function humanOpinions(
   players: Participant[],
   line: Reply['line'],
   opinions: Map<string, Map<string, { value: number; line: number }>>,
+  reported: (id: string, isWolf: boolean) => boolean,
 ) {
   const from = line.from!
   const readings = players
@@ -87,6 +88,8 @@ function humanOpinions(
     for (const previous of opinions.values()) if (previous.get(from)?.value === 1) previous.delete(from)
   }
   for (const { subject, sign } of readings) {
+    // A report counts as a claim; the same words are not an opinion too.
+    if (reported(subject.id, sign > 0)) continue
     if (!opinions.has(subject.id)) opinions.set(subject.id, new Map())
     opinions.get(subject.id)!.set(from, { value: sign, line: line.id })
   }
@@ -143,7 +146,13 @@ export function discussion(m: Mind) {
     if (!speaker || line.kind !== 'chat') continue
     const turn = turns.find((t) => t.line === line.id)
     if (claimLine(m, line, true)) continue
-    const reading = speaker.isNpc ? npcOpinion(players, turn) : humanOpinions(players, line, opinions)
+    const reading = speaker.isNpc
+      ? npcOpinion(players, turn)
+      : humanOpinions(players, line, opinions, (id, wolf) =>
+          statedClaims(line.text, from, { players, claim: speaker.claim }).some(
+            (c) => c.result?.playerId === id && c.result.isWolf === wolf,
+          ),
+        )
     const reply: Reply = { speaker, line, ...reading }
     const answer = answered(m, reply, replies, turn, players)
     if (answer) replies.push(answer)
@@ -162,7 +171,7 @@ function answered(m: Mind, reply: Reply, replies: Reply[], turn: Turn | undefine
   return subject && reply
 }
 function answerRecord(reply: Reply, asked: Pick<Turn, 'topic' | 'about'>, players: Participant[]): Reply {
-  if (!asked.topic || !(asked.topic in prompts)) return reply
+  if (!asked.topic || !(asked.topic in prompts) || declines.test(reply.line.text)) return reply
   const found = namedPlayers(reply.line.text, players)
   const subject =
     found.length === 1
