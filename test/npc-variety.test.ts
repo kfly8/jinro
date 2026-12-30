@@ -10,6 +10,7 @@ import type { Intent, Mind } from '../domain/npc/mind'
 import { discussion } from '../domain/npc/conversation'
 import { question, questionLines, type Topic } from '../domain/npc/questions'
 import { reasons, reasonWords, reasonOf, type ReasonKind } from '../domain/npc/reasons'
+import { cheers } from '../domain/npc/claim-phrases'
 import { reactions, roomReply } from '../domain/npc/reactions'
 import { fill, conveys } from '../domain/npc/wording'
 import { evidence } from '../domain/npc/evidence'
@@ -273,7 +274,7 @@ it('voices every built-in sentence in every avatar', () => {
   for (const topic of Object.keys(questionLines) as Topic[]) {
     const name = ['switch', 'why', 'claim', 'vote', 'opinion', 'trust'].includes(topic) ? 'こむぎ' : ''
     const variants = questionLines[topic]('フク', topic === 'switch' ? 'アオ' : undefined)
-    if (topic === 'claim') variants.push(...questionLines.claim('', '霊媒師'))
+
     for (const text of variants) intents.push(ask(topic, text, name))
   }
   for (const reason of [why, 'ただの勘', 'ただの直感', 'こむぎさんも疑っている']) {
@@ -289,11 +290,16 @@ it('voices every built-in sentence in every avatar', () => {
         kind: 'react',
         name,
         topic: fill(line, reaction === reactions.own ? 'フクさんへの一票' : 'フクさん'),
+        about: Object.values(cheers).includes(reaction) ? 'claim' : undefined,
         source: 'こんにちは',
       })
   for (const [avatar, p] of personas.entries()) {
     for (const [key, lines] of Object.entries(p.built)) {
       if (typeof lines === 'string' || key === 'hello') continue
+      if (key === 'rival' || key === 'fellow') {
+        expect([1, 2]).toContain(lines.length)
+        continue
+      }
       expect(new Set(lines).size).toBeGreaterThanOrEqual(['greet', 'defend'].includes(key) ? 2 : 3)
     }
     for (const i of intents)

@@ -8,7 +8,7 @@ import { previousLines, repeats } from './repetition'
 type Speaker = { name: string; avatar: number }
 function fieldsFor(i: Intent, self: Speaker) {
   return {
-    r: i.kind === 'claim' ? names[i.role] : '',
+    r: i.kind === 'claim' || i.kind === 'declare' ? names[i.role] : '',
     me: self.name,
     n: 'name' in i ? (i.name ? i.name + 'さん' : 'みんな') : '',
     why: 'why' in i ? (i.why ?? '') : '',
@@ -18,6 +18,7 @@ function fieldsFor(i: Intent, self: Speaker) {
   }
 }
 function templates(i: Intent, built: Persona['built']) {
+  if (i.kind === 'declare') return i.fellow ? built.fellow : built.rival
   if (i.kind === 'claim') return [i.wolf ? built.wolf : built.clear]
   if (i.kind === 'defend' && i.why) return built.justify
   if (i.kind === 'answer' && i.candidate) return built.reply

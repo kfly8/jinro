@@ -76,6 +76,7 @@ export function mind(r: Session, p: Player, now: number): Mind {
     turns: r.turns?.map((t) => ({ ...t, line: ids.get(t.line) ?? 0, seen: ids.get(t.seen ?? 0) })),
     results: p.results,
     claims: r.state.claims,
+    projectedLines: ids,
     departures: publicDepartures(r.state),
     hint: r.hints[p.id],
     ...pressure(r.state, p.id, r.turns),

@@ -1,3 +1,4 @@
+import { rolePattern, statedRole } from '../domain/npc/claims'
 import { personas } from '../domain/npc/personas'
 import { names } from '../domain/roles'
 import { suspects, type Mind, type Intent } from '../domain/npc/mind'
@@ -163,10 +164,11 @@ function prepare(raw: string, m: Mind, i: Intent) {
   }
 }
 type Line = ReturnType<typeof prepare>
-function silentAttribution({ mentions, spoken }: Line) {
+function silentAttribution({ mentions, spoken, i }: Line) {
   for (const { p, after, before } of mentions) {
     if (
       !spoken.has(p.id) &&
+      !(i.about && i.subject === p.id && after.startsWith('さんの話も聞')) &&
       (/はなし|話(?:が|は|に)|の話|(?:筋|すじ)が通|言って|いってた|意見|賛成|言うこと|の考え|考えに|主張|発言(?!がな)|言った|笑った|うなずいた|話していた|しゃべってた/.test(
         after.slice(0, 15),
       ) ||
@@ -187,6 +189,8 @@ function wrongTarget({ mentions, target, i }: Line) {
   for (const { p, after, before } of mentions) {
     if (
       p.name !== target &&
+      !(i.about && /^(?:さん)?[、,]?人狼を(?:やっつけ|ねら|退治)/.test(after)) &&
+      !(i.about && i.subject === p.id && /^(?:さん)?[はが]?人狼(?:なら|だった[?]|だったら)/.test(after)) &&
       !attributedSuspicion(i, p.name, after) &&
       (/^(?:さん|くん|ちゃん)?(?:のこと)?(?:って|は|が|を|も|、)?(?:なんか|ちょっと|少し|一番|いちばん|すごく|やっぱり|かなり|とても|どうも|絶対|きっと)*(?:怪し|あやし|疑|うたが|人狼(?!じゃ|では)|黒|狼|気になる|が候補|に(?:入れる|投票する|一票))/.test(
         after,
@@ -275,6 +279,7 @@ function changedFact(line: Line, content: string) {
   const { i, mentions: found, target } = line
   const expected = new Set([target, 'name' in i ? i.name : undefined])
   for (const { p } of mentions(line.m, normalize(content))) expected.add(p.name)
+  if (i.about && i.subject) expected.add(line.m.view.players.find((p) => p.id === i.subject)?.name)
   if (i.kind === 'ask' && i.topic === 'rivals')
     for (const p of line.m.view.players)
       if (line.m.claims.some((c) => c.from === p.id && c.role === 'seer')) expected.add(p.name)
@@ -401,11 +406,48 @@ function unsupportedProtection(line: Line) {
     return directRole.test(statement)
   })
 }
+function invalidDeclaration({ i, compact, text }: Line) {
+  if (i.kind !== 'declare') return false
+  const roles = compact.match(new RegExp(rolePattern + '|狐|きつね', 'gi')) ?? []
+  if (roles.length !== 1 || roles[0] !== names[i.role]) return true
+  if (
+    /[?]|かも|かな|だろ|思|たぶん|多分|っぽい|うたが|たら|かしら|もしか|結果|占っ|調べ|黒|白|嘘|うそ|冗談|なんちゃって|じゃな|ではな|ちが|違|疑|あやし|怪し|なら|だったら|だと思|本当[にか]/.test(
+      text,
+    )
+  )
+    return true
+  const me = '(?:' + firstPerson.source + '|俺|オレ|ワタシ)'
+  const role = names[i.role]
+  const real = '(?:(?:本物|ほんもの|本当|ほんとう|ほんと)の)?'
+  const subject =
+    '(?:' +
+    me +
+    '(?:こそ|は|が|も|って)?[、,]?' +
+    real +
+    '' +
+    role +
+    '|' +
+    real +
+    '' +
+    role +
+    'は[、,]?' +
+    me +
+    ')'
+  return !new RegExp(
+    subject +
+      '(?:です[よぅわ]?|だ(?:よ|ぞ|ぜ|べ|にゃ|ワン)?|じゃ[よぞ]?|なのだ|であります|っす)?(?=$|[。!、,♪.])',
+  ).test(compact)
+}
+function unauthorizedClaim({ i, text, compact }: Line) {
+  if (i.kind === 'claim' || i.kind === 'declare') return false
+  const speech = i.about ? text.replace(/(?:なの!*\?|なんだね)/g, 'なんですね') : text
+  return selfClaim.test(text) || bareClaim.test(speech) || !!statedRole(compact)
+}
 const rules = {
   hearsay: ({ text }) => text.includes('とのこと'),
   echo: echoesQuestion,
   // A new reading is news, however it is announced.
-  repeated: ({ m, say, i }) => i.kind !== 'claim' && repeats(m, say),
+  repeated: ({ m, say, i }) => i.kind !== 'claim' && i.kind !== 'declare' && repeats(m, say),
   missingJapanese: ({ say }) => !/[ぁ-んァ-ヶ一-龯]/u.test(say),
   controlCharacter: ({ raw }) => /[\p{Cc}\p{Cf}\p{Cs}]/u.test(raw),
   unsafe: ({ text }) =>
@@ -414,7 +456,7 @@ const rules = {
     ),
   uncertainty: ({ i, text }) =>
     !(i.kind === 'answer' && !i.candidate) &&
-    /わから|分から|わかんない|分かんない|迷って|決められな|決め手がな|考え中/.test(
+    /わから|(?<!自)分から|わかんない|分かんない|迷って|決められな|決め手がな|考え中/.test(
       i.kind === 'defend' ? text.replace(/疑われる理由が(?:わ|分)からない/g, '') : text,
     ),
   appearance: ({ i, text }) =>
@@ -456,7 +498,10 @@ const rules = {
   extraQuestion,
   missingIntroduction: ({ i, say, m }) =>
     i.kind === 'hello' && !say.includes(m.view.players.find((p) => p.id === m.view.you.id)!.name),
-  unauthorizedClaim: ({ i, text }) => i.kind !== 'claim' && (selfClaim.test(text) || bareClaim.test(text)),
+  unauthorizedClaim,
+  invalidDeclaration,
+  doubtsClaim: ({ i, compact }) =>
+    !!i.about && /疑|うたが|怪し|あやし|どうして|なぜ|名乗った理由|本当なの|ほんとなの/.test(compact),
   invalidResult,
 } satisfies Record<string, (line: Line) => boolean>
 
@@ -479,7 +524,7 @@ export function check(raw: string, m: Mind, i: Intent) {
   return {
     say,
     hint:
-      i.kind === 'react'
+      i.kind === 'react' && !i.about
         ? suspects(m).find((p) => p.name === data.suspect && (p.name === i.name || i.source.includes(p.name)))
             ?.id
         : undefined,

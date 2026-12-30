@@ -1,3 +1,4 @@
+import { latest, about } from '../domain/npc/claims'
 import { living } from '../domain/game'
 import type { Session } from './session'
 import type { Clock } from './state'
@@ -6,8 +7,16 @@ import { pick } from '../domain/random'
 import { directQuestion, freshAccuser } from '../domain/npc/mentions'
 import { personas } from '../domain/npc/personas'
 
+function openClaim({ state: s, turns }: Session) {
+  return latest(s.claims, s.day).some(
+    (c) =>
+      s.players.some((p) => p.id === c.from && p.alive && !p.isNpc) &&
+      !turns?.some((t) => t.about === about(c)),
+  )
+}
 function speakers(r: Session) {
   const s = r.state
+  const unanswered = openClaim(r)
   // One entry per remaining line gives each line equal weight.
   return living(s).flatMap((p) => {
     if (!p.isNpc) return []
@@ -15,6 +24,7 @@ function speakers(r: Session) {
     const lines = personas[p.avatar].lines
     if (used < lines) return Array<Player>(lines - used).fill(p)
     if (used > lines) return []
+    if (unanswered) return [p]
     if (freshAccuser(s, p.id, r.turns) || r.turns?.some((t) => t.from === p.id && t.kind === 'defend'))
       return [p]
     if (directQuestion(s, p.id, undefined, r.turns)) return [p]
@@ -65,7 +75,7 @@ export function nextSpeaker(r: Session, c: Clock) {
     pool.find((p) => p.id === r.preferred)
   const greeted = r.greeted ?? []
   const greeters =
-    !preferred && r.state.day === 1 && greeted.length < 2
+    !preferred && !openClaim(r) && r.state.day === 1 && greeted.length < 2
       ? pool.filter((p) => personas[p.avatar].greets && !greeted.includes(p.id) && !r.counts[p.id])
       : []
   // Nobody talks twice in a row while somebody else has something left to say.

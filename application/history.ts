@@ -1,4 +1,4 @@
-import { living } from '../domain/game'
+import { living, type PublicClaim } from '../domain/game'
 import { mind, type Session, type Pending } from './session'
 import { accusations } from '../domain/npc/mentions'
 import { denial, listeners } from '../domain/npc/defence'
@@ -25,18 +25,28 @@ export function respond(r: Session, id: string, line: number, kind: 'bare' | 're
   past.push({ id, line, objection, missed, convinced: listeners(r.state.players, kind, c.random) })
 }
 
-export function humanLine(r: Session, from: string, text: string, c: Clock) {
+export function humanLine(
+  r: Session,
+  from: string,
+  text: string,
+  c: Clock,
+  claims: Pick<PublicClaim, 'result'>[] = [],
+) {
   const { now } = c
   const line = r.state.log.at(-1)!.id
   const day = record(r)
   const others = living(r.state)
     .filter((p) => p.id !== from && text.includes(p.name))
     .sort((a, b) => text.indexOf(a.name) - text.indexOf(b.name))
-  const kind = denial(
-    text,
-    r.state.players.filter((p) => p.id !== from).map((p) => p.name),
-  )
+  const kind = claims.length
+    ? 'reason'
+    : denial(
+        text,
+        r.state.players.filter((p) => p.id !== from).map((p) => p.name),
+      )
   if (kind) respond(r, from, line, kind, c)
+  // The reading itself is recorded; do not count it as an opinion too.
+  if (claims.some((c) => c.result)) return
   for (const p of others.toSorted((a, b) => text.lastIndexOf(a.name) - text.lastIndexOf(b.name))) {
     const sign = opinion(text, p.name, r.state.players)
     if (sign > 0) day.said[from] = p.id
@@ -89,6 +99,8 @@ function recordTurn(r: Session, job: Pending, line: number, now: number, target?
     at: now,
     target,
     wording: i.wording,
+    about: i.about,
+    subject: i.subject,
     reasonKind: i.reasonKind,
     reactionKind: i.reactionKind,
     why: 'why' in i ? i.why : undefined,

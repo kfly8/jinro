@@ -1,3 +1,5 @@
+import { namedPlayers, volunteered } from './claims'
+import { prompts } from './claim-phrases'
 import type { Topic } from './questions'
 import type { Mind, Participant, Turn } from './mind'
 
@@ -65,6 +67,8 @@ type Reply = {
   speaker: Participant
   line: ReturnType<typeof today>[number]
   askedBy?: string
+  topic?: Topic
+  about?: string
   subject?: Participant
   sign: number
 }
@@ -121,6 +125,11 @@ function npcOpinion(players: Participant[], turn?: Turn) {
     sign: turn?.target ? 1 : 0,
   }
 }
+export function claimLine(m: Mind, line: Reply['line'], report = false) {
+  return m.claims.some(
+    (c) => c.from === line.from && projectedLine(m, c.line) === line.id && (!report || c.result),
+  )
+}
 export function discussion(m: Mind) {
   const players = m.view.players.filter((p) => p.alive)
   const lines = today(m)
@@ -133,22 +142,55 @@ export function discussion(m: Mind) {
     const speaker = players.find((p) => p.id === from)
     if (!speaker || line.kind !== 'chat') continue
     const turn = turns.find((t) => t.line === line.id)
-    const asked = turns.findLast((t) => t.kind === 'ask' && t.name === speaker.name && t.line < line.id)
-
+    if (claimLine(m, line, true)) continue
     const reading = speaker.isNpc ? npcOpinion(players, turn) : humanOpinions(players, line, opinions)
     const reply: Reply = { speaker, line, ...reading }
-    const answer = asked && isAnswer(reply, asked, replies, turn, players)
-    if (reply.subject || answer) replies.push({ ...reply, askedBy: answer ? asked?.from : undefined })
+    const answer = answered(m, reply, replies, turn, players)
+    if (answer) replies.push(answer)
   }
   return { lines, opinions, replies, players, spoken: speakersToday(m, lines) }
+}
+function answered(m: Mind, reply: Reply, replies: Reply[], turn: Turn | undefined, players: Participant[]) {
+  const { speaker, line, subject } = reply
+  const asked = m.turns?.findLast(
+    (t) => t.kind === 'ask' && !t.human && t.name === speaker.name && t.line < line.id,
+  )
+  if (asked && isAnswer(reply, asked, replies, turn, players))
+    return { ...answerRecord(reply, asked, m.view.players), askedBy: asked.from }
+  const told = speaker.isNpc ? undefined : volunteered(line.text, speaker.id, m.claims, m.view.day)
+  if (told) return answerRecord(reply, told, m.view.players)
+  return subject && reply
+}
+function answerRecord(reply: Reply, asked: Pick<Turn, 'topic' | 'about'>, players: Participant[]): Reply {
+  if (!asked.topic || !(asked.topic in prompts)) return reply
+  const found = namedPlayers(reply.line.text, players)
+  const subject =
+    found.length === 1
+      ? players.find((p) => p.id === found[0].player.id && p.id !== reply.speaker.id)
+      : undefined
+  return { ...reply, subject, topic: asked.topic, about: asked.about }
 }
 function answers(text: string, topic: Topic | undefined, names: string[]) {
   if (/[?？]/.test(text)) return false
   if (/わから|分から|迷って|決めてない|いない|だれも|特にない/.test(text)) return true
+  if (topic && topic in prompts)
+    return /内緒|ないしょ|ひみつ|秘密|言えない/.test(text) || names.some((n) => text.includes(n))
   if (topic === 'opinion' || topic === 'trust') return names.some((n) => text.includes(n))
   return /から|ので|勘|なんとなく|ため|思う|考え|迷った|投票|占っ|信じ|あやし|怪し/.test(text)
 }
 
+export function waitingFor(m: Mind, chat: ReturnType<typeof discussion>, ask: Turn) {
+  if (chat.replies.some((r) => r.speaker.name === ask.name && r.askedBy === ask.from && r.line.id > ask.line))
+    return false
+  if (ask.topic !== 'reading' && ask.topic !== 'outcome') return true
+  const id = chat.players.find((p) => p.name === ask.name)?.id
+  return !m.claims.some(
+    (c) => c.from === id && c.result && c.day === m.view.day && projectedLine(m, c.line) > ask.line,
+  )
+}
+export function projectedLine(m: Mind, line = 0) {
+  return m.projectedLines ? (m.projectedLines.get(line) ?? 0) : line
+}
 export function unanswered(m: Mind, chat: ReturnType<typeof discussion>) {
   const missed = new Set<string>()
   for (const t of m.turns ?? []) {
@@ -157,7 +199,7 @@ export function unanswered(m: Mind, chat: ReturnType<typeof discussion>) {
     if (!id || chat.replies.some((r) => r.speaker.id === id && r.askedBy === t.from && r.line.id > t.line))
       continue
     const later = chat.lines.filter((e) => e.from === id && e.id > t.line)
-    if (later.length && !later.some((e) => e.kind === 'claim')) missed.add(id)
+    if (later.length && !later.some((e) => e.kind === 'claim' || claimLine(m, e))) missed.add(id)
   }
   return missed
 }

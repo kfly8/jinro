@@ -15,7 +15,16 @@ export interface Persona {
   // May say hello before the first day's talk.
   greets: boolean
   // Built-in lines, used when the model is unavailable or its line is rejected. {me} is the speaker, {n} the other player, {r} a role.
-  built: Record<Exclude<Intent['kind'], 'claim'> | 'vote' | 'hunch' | 'justify' | 'reply', string[]> & {
+  built: Record<
+    | Exclude<Intent['kind'], 'claim' | 'declare'>
+    | 'rival'
+    | 'fellow'
+    | 'vote'
+    | 'hunch'
+    | 'justify'
+    | 'reply',
+    string[]
+  > & {
     wolf: string
     clear: string
   }
@@ -32,6 +41,8 @@ export const personas: Persona[] = [
     lines: 2,
     greets: true,
     built: {
+      rival: ['本物の{r}はぼくだぜ！'],
+      fellow: ['よーし、ぼくも{r}だぞ！'],
       hello: ['よーし、ぼくは{me}だぜ！よろしくな！'],
       greet: ['よーし、どんどん話そうぜ！', '気づいたことがある人、手をあげてくれ！'],
       defend: ['ぼくじゃないぞ！ちゃんと話を聞いてくれ！', 'えっ、ぼく！？それはちがうぜ！'],
@@ -93,6 +104,8 @@ export const personas: Persona[] = [
     lines: 3,
     greets: true,
     built: {
+      rival: ['待って待って、本物の{r}はあたしだよ！'],
+      fellow: ['わあ、あたしも{r}だよ！仲間だね！'],
       hello: ['ねえねえ、あたし{me}！おしゃべり大好きなの、いっぱい話そうね！'],
       greet: [
         'ねえねえ、だれから話そう。あたしからかな。えっとね、うーんとね、やっぱりだれか先に！',
@@ -172,6 +185,8 @@ export const personas: Persona[] = [
     lines: 2,
     greets: false,
     built: {
+      rival: ['ふぉっふぉ、本物の{r}はわしじゃよ。'],
+      fellow: ['わしも{r}じゃ。仲よくのう。'],
       hello: ['ふぉっふぉ、わしは{me}じゃ。よろしくのう。'],
       greet: ['ふぉっふぉ、まずはみなの話を聞こうかのう。', 'あわてるでない。ゆっくり考えるのじゃ。'],
       defend: ['ふぉっふぉ、わしをうたがうか。まあ話を聞くのじゃ。', 'これこれ、決めつけるのは早いのう。'],
@@ -241,6 +256,8 @@ export const personas: Persona[] = [
     lines: 2,
     greets: false,
     built: {
+      rival: ['ホッホウ！本物の{r}はワガハイなのだ。'],
+      fellow: ['ワガハイも{r}なのだ。ホッホウ！'],
       hello: ['ホッホウ、ワガハイは{me}なのだ。よろしくなのだ。'],
       greet: ['ホッホウ、まずは順番に意見を聞くのだ。', '考える材料を集めるのだ。気づいたことを教えるのだ。'],
       defend: ['ホッホウ、ワガハイをうたがう理由を聞きたいのだ。', 'それは早とちりなのだ。よく考えるのだ。'],
@@ -314,6 +331,8 @@ export const personas: Persona[] = [
     lines: 1,
     greets: false,
     built: {
+      rival: ['……本物の{r}はおれだ。'],
+      fellow: ['……おれも{r}だ。'],
       hello: ['……{me}。'],
       greet: ['……うむ。', '……聞いてる。'],
       defend: ['……ちがう。', '……おれじゃない。'],
@@ -343,6 +362,8 @@ export const personas: Persona[] = [
     lines: 2,
     greets: true,
     built: {
+      rival: ['声を合わせて♪ 本物の{r}はアタシだよ♪'],
+      fellow: ['アタシも{r}だよ♪ 二人で歌おう♪'],
       hello: ['アタシは{me}♪ 楽しい一日にしようじゃないか♪'],
       greet: ['さあさあ、みんなの声を聞かせておくれ♪', 'だまってちゃ始まらないよ♪ 話そう話そう♪'],
       defend: ['おやおや、アタシかい？ それは音ちがいさ♪', 'アタシはいつでも正直な歌しか歌わないよ♪'],
@@ -400,6 +421,8 @@ export const personas: Persona[] = [
     lines: 2,
     greets: false,
     built: {
+      rival: ['クスクス、本物の{r}はボクだよ。'],
+      fellow: ['へえ、ボクも{r}だよ。クスクス。'],
       hello: ['クスクス、ボクは{me}。仲よくしてくれる？'],
       greet: ['クスクス、だれかドキドキしてる人がいるかもね？', 'さあて、おもしろくなってきたかもね？'],
       defend: ['クスクス、ボクを選ぶなんて、だまされてるかもね？', 'えー、ボク？ それはどうかなあ。'],
@@ -473,6 +496,8 @@ export const personas: Persona[] = [
     lines: 2,
     greets: true,
     built: {
+      rival: ['おやおや、本物の{r}はあたしだよ。'],
+      fellow: ['あたしも{r}だよ。よろしくねえ。'],
       hello: ['あらあら、あたしゃ{me}だよ。みんな、よろしくねえ。'],
       greet: ['お茶でも飲みながら、ゆっくり話そうかねえ。', '気になることがあれば聞かせてねえ。'],
       defend: [
@@ -541,6 +566,8 @@ export const personas: Persona[] = [
     lines: 2,
     greets: true,
     built: {
+      rival: ['お待ちください！本物の{r}は本官であります！'],
+      fellow: ['本官も{r}であります！出発進行！'],
       hello: ['本官は{me}であります！ 話し合い、出発進行であります！'],
       greet: ['ただいまより意見の点呼をとるであります！', '話し合いは定刻どおり進めるであります！'],
       defend: [
@@ -617,6 +644,8 @@ export const personas: Persona[] = [
     lines: 2,
     greets: true,
     built: {
+      rival: ['ひゃっ、ほ、本物の{r}はわたしですぅ！'],
+      fellow: ['わ、わたしも{r}ですぅ。ほっとしたぁ。'],
       hello: ['ひゃっ、わ、わたし、{me}ですぅ…よろしくですぅ。'],
       greet: ['あわわ、だれかお話ししてくださいですぅ…', 'ひゃっ、静かだとこわいですぅ…'],
       defend: ['ひゃっ、ち、ちがうですぅ！ わたしじゃないですぅ！', 'あわわ、そんなに見ないでほしいですぅ…'],
@@ -690,6 +719,8 @@ export const personas: Persona[] = [
     lines: 2,
     greets: false,
     built: {
+      rival: ['もぐもぐ。本物の{r}はオイラだよ！'],
+      fellow: ['オイラも{r}だよ。おやつを分けよう！'],
       hello: ['オイラは{me}。おいしい話を聞かせてほしいなあ。'],
       greet: ['お腹がすく前に、話し合いを始めたいなあ。', 'だれか、おいしい手がかりを持ってないかなあ。'],
       defend: ['オイラ？ それは味見が足りないなあ。', 'オイラが考えてるのは、晩ごはんのことだけだなあ。'],
@@ -763,6 +794,8 @@ export const personas: Persona[] = [
     lines: 1,
     greets: false,
     built: {
+      rival: ['あら、本物の{r}はわたくしですわ。'],
+      fellow: ['わたくしも{r}ですわ。ご一緒しましょう。'],
       hello: ['…{me}ですわ。よろしくお願いしますわ。'],
       greet: ['…どなたから、お話しになるのかしら。', '…静かに聞いておりますわ。'],
       defend: ['…わたくしではありませんわ。', '…本当に、そうかしら。'],
@@ -820,6 +853,8 @@ export const personas: Persona[] = [
     lines: 2,
     greets: true,
     built: {
+      rival: ['本物の{r}はわたしだワン！'],
+      fellow: ['わたしも{r}だワン！しっぽふりふり！'],
       hello: ['くるくる毛の{me}だよ！しっぽふりふり、よろしくワン！'],
       greet: ['耳をぴんと立てて、みんなの声を聞くワン！', 'くんくん、みんなで手がかりをさがすワン！'],
       defend: ['わたしじゃないよ！こっちを見てほしいワン！', 'しっぽがしゅん。わたしを信じてほしいワン！'],
@@ -894,6 +929,8 @@ export const personas: Persona[] = [
     lines: 2,
     greets: false,
     built: {
+      rival: ['月明かり、本物の{r}はわたしだよ。'],
+      fellow: ['星ふたつ、わたしも{r}、並んだね。'],
       hello: ['春の枝、わたしは{me}、詩をひとつ。'],
       greet: ['春の風、みんなの声を、運んでね。', '星ひとつ、気づいたことも、ひとつずつ。'],
       defend: ['雪の朝、わたしじゃないよ、信じてね。', '夏の雲、わたしじゃないと、声を張る。'],
@@ -960,6 +997,8 @@ export const personas: Persona[] = [
     lines: 2,
     greets: true,
     built: {
+      rival: ['あれまあ、おらが本物の{r}だべ。'],
+      fellow: ['おらも{r}だべ。仲間がいてうれしいなあ。'],
       hello: ['おらは{me}だべ。はちみつと、のんびりおしゃべりするのが好きだなあ。'],
       greet: [
         'ひとりずつでいいべ。おら、みんなの声を聞きたいなあ。',
@@ -1036,6 +1075,8 @@ export const personas: Persona[] = [
     lines: 3,
     greets: false,
     built: {
+      rival: ['ちょい待ち！本物の{r}はうちっす！'],
+      fellow: ['うちも{r}っす！力を合わせるっす！'],
       hello: ['うちは{me}っす！どんぐり集めならまかせてほしいっす！'],
       greet: ['ひとつずつ！手がかり集めるっす！', 'さあさあ、気づいたことから聞くっす！'],
       defend: ['ちょい待ち！うちじゃないっす！', 'うちの話もひとつ聞いてほしいっす！'],
@@ -1101,6 +1142,8 @@ export const personas: Persona[] = [
     lines: 2,
     greets: false,
     built: {
+      rival: ['ふああ…本物の{r}はアタイだにゃ。'],
+      fellow: ['アタイも{r}だにゃ。いっしょにお昼寝するにゃ。'],
       hello: ['アタイは{me}。今はねむいにゃ。'],
       greet: ['ふああ…片耳で聞いてるにゃ。', 'お昼寝はあとにするにゃ。'],
       defend: ['アタイじゃないにゃ。', 'むう。アタイをよく見てにゃ。'],

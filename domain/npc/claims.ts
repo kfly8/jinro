@@ -1,0 +1,205 @@
+import type { GamePlayer, PublicClaim, RoleId } from '../game'
+import type { Turn } from './mind'
+
+const aliases: Record<RoleId, string> = {
+  seer: '占い師|占師|うらないし',
+  medium: '霊媒師|霊能者|霊能力者|霊媒|れいばいし',
+  knight: '騎士|きし|狩人|かりうど|ナイト',
+  hunter: 'ハンター|はんたー',
+  villager: '村人|むらびと|市民',
+  werewolf: '人狼|狼|おおかみ|じんろう',
+  madman: '狂人|きょうじん',
+  jester: 'てるてる坊主|てるてるぼうず',
+  fox: '妖狐|ようこ',
+  nekomata: '猫又|ねこまた',
+}
+const roles = new Map(
+  (Object.keys(aliases) as RoleId[]).flatMap((role) =>
+    aliases[role].split('|').map((word) => [word, role] as const),
+  ),
+)
+export const rolePattern = '(?:' + [...roles.keys()].join('|') + '|占い(?=CO))'
+const first =
+  '(?:わたくし|私|わたし|あたし|あたしゃ|僕|ぼく|俺|おれ|おら|自分|わし|うち|本官|ワガハイ|オイラ|アタイ|アタシ|ボク|オレ|ワタシ)'
+const end =
+  '(?:でしたよ?|です[よぅわぞ]?|だ(?:よ|ぜ|ぞ|べ|にゃ|ワン)?|なんだよ?|なんですよ?|なの(?:だ|よ)?|な(?=ので|のに)|じゃ[よぞ]?|であります|っす|やねん|やで|だもん|やってます|をやってます|を名乗ります|として(?:言う|言います)?|CO)'
+const boundary = '(?=$|[、,♪]|けど|から|ので|のに|だから)'
+const statement = new RegExp(
+  '^' +
+    first +
+    '(?:の役職|の役)?(?:は|が|も|って|こそ|ね)?[、,]?(?:実は|本物の|ただの)?(' +
+    rolePattern +
+    ')' +
+    end +
+    '?' +
+    boundary,
+  'i',
+)
+const inverse = new RegExp('^(?:本物の)?(' + rolePattern + ')は' + first + end + '?' + boundary, 'i')
+const bare = new RegExp(
+  '^(?:ただの)?(?:役職は(' + rolePattern + ')' + end + '?|(' + rolePattern + ')' + end + ')' + boundary,
+  'i',
+)
+const compact = (s: string) => s.normalize('NFKC').replace(/\s/g, '')
+// Children draw out and cut off their endings: 「占い師だよー」「占い師だよ〜ん」「占い師だよっ」.
+const plain = (s: string) =>
+  compact(s).replace(/(?<=[よねぞぜなだすわのさ])[ー〜~…っ]+ん?(?=$|[。.!?、,])/g, '')
+const opening =
+  /^(?:(?:実は|じつは|えっと|あの|ねえ|みんな|はい|本当は|もう|[、,])+|(?:いや|いえ|違うよ?|ちがうよ?|え[ー〜]*|うん|じゃあ|それなら|あのね|ごめん|[^、,。]{1,8}(?:さん|くん|ちゃん))[、,]|じゃあ)/
+const withdrawn =
+  /なんちゃって|冗談|じょうだん|(?:^|[。.!?、,])(?:うそ|ウソ|嘘)(?:だよ|です|だ)?(?=$|[。.!?、,])/
+const excluded = /[?「」『』"]|って(?:言|いっ)|と言って|もし|だと思|かも|だったら|だとおも/
+const called = /^[^、,。]{1,8}(?:さん|くん|ちゃん)[、,]/
+function roleOf(word: string) {
+  return word === '占い' ? 'seer' : roles.get(word)
+}
+function clause(sentence: string) {
+  if (excluded.test(sentence)) return
+  let s = sentence
+  while (opening.test(s)) s = s.replace(opening, '')
+  const self = statement.exec(s) ?? inverse.exec(s)
+  if (self) return roleOf(self[1])
+  // 「モカさん、村人だよ」 may speak about the one being called.
+  const match = called.test(sentence) ? null : bare.exec(s)
+  if (match) {
+    const role = roleOf(match[1] ?? match[2])
+    if (role !== 'werewolf') return role
+  }
+}
+export function statedRole(text: string): RoleId | undefined {
+  const s = plain(text)
+  if (withdrawn.test(s)) return
+  for (const sentence of s.replace(/[!.]+\?/g, '?').split(/[。.!]|(?<=\?)/)) {
+    const role = clause(sentence)
+    if (role) return role
+  }
+}
+
+type Player = Pick<GamePlayer, 'id' | 'name' | 'alive'>
+type Context = {
+  players: Player[]
+  claim?: RoleId | null
+  asked?: Pick<Turn, 'topic' | 'subject'>
+  // What the speaker said just before: 「モカさんを占ったよ」, then 「人狼じゃなかった」.
+  previous?: string
+}
+type Claim = Pick<PublicClaim, 'role' | 'result'>
+export function namedPlayers(text: string, players: Player[]) {
+  const s = compact(text)
+  const roster = players
+    .map((p) => ({ p, name: compact(p.name) }))
+    .filter((x) => x.name)
+    .sort((a, b) => b.name.length - a.name.length)
+  const found: { player: Player; end: number }[] = []
+  for (let i = 0; i < s.length; i++) {
+    const match = roster.find((x) => s.startsWith(x.name, i))
+    if (!match) continue
+    i += match.name.length - 1
+    found.push({ player: match.p, end: i + 1 })
+  }
+  return found
+}
+const uncertain =
+  /[?「」『』"]|思う|おもう|かも|たぶん|多分|っぽい|なら|たい|もし|だろう|かな|らしい|って言|占う|調べる/
+const outcome =
+  /^(?:結果は?|占い結果は?|霊媒結果は?)?(人狼|じんろう|狼|おおかみ|白|黒|シロ|クロ)(じゃない|じゃなかった|ではない|ではなかった|ではありません(?:でした)?|じゃありません(?:でした)?)?(?:だった|でした|です|だ)?[よねぞぜ]?$/
+const read =
+  /^(?:さん|くん|ちゃん)?(?:は|が|も|を|の|って)?(?:占った|占いました|占って|調べた|調べました|調べて|見たら|霊媒した)(?:ら|よ|けど|結果は?|ところ)?/
+const cleared = /^(?:違|ちが)(?:った|いました|うよ?)[よねぞ]?$|^大丈夫(?:だった|でした)?[よねぞ]?$/
+const tidy = (s: string) =>
+  s
+    .replace(read, '')
+    .replace(/^(?:さん|くん|ちゃん)?(?:は|が|も|の|って)?(?:占いで(?:は)?)?/, '')
+    .replace(/と(?:出た|でた|出ました)[よねぞ]?$/, '')
+const named = /^(?:さん|くん|ちゃん)?(?:だよ?|です)?$/
+// An action or a bare answer names whom the next words are about.
+function introduces(tail: string, answering: boolean) {
+  return tail.match(read)?.[0] === tail || (answering && named.test(tail))
+}
+function verdict(words: string, expected: boolean) {
+  const result = outcome.exec(words)
+  if (result) return !/白|シロ/.test(result[1]) && !result[2]
+  // 「ちがったよ」 needs a question or an action it can belong to.
+  if (expected && cleared.test(words)) return false
+}
+function readings(
+  text: string,
+  speaker: string,
+  { players, asked }: Context,
+  role: Reader,
+  subject?: Player,
+) {
+  const claims: Claim[] = []
+  let last = subject
+  for (const part of text.split(/[。.!、,]+/).filter(Boolean)) {
+    const found = namedPlayers(part, players)
+    const target = found.length ? found[0].player : last
+    last = undefined
+    if (!target || found.length > 1 || target.id === speaker || (role === 'medium' && target.alive)) continue
+    const tail = part.slice(found[0]?.end ?? 0)
+    if (introduces(tail, asked?.topic === 'reading' || /占ったのは/.test(part))) {
+      last = target
+      continue
+    }
+    const isWolf = verdict(tidy(tail), target === subject)
+    if (isWolf !== undefined) claims.push({ role, result: { playerId: target.id, isWolf } })
+  }
+  return { claims, last }
+}
+function ambiguous(text: string, players: Player[]) {
+  const mentions = namedPlayers(text, players)
+  if (mentions.length < 2) return false
+  return mentions.some(({ end }) => /^(?:さん|ちゃん|くん)?(?:と|や|[、,])/.test(text.slice(end)))
+}
+type Reader = 'seer' | 'medium'
+function readerOf(text: string, role?: RoleId | null): Reader | undefined {
+  if (role === 'seer' || role === 'medium') return role
+  // Telling a reading says which role one has.
+  if (!role && /占っ[たて]|占いました/.test(text)) return 'seer'
+}
+function subjectOf(speaker: string, context: Context, role: Reader) {
+  const { asked, previous, players } = context
+  if (asked?.topic === 'outcome') return players.find((p) => p.id === asked.subject)
+  if (previous) return readings(plain(previous), speaker, context, role).last
+}
+const reported =
+  /占|結果|調べ|霊媒|白|黒|(?:人狼|狼)(?:だった|でした|じゃなかった|ではなかった|ではありませんでした)/
+export function statedClaims(text: string, speaker: string, context: Context): Claim[] {
+  const s = plain(text)
+  if (withdrawn.test(s)) return []
+  const stated = statedRole(s)
+  const role = readerOf(s, stated ?? context.claim)
+  if (role && !uncertain.test(s) && !ambiguous(s, context.players)) {
+    const subject = subjectOf(speaker, context, role)
+    if (stated || subject || reported.test(s) || context.asked?.topic === 'reading') {
+      const { claims } = readings(s, speaker, context, role, subject)
+      if (claims.length) return claims
+    }
+  }
+  return stated ? [{ role: stated }] : []
+}
+
+export function about(c: PublicClaim) {
+  return JSON.stringify([c.from, c.day, c.role, c.result?.playerId, c.result?.isWolf])
+}
+export function latest(claims: PublicClaim[], day: number) {
+  const bySpeaker = new Map<string, PublicClaim>()
+  for (const c of claims.toReversed()) if (c.day === day && !bySpeaker.has(c.from)) bySpeaker.set(c.from, c)
+  return [...bySpeaker.values()]
+}
+
+const plans: Partial<Record<RoleId, [Turn['topic'], RegExp][]>> = {
+  seer: [
+    ['reading', /占った|占いました/],
+    ['next', /占う|占いたい|占おう|占います/],
+  ],
+  knight: [['guard', /守|まも/]],
+  hunter: [['aim', /ねら|狙|道連れ|撃/]],
+}
+/** What a claimant tells without being asked: 「アオをねらうよ」. */
+export function volunteered(text: string, speaker: string, claims: PublicClaim[], day: number) {
+  const claim = latest(claims, day).find((c) => c.from === speaker)
+  if (!claim || /[?？]/.test(text)) return
+  const topic = plans[claim.role]?.find(([, pattern]) => pattern.test(text))?.[0]
+  return topic && { topic, about: about(claim) }
+}

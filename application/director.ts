@@ -1,3 +1,4 @@
+import { statedClaims } from '../domain/npc/claims'
 import { step } from './room'
 import type { Clock } from './state'
 import { mind, type Session, type Reply, type Pending } from './session'
@@ -12,7 +13,8 @@ import { fallback } from './fallback'
 
 export function apply(r: Session, cmd: Parameters<typeof step>[1], c: Clock) {
   const old = r.state
-  const { state: s, events } = step(old, cmd, c, r.reasons)
+  const claims = chatClaims(r, cmd)
+  const { state: s, events } = step(old, cmd.type === 'message' ? { ...cmd, claims } : cmd, c, r.reasons)
   r.state = s
 
   const claim = events.find((e) => e.kind === 'claim' && e.channel === 'public')
@@ -21,10 +23,40 @@ export function apply(r: Session, cmd: Parameters<typeof step>[1], c: Clock) {
     cmd.type === 'message' && cmd.message.type === 'chat' && cmd.message.channel === 'public'
       ? { id: cmd.id, text: cmd.message.text }
       : undefined
-  if (chat && old.phase === 'day') humanLine(r, chat.id, chat.text, c)
+  if (chat && old.phase === 'day') humanLine(r, chat.id, chat.text, c, claims)
+  if (cmd.type === 'message' && (claims.length || claim)) dropQuestion(r, cmd.id)
   if (old.serial !== s.serial) return enterPhase(r, old, c)
   if (chat) preferMention(r, chat.text)
   if (cmd.type === 'message' && s.phase === 'day' && !r.pending && r.next === undefined) schedule(r, c)
+}
+function chatClaims(r: Session, cmd: Parameters<typeof step>[1]) {
+  if (
+    r.state.phase !== 'day' ||
+    cmd.type !== 'message' ||
+    cmd.message.type !== 'chat' ||
+    cmd.message.channel !== 'public'
+  )
+    return []
+  const players = r.state.players
+  const p = players.find((p) => p.id === cmd.id)
+  if (!p || p.isNpc) return []
+  const asked = r.turns?.findLast((t) => t.kind === 'ask' && !t.human && t.name === p.name)
+  const previous = r.state.log.findLast(
+    (e) => e.from === p.id && e.channel === 'public' && e.day === r.state.day,
+  )?.text
+  return statedClaims(cmd.message.text, p.id, { players, claim: p.claim, asked, previous })
+}
+function dropQuestion(r: Session, id: string) {
+  const i = r.pending?.intent
+  const reveal =
+    i?.kind === 'react' && i.reactionKind === 'reveal' && r.state.claims.some((c) => c.role === 'seer')
+  if (
+    reveal ||
+    (i?.kind === 'ask' && (!i.name || r.state.players.some((p) => p.id === id && p.name === i.name)))
+  ) {
+    r.pending = undefined
+    r.next = r.publish = undefined
+  }
 }
 export function begin(r: Session, c: Clock) {
   if (!canSpeak(r) && r.publish && c.now < r.publish) {
@@ -64,7 +96,7 @@ function recordResponse(r: Session, c: Clock, reply?: Reply) {
 }
 function rememberHint(r: Session, c: Clock, job: Pending, hint?: string) {
   const { speaker: id, intent: i } = job
-  if (i.kind !== 'react' || !hint) return
+  if (i.kind !== 'react' || i.about || !hint) return
   const p = r.state.players.find((p) => p.id === id)!
   if (
     suspects(mind(r, p, c.now)).some((q) => q.id === hint && (q.name === i.name || i.source.includes(q.name)))
@@ -72,7 +104,8 @@ function rememberHint(r: Session, c: Clock, job: Pending, hint?: string) {
     r.hints[id] = hint
 }
 export function complete(r: Session, c: Clock, reply?: Reply) {
-  const job = r.pending!
+  const job = r.pending
+  if (!job) return
   r.pending = undefined
   r.publish = undefined
   const id = job.speaker
@@ -88,12 +121,14 @@ export function complete(r: Session, c: Clock, reply?: Reply) {
       id,
       text: output?.say ?? fallback(i, p, c.random, mind(r, p, c.now)),
       claim:
-        i.kind === 'claim'
-          ? {
-              role: i.role,
-              result: { playerId: r.state.players.find((q) => q.name === i.name)!.id, isWolf: i.wolf },
-            }
-          : undefined,
+        i.kind === 'declare'
+          ? { role: i.role }
+          : i.kind === 'claim'
+            ? {
+                role: i.role,
+                result: { playerId: r.state.players.find((q) => q.name === i.name)!.id, isWolf: i.wolf },
+              }
+            : undefined,
     },
     c,
   )

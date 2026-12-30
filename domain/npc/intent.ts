@@ -1,4 +1,5 @@
 import { reasonOf, reasonWords } from './reasons'
+import { followup, declare } from './followups'
 import { question } from './questions'
 import { personas } from './personas'
 import { roomReply, reaction } from './reactions'
@@ -15,7 +16,11 @@ function owesResult(day: number, claims: PublicClaim[], p: Pick<GamePlayer, 'id'
   const last = p.results.at(-1)
   return (
     last &&
-    (p.role === 'medium' || (p.role === 'seer' && (day >= 2 || last.wolf))) &&
+    (p.role === 'medium' ||
+      (p.role === 'seer' &&
+        (day >= 2 ||
+          last.wolf ||
+          claims.some((c) => c.from !== p.id && c.day === day && c.role === p.role)))) &&
     !claims.some((c) => c.day === day && c.from === p.id && c.result)
   )
 }
@@ -133,7 +138,18 @@ function protectPack({ m, others, facts, chat }: Context): Intent | undefined {
   if (accuser && reason && chat.spoken.has(accuser.id))
     return { kind: 'doubt', name: accuser.name, why: reason }
 }
-function bluff({ second, v, m, self, role, random, others, chat }: Context): Intent | undefined {
+function mayFakeReading({ self, m, v, random }: Context) {
+  const claimed = self.claim ?? m.claims.findLast((c) => c.from === self.id)?.role
+  if (claimed) return claimed === 'seer'
+  if (!v.settings.roles.seer) return false
+  const seers = new Set(m.claims.filter((c) => c.role === 'seer').map((c) => c.from))
+  if (seers.size >= 2) return false
+  // A declined counterclaim must not get another draw as an ordinary bluff.
+  if (!m.accusedToday && m.claims.some((c) => c.day === v.day && c.role === 'seer')) return false
+  return random() < 0.22
+}
+function bluff(context: Context): Intent | undefined {
+  const { second, v, m, self, role, random, others, chat } = context
   // An accused seer reports after defending itself, so an accused bluffer must be able to as well.
   const mayBluff =
     !second || m.accuser || m.accusedToday || m.turns?.some((t) => t.from === self.id && t.kind === 'defend')
@@ -142,7 +158,7 @@ function bluff({ second, v, m, self, role, random, others, chat }: Context): Int
     mayBluff &&
     !m.claims.some((c) => c.day === v.day && c.from === self.id) &&
     (role === 'werewolf' || role === 'madman') &&
-    (self.claim === 'seer' || random() < 0.22)
+    mayFakeReading(context)
   ) {
     return fakeReading(m, others, random)
   }
@@ -166,6 +182,7 @@ function react({ m, chat, after, self, random }: Context, repeat: boolean): Inte
   if (response) return response
   const reply = chat.replies.findLast(
     (r) =>
+      !r.about &&
       r.line.id > after &&
       r.speaker.id !== self.id &&
       (r.askedBy === self.id || (!r.askedBy && !r.speaker.isNpc)),
@@ -179,6 +196,7 @@ function react({ m, chat, after, self, random }: Context, repeat: boolean): Inte
   if (repeat) {
     const other = chat.replies.findLast(
       (r) =>
+        !r.about &&
         r.subject &&
         r.speaker.id !== self.id &&
         !m.turns?.some((t) => t.kind === 'react' && t.name === r.speaker.name && t.line > r.line.id),
@@ -243,8 +261,8 @@ function sameReason(previous: NonNullable<ReturnType<typeof stance>>, why: strin
 function discuss(context: Context): Intent {
   const { chat, v, random, closing, previous, m } = context
 
-  const protest = objection(context)
-  if (protest) return protest
+  const response = followup(m, chat, closing, random) ?? objection(context)
+  if (response) return response
   const candidate = position(context)
   const repeat =
     previous &&
@@ -259,12 +277,12 @@ function discuss(context: Context): Intent {
   if (ask && ask.score > 4) return ask.intent
 
   const opinion = doubt(context) ?? (closing ? undefined : support(context))
-  if (opinion) return opinion
-  if (ask) return ask.intent
-  if (repeat) return { kind: 'conclude', ...candidate, confirm: true }
-  return { kind: 'conclude', ...candidate }
+  return opinion ?? ask?.intent ?? { kind: 'conclude', ...candidate, ...(repeat && { confirm: true }) }
 }
 
+function counterclaim({ m, random }: Context) {
+  if (!m.accuser) return declare(m, random)
+}
 function decideIntent(
   m: Mind,
   random: Random,
@@ -273,7 +291,9 @@ function decideIntent(
 ): Intent {
   if (!m.view.day) return { kind: 'greet' }
   const context = { ...(assessment ?? assess(m)), random, second }
-  const moves = second ? [answer, report, bluff, defend] : [answer, defend, report, protectPack, bluff]
+  const moves = second
+    ? [answer, report, counterclaim, bluff, defend]
+    : [answer, defend, report, counterclaim, protectPack, bluff]
   for (const move of moves) {
     const result = move(context)
     if (result) return result

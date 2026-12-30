@@ -1,7 +1,16 @@
 import type { ReasonKind } from './reasons'
 import type { ReactionKind } from './reactions'
 import type { Topic } from './questions'
-import type { Choice, GamePlayer, LogEntry, Phase, PublicClaim, RoleCounts, VoteResult } from '../game'
+import type {
+  Choice,
+  GamePlayer,
+  LogEntry,
+  Phase,
+  PublicClaim,
+  RoleId,
+  RoleCounts,
+  VoteResult,
+} from '../game'
 export interface NpcView {
   phase: Phase
   day: number
@@ -10,7 +19,7 @@ export interface NpcView {
   players: (Pick<GamePlayer, 'id' | 'name' | 'alive' | 'isNpc' | 'role' | 'claim'> & { avatar: number })[]
   log: LogEntry[]
   lastVote: VoteResult | null
-  settings: { roles: Pick<RoleCounts, 'seer' | 'werewolf'> }
+  settings: { roles: RoleCounts; firstNightSeer: boolean }
   prompts: (Choice | { type: string })[]
 }
 
@@ -29,6 +38,7 @@ export type Mind = {
   view: NpcView
   results: GamePlayer['results']
   claims: PublicClaim[]
+  projectedLines?: Map<number, number>
   departures: { id: string; day: number; night: boolean }[]
   hint?: string
   closing?: boolean
@@ -42,7 +52,13 @@ export type Mind = {
   accuserWhy?: string
   accusedToday?: boolean
 }
-type Wording = { wording?: string; reasonKind?: ReasonKind; reactionKind?: ReactionKind }
+type Wording = {
+  about?: string
+  subject?: string
+  wording?: string
+  reasonKind?: ReasonKind
+  reactionKind?: ReactionKind
+}
 export type Turn = Wording & {
   seen?: number
   line: number
@@ -66,6 +82,7 @@ export type Intent = Wording &
     | { kind: 'doubt' | 'conclude'; name: string; why: string; confirm?: boolean }
     | { kind: 'ask'; name: string; question: string; topic: Turn['topic']; key: string }
     | { kind: 'react'; name: string; source: string; topic: string }
+    | { kind: 'declare'; role: RoleId; name: string; fellow: boolean }
     | { kind: 'claim'; name: string; role: 'seer' | 'medium'; wolf: boolean }
   )
 

@@ -10,7 +10,7 @@ export { Invalid } from '../domain/game'
 export { deadline } from './timers'
 
 type Command =
-  | { type: 'message'; id: string; message: ClientMessage }
+  | { type: 'message'; id: string; message: ClientMessage; claims?: Pick<PublicClaim, 'role' | 'result'>[] }
   | { type: 'tick' }
   | { type: 'connection'; id: string; connected: boolean }
   | { type: 'join'; id: string; name: string; avatar?: number }
@@ -42,7 +42,7 @@ export function step(state: State, cmd: Command, c: Clock, reasons?: Record<stri
       s.ai = 'resting'
       break
     case 'message':
-      message(s, player(s, cmd.id), cmd.message, c)
+      message(s, player(s, cmd.id), cmd.message, c, cmd.claims)
       break
   }
   advance(s, c, reasons)

@@ -31,7 +31,7 @@ function baseCredibility(m: Mind, claim: PublicClaim, publicOnly: boolean) {
   const { from, role } = claim
   const { you } = m.view
   if (!publicOnly && from === you.id) return 1
-  if (!publicOnly && role === you.role && role !== 'villager' && role !== 'werewolf') return 0
+  if (!publicOnly && role === you.role && m.view.settings.roles[role] === 1) return 0
   if (contradicts(m, from, publicOnly)) return 0
   const rival = m.claims.some((c) => c.from !== from && c.role === role)
   const night = m.departures.some((d) => d.id === from && d.night)

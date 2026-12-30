@@ -215,7 +215,11 @@ it('records human results and changes votes, guard and speech without fixing eve
     { day: 1, from: '1', role: 'seer', result: { playerId: '3', isWolf: true }, line: expect.any(Number) },
   ])
   expect(suspicion(mind(s), '3')).toBeGreaterThan(1)
-  expect(intent(mind(s), zero, false)).toMatchObject({ kind: 'ask', name: 'あき', topic: 'claim' })
+  expect(intent(mind(s), zero, false)).toMatchObject({
+    kind: 'react',
+    name: 'あき',
+    reactionKind: 'readWolf',
+  })
   s.phase = 'vote'
   expect(decide(mind(s), zero)).toBe('3')
   const rolls = [0, 0.99, 0]
@@ -251,11 +255,9 @@ it('discounts rivals, rejects contradictions and only uses the public timing of 
 })
 it.each(['0', '1'])('wolves counter a truthful accusation of pack member %s', (id) => {
   const s = report(setup('werewolf'), '3', id, true)
-  expect(intent(mind(s), zero, false)).toMatchObject({
-    kind: 'doubt',
-    name: 'ココ',
-    why: '占い師の結果が気になる',
-  })
+  expect(intent(mind(s), zero, false)).toMatchObject(
+    id === '0' ? { kind: 'defend' } : { kind: 'declare', name: 'ココ', role: 'seer' },
+  )
   s.phase = 'night'
   expect(decide(mind(s), zero)).toBe('3')
   s.phase = 'vote'
@@ -408,12 +410,12 @@ it('uses a human reading in actual precommitted NPC votes and supports a cleared
   expect(r.state.players[0].choice).toBe('3')
   const cleared = report(setup('villager'), '1', '3', false)
   const ask = intent(mind(cleared), zero, false)
-  expect(ask).toMatchObject({ kind: 'ask', name: 'あき' })
+  expect(ask).toMatchObject({ kind: 'react', name: 'あき', reactionKind: 'readClear' })
   chatLine(cleared, 'あきさんを信じる', '3')
   cleared.players[3].isNpc = false
-  const asked = ask.kind === 'ask' ? [ask.key] : []
+  const turns = [{ kind: 'react' as const, line: 2, from: '0', about: ask.about }]
   chatLine(cleared, 'なるほど', '0')
-  expect(intent({ ...mind(cleared), asked }, zero, true)).toMatchObject({ kind: 'support', name: 'ココ' })
+  expect(intent({ ...mind(cleared), turns }, zero, true)).toMatchObject({ kind: 'support', name: 'ココ' })
 })
 it('checks the subject of a spoken result and accepts the same claim for every role', () => {
   const i = { kind: 'claim', name: 'あき', role: 'seer', wolf: true } as const
@@ -464,11 +466,7 @@ it.each(['villager', 'werewolf', 'madman', 'seer'] as const)(
       expect(i).not.toEqual({ kind: 'support', name: 'ココ' })
     }
     expect(pushes).toBeGreaterThanOrEqual(80)
-    expect(intent(m, () => 0.3, true)).toMatchObject({
-      kind: 'doubt',
-      name: 'ココ',
-      why: '占い師の結果が気になる',
-    })
+    expect(intent(m, () => 0.3, true)).toEqual({ kind: 'defend' })
     expect(intent(m, () => 0.6, true)).toEqual({ kind: 'defend' })
     accused.day++
     accused.players[0].results.push({ id: '3', wolf: false, day: 1 })
@@ -696,12 +694,18 @@ it('lets a quiet seer answer a new accusation and still report', () => {
         clock,
       )
     if (first === 'defend') accuse()
-    expect(begin(r, clock)!.i.kind).toBe(first === 'claim' ? 'claim' : 'doubt')
+    expect(begin(r, clock)!.i.kind).toBe(first === 'claim' ? 'claim' : 'defend')
     complete(r, clock)
     if (first === 'claim') accuse()
     expect(r.next).toBeDefined()
+    r.preferred = '0'
     expect(begin(r, clock)!.i.kind).toBe(first === 'claim' ? 'doubt' : 'claim')
     complete(r, clock)
+    for (let n = 0; n < (first === 'claim' ? 1 : 2); n++) {
+      expect(begin(r, clock)!.i.about).toBeTruthy()
+      complete(r, clock)
+      expect(r.counts['0']).toBe(2)
+    }
     expect(r.next).toBeUndefined()
   }
 })
