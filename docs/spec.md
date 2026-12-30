@@ -102,7 +102,7 @@ Code decides, the model only speaks.
 
 `@cf/deepseek-ai/deepseek-v4.1-flash-1214` through the `AI` binding, with `max_completion_tokens: 160`, `temperature: 0.9`, `chat_template_kwargs: { enable_thinking: false }`. The answer is in `choices[0].message.content`; the cost is in `usage.neurons`. Timeout 8 s.
 
-Chosen by the owner on 2026-12-28 after comparing six models with this game's prompt. It refers to earlier votes and lines correctly, where Gemma 4 26B sometimes made things up and sometimes took over 20 s. It costs $0.30 / $1.20 per million tokens (about 9 neurons per line; Gemma took 4). It is under the MIT license, which has no age limit. The account limit is 20 requests per minute, so with several rooms at once some lines are built-in ones.
+Chosen by the owner on 2026-12-28 after comparing six models with this game's prompt. It refers to earlier votes and lines correctly, where Gemma 4 26B sometimes made things up and sometimes took over 20 s. It costs $0.30 / $1.20 per million tokens (about 20 neurons per line; Gemma took 4). It is under the MIT license, which has no age limit. The account limit is 20 requests per minute, so with several rooms at once some lines are built-in ones.
 
 ### Notices to players
 
