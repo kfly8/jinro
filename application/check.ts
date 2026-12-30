@@ -1,4 +1,4 @@
-import { daydream, ownBallot } from '../domain/npc/smalltalk'
+import { ownBallot } from '../domain/npc/smalltalk'
 import { about, compact as compactText, namedPlayers, rolePattern, statedRole } from '../domain/npc/claims'
 import { personas } from '../domain/npc/personas'
 import { names } from '../domain/roles'
@@ -595,11 +595,8 @@ const rules = {
   doubtsClaim: ({ i, compact }) =>
     !!i.about &&
     /疑|うたが|怪し|あやし|どうして|なぜ|名乗った理由|(?:本当|ほんとう?)(?:なの|に.*[?？])/.test(compact),
-  wrongDaydream: ({ m, i, say, text }) => {
-    if (i.kind !== 'reply' || !i.daydream) return !!m.traits && /ぼ[ーお]+っとしてた/.test(text)
-    const answer = say.slice(daydream.length)
-    return !say.startsWith(daydream) || answer.includes(daydream) || !/[ぁ-んァ-ヶ一-龯]/u.test(answer)
-  },
+  // It sounds like ignoring the person.
+  daydream: ({ text }) => /ぼ[ーお]+っとしてた/.test(text),
   borrowedReading: ({ m, i, compact, text }) =>
     i.kind === 'claim' &&
     (/なら|だったら|ければ|すれば|としたら|もし|(?:別|ほか|他|対抗)の(?:占|霊|人|ひと|み)/.test(text) ||
