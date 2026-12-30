@@ -1,3 +1,4 @@
+import type { Traits, Disguise } from '../domain/npc/traits'
 import { project } from './view'
 import { publicDepartures } from '../domain/visibility'
 import { living } from '../domain/game'
@@ -19,6 +20,11 @@ export interface Pending {
   ready?: Reply
 }
 export interface Session {
+  traits?: Record<string, Traits>
+  disguises?: Record<string, Disguise>
+  reportDraws?: Record<string, number>
+  counters?: Record<string, string>
+  daydreamed?: string[]
   failures?: number
   exhausted?: boolean
   game: string
@@ -50,6 +56,11 @@ export function mind(r: Session, p: Player, now: number): Mind {
   )
   return {
     view,
+    traits: r.traits?.[p.id],
+    disguise: r.disguises?.[p.id],
+    reportDraw: r.reportDraws?.[p.id],
+    counter: r.counters?.[p.id],
+    daydreamed: r.daydreamed?.includes(p.id),
     get remaining() {
       return view.endsAt === null ? null : view.endsAt - view.now
     },

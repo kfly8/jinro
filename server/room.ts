@@ -103,7 +103,7 @@ export class GameRoom extends DurableObject<{ AI: Ai }> {
       }
       const seen = r.state.phase === 'lobby' ? now : this.lastSeen(ws, a)
       check = Math.min(check, seen + minute)
-      if (!audience || audience(id)) send(ws, { type: 'view', view: project(r.state, id, now) })
+      if (!audience || audience(id)) send(ws, { type: 'view', view: project(r.state, id, now, r.traits) })
     }
     return this.ctx.storage.setAlarm(
       Math.min(check, r.expires, deadline(r.state), r.next ?? Infinity, r.pending?.expires ?? Infinity),

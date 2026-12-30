@@ -1,3 +1,4 @@
+import { daydream } from '../domain/npc/smalltalk'
 import { personas, type Persona } from '../domain/npc/personas'
 import { names } from '../domain/roles'
 import { pick, type Random } from '../domain/random'
@@ -33,6 +34,7 @@ export function builtLines(i: Intent, self: Speaker) {
   else fields.extra = ''
   return templates(i, personas[self.avatar].built).map((line) => {
     const say = line.replace(/\{(\w+)\}/g, (_, key) => fields[key])
+    if (i.kind === 'reply' && i.daydream) return daydream + say
     if ([...say].length <= 60) return say
     if (i.kind === 'ask') return fields.n + '、' + i.question
     if (i.kind === 'react') return fields.n + '、' + i.topic + '。'

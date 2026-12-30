@@ -23,7 +23,7 @@ export function respond(r: Session, id: string, line: number, kind: 'bare' | 're
   )
   m.view.log = m.view.log.slice(0, -1)
   const missed = unanswered(m, discussion(m)).has(id)
-  past.push({ id, line, objection, missed, convinced: listeners(r.state.players, kind, c.random) })
+  past.push({ id, line, objection, missed, convinced: listeners(r.state.players, kind, c.random, r.traits) })
 }
 
 function tell(r: Session, from: string, text: string, reports: string[]) {
@@ -97,6 +97,7 @@ export function recordLine(r: Session, job: Pending, c: Clock) {
   }
 
   if (line) recordTurn(r, job, line.id, now, target)
+  if (i.kind === 'reply' && i.daydream) (r.daydreamed ??= []).push(id)
   if (i.kind === 'ask') (r.asked ??= []).push(i.key)
   if (i.kind === 'hello') (r.greeted ??= []).push(id)
   else r.counts[id] = (r.counts[id] ?? 0) + 1

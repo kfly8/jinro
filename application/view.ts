@@ -1,3 +1,4 @@
+import { manner, type Traits } from '../domain/npc/traits'
 import type { ActionPrompt, RoomView } from '../shared/protocol'
 import { living } from '../domain/game'
 import { choice } from '../domain/choices'
@@ -31,7 +32,7 @@ export function channels(s: State, p: Player): RoomView['chat'] {
   if (p.unseen && p.alive) return []
   return chatChannels(s, p)
 }
-export function project(s: State, id: string, now: number): RoomView {
+export function project(s: State, id: string, now: number, traits?: Record<string, Traits>): RoomView {
   const me = s.players.find((p) => p.id === id)
   if (!me) throw new Error('Unknown seat')
   const { phase, passphrase, day, endsAt, settings, ai } = s
@@ -59,6 +60,7 @@ export function project(s: State, id: string, now: number): RoomView {
       isHost: p.isHost,
       connected: p.connected,
       alive: p.alive,
+      ...(phase === 'ended' && p.isNpc && traits?.[p.id] && { traits: manner(traits[p.id], true) }),
       ...visiblePlayer(s, me, p),
       ready: p.ready && p === me,
       claim: p.claim,

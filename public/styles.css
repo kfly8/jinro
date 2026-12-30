@@ -1451,6 +1451,11 @@ body:not([data-light='night']) .game .howl {
 [data-phase='ended'] footer {
   order: 5;
 }
+[data-phase='ended'] .traits {
+  font-size: 0.8rem;
+  line-height: 1.4;
+  text-wrap: balance;
+}
 [data-phase='ended'] .people {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
 }

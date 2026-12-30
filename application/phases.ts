@@ -1,3 +1,4 @@
+import { drawTraits, disguise, hunchChance } from '../domain/npc/traits'
 import { reasonWords } from '../domain/npc/reasons'
 import { living } from '../domain/game'
 import { mind, type Session } from './session'
@@ -11,6 +12,14 @@ import type { State } from './state'
 
 function resetGame(r: Session, c: Clock) {
   const s = r.state
+  const bots = s.players.filter((p) => p.isNpc)
+  r.traits = Object.fromEntries(bots.map((p) => [p.id, drawTraits(c.random)]))
+  r.disguises = {}
+  r.daydreamed = []
+  for (const p of bots) {
+    const role = disguise(r.traits[p.id], p.role, s.settings.roles, c.random)
+    if (role) r.disguises[p.id] = role
+  }
   r.game = c.id?.() ?? String(s.serial)
   r.hints = {}
   r.history = {}
@@ -29,6 +38,8 @@ function morning(r: Session, c: Clock) {
     s.ai = 'on'
     r.failures = 0
   }
+  r.counters = {}
+  r.reportDraws = {}
   r.voteWordings = []
   r.turns = []
   r.told = []
@@ -37,9 +48,11 @@ function morning(r: Session, c: Clock) {
   r.independent = []
   r.defences = []
   for (const p of living(s).filter((p) => p.isNpc)) {
-    const id = chooseHunch(mind(r, p, c.now), c.random)
+    const m = mind(r, p, c.now)
+    if (m.traits) r.reportDraws[p.id] = c.random()
+    const id = chooseHunch(m, c.random)
     if (id) r.hunches[p.id] = id
-    if (c.random() >= 0.55) r.independent.push(p.id)
+    if (c.random() >= 1 - hunchChance(m.traits)) r.independent.push(p.id)
   }
   schedule(r, c)
 }
