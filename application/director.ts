@@ -43,10 +43,9 @@ function chatClaims(r: Session, cmd: Parameters<typeof step>[1]) {
   const ask = r.turns?.findLast((t) => t.kind === 'ask' && !t.human && t.name === p.name)
   const told = r.state.claims.some((c) => c.from === p.id && c.result && (c.line ?? 0) > (ask?.line ?? 0))
   const asked = told ? undefined : ask
-  const previous = r.state.log.findLast(
-    (e) => e.from === p.id && e.channel === 'public' && e.day === r.state.day,
-  )?.text
-  return statedClaims(cmd.message.text, p.id, { players, claim: p.claim, asked, previous })
+  const last = r.state.log.findLast((e) => e.from === p.id && e.channel === 'public' && e.day === r.state.day)
+  const stale = !!asked && !!last && last.id > asked.line
+  return statedClaims(cmd.message.text, p.id, { players, claim: p.claim, asked, stale, previous: last?.text })
 }
 function dropQuestion(r: Session, id: string) {
   const i = r.pending?.intent

@@ -53,6 +53,13 @@ const withdrawn =
   /取り消|とりけ|撤回|やっぱり?(?:なし|違|ちが)|なんちゃって|冗談|じょうだん|(?:^|[。.!?、,])(?:うそ|ウソ|嘘)(?:だよ|です|だ)?(?=$|[。.!?、,])/
 const excluded = /[?「」『』"]|って(?:言|いっ)|と言って|もし|だと思|かも|だったら|だとおも/
 const called = /^[^、,。]{1,8}(?:さん|くん|ちゃん)[、,]/
+// Only what follows a retraction still counts.
+function standing(text: string) {
+  let s = plain(text)
+  for (let match = withdrawn.exec(s); match; match = withdrawn.exec(s))
+    s = s.slice(match.index + match[0].length)
+  return s
+}
 function roleOf(word: string) {
   return word === '占い' ? 'seer' : roles.get(word)
 }
@@ -70,8 +77,7 @@ function clause(sentence: string) {
   }
 }
 export function statedRole(text: string): RoleId | undefined {
-  const s = plain(text)
-  if (withdrawn.test(s)) return
+  const s = standing(text)
   for (const sentence of s.replace(/[!.]+\?/g, '?').split(/[。.!]|(?<=\?)/)) {
     const role = clause(sentence)
     if (role) return role
@@ -83,6 +89,8 @@ type Context = {
   players: Player[]
   claim?: RoleId | null
   asked?: Pick<Turn, 'topic' | 'subject'>
+  // Something else was said since that question.
+  stale?: boolean
   // What the speaker said just before: 「モカさんを占ったよ」, then 「人狼じゃなかった」.
   previous?: string
 }
@@ -103,7 +111,7 @@ export function namedPlayers(text: string, players: Player[]) {
   return found
 }
 const uncertain =
-  /[?「」『』"]|思う|おもう|かも|たぶん|多分|っぽい|なら|たい|もし|だろう|かな|らしい|って言|占う|調べる/
+  /[?「」『』"]|思う|おもう|かも|たぶん|多分|っぽい|なら|たい|もし|だろう|かな|らしい|って言|占う|調べる|占って(?:ね|よ)?$/
 const outcome =
   /^(?:結果は?|占い結果は?|霊媒結果は?)?(人狼|じんろう|狼|おおかみ|白|黒|シロ|クロ)(じゃない|じゃなかった|ではない|ではなかった|ではありません(?:でした)?|じゃありません(?:でした)?)?(?:だった|でした|です|だ)?[よねぞぜ]?$/
 const read =
@@ -129,7 +137,7 @@ function verdict(words: string, expected: boolean) {
 function readings(
   text: string,
   speaker: string,
-  { players, asked }: Context,
+  { players, asked, stale }: Context,
   role: Reader,
   subject?: Player,
 ) {
@@ -145,7 +153,7 @@ function readings(
       last = target
       continue
     }
-    const isWolf = verdict(tidy(tail), target === subject)
+    const isWolf = verdict(tidy(tail), target === subject && !stale)
     if (isWolf !== undefined) claims.push({ role, result: { playerId: target.id, isWolf } })
   }
   return { claims, last }
@@ -170,7 +178,9 @@ function subjectOf(speaker: string, context: Context, role: Reader, previous: st
 function settled(text: string, players: Player[]) {
   const sentences = text.split(/[。.!]+|(?<=\?)/)
   const doubtful = sentences.filter((s) => uncertain.test(s))
-  if (doubtful.some((s) => !namedPlayers(s, players).length)) return ''
+  // Asking everybody what they think does not make the reading a guess.
+  if (doubtful.some((s) => !namedPlayers(s, players).length && !/みんな|どう(?:思|おも|する)/.test(s)))
+    return ''
   return sentences.filter((s) => !uncertain.test(s)).join('。')
 }
 // 「モカが占った結果」 is somebody else's reading.
@@ -182,12 +192,12 @@ function secondhand(text: string, players: Player[]) {
 const reported =
   /占|結果|調べ|霊媒|白|黒|(?:人狼|狼)(?:だった|でした|じゃなかった|ではなかった|ではありませんでした)/
 export function statedClaims(text: string, speaker: string, context: Context): Claim[] {
-  const s = plain(text)
-  if (withdrawn.test(s)) return []
+  const s = standing(text)
   const stated = statedRole(s)
   const known = stated ?? context.claim
   const certain = settled(s, context.players)
-  const previous = settled(plain(context.previous ?? ''), context.players)
+  const before = plain(context.previous ?? '')
+  const previous = secondhand(before, context.players) ? '' : settled(before, context.players)
   const role = readerOf(certain, known) ?? readerOf(previous, known)
   if (role && certain && !ambiguous(certain, context.players) && !secondhand(s, context.players)) {
     const subject = subjectOf(speaker, context, role, previous)

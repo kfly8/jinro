@@ -36,7 +36,8 @@ function readerOptions(m: Mind, c: PublicClaim, used: Turn[]): Option[] {
     )
     return exile?.exiled && !used.length ? [{ ask: 'outcome', subject: exile.exiled }] : [cheer]
   }
-  if ((m.view.day === 1 && !m.view.settings.firstNightSeer) || used.length) return [{ ask: 'next' }, cheer]
+  if ((m.view.day === 1 && !m.view.settings.firstNightSeer) || used.some((t) => t.topic === 'reading'))
+    return [{ ask: 'next' }, cheer]
   return [{ ask: 'reading' }]
 }
 const plans = { guard: ['guarded', 'guardMe'], aim: ['aimed', 'aimMe'], next: ['planned', 'nextMe'] } as const

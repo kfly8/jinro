@@ -63,6 +63,7 @@ function assertion(sentence: string, name: string) {
   )
     return -1
 }
+type Opinions = Map<string, Map<string, { value: number; line: number }>>
 type Reply = {
   speaker: Participant
   line: ReturnType<typeof today>[number]
@@ -72,11 +73,7 @@ type Reply = {
   subject?: Participant
   sign: number
 }
-function humanOpinions(
-  players: Participant[],
-  line: Reply['line'],
-  opinions: Map<string, Map<string, { value: number; line: number }>>,
-) {
+function humanOpinions(players: Participant[], line: Reply['line'], opinions: Opinions) {
   const from = line.from!
   const readings = players
     .filter((p) => p.id !== from && line.text.includes(p.name))
@@ -136,36 +133,38 @@ function planned(m: Mind, speaker: Participant, line: Reply['line'], told?: Told
 export function discussion(m: Mind) {
   const players = m.view.players.filter((p) => p.alive)
   const lines = today(m)
-  const opinions = new Map<string, Map<string, { value: number; line: number }>>()
-  const turns = m.turns ?? []
-
+  const opinions: Opinions = new Map()
   const replies: Reply[] = []
   for (const line of lines) {
-    const from = line.from!
-    const speaker = players.find((p) => p.id === from)
+    const speaker = players.find((p) => p.id === line.from)
     if (!speaker || line.kind !== 'chat') continue
-    const turn = turns.find((t) => t.line === line.id)
     const told = m.told?.find((t) => t.line === line.id)
     const plan = planned(m, speaker, line, told)
     // A report counts as a claim; the same words are not an opinion too.
-    if (told?.reports.length) {
-      replies.push(...(plan ? [plan] : []))
-      continue
-    }
-    const reading = speaker.isNpc ? npcOpinion(players, turn) : humanOpinions(players, line, opinions)
-    const reply: Reply = { speaker, line, ...reading }
-    const answer = answered(m, reply, replies, turn, players) ?? plan ?? (reply.subject && reply)
-    if (answer) replies.push(answer)
+    const reply = told?.reports.length ? plan : spoken(m, speaker, line, plan, replies, opinions)
+    if (reply) replies.push(reply)
   }
   return { lines, opinions, replies, players, spoken: speakersToday(m, lines) }
 }
-function answered(m: Mind, reply: Reply, replies: Reply[], turn: Turn | undefined, players: Participant[]) {
-  const { speaker, line } = reply
+function spoken(
+  m: Mind,
+  speaker: Participant,
+  line: Reply['line'],
+  plan: Reply | undefined,
+  replies: Reply[],
+  opinions: Opinions,
+) {
+  const players = m.view.players.filter((p) => p.alive)
+  const turn = m.turns?.find((t) => t.line === line.id)
+  const reading = speaker.isNpc ? npcOpinion(players, turn) : humanOpinions(players, line, opinions)
+  const reply: Reply = { speaker, line, ...reading }
   const asked = m.turns?.findLast(
     (t) => t.kind === 'ask' && !t.human && t.name === speaker.name && t.line < line.id,
   )
   if (asked && isAnswer(reply, asked, replies, turn, players))
-    return { ...answerRecord(reply, asked, m.view.players), askedBy: asked.from }
+    // 「だれを占ったの？」 may be answered with tonight's plan.
+    return { ...(plan ?? answerRecord(reply, asked, m.view.players)), askedBy: asked.from }
+  return plan ?? (reply.subject && reply)
 }
 function answerRecord(reply: Reply, asked: Pick<Turn, 'topic' | 'about'>, players: Participant[]): Reply {
   const { text } = reply.line

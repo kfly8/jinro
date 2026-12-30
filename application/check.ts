@@ -1,4 +1,4 @@
-import { rolePattern, statedRole } from '../domain/npc/claims'
+import { about, rolePattern, statedRole } from '../domain/npc/claims'
 import { personas } from '../domain/npc/personas'
 import { names } from '../domain/roles'
 import { suspects, type Mind, type Intent } from '../domain/npc/mind'
@@ -145,11 +145,12 @@ const literal = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 function normalize(value: string) {
   return value.normalize('NFKC').replace(/\s/g, '')
 }
+const hiragana = (s: string) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96))
 function prepare(raw: string, m: Mind, i: Intent) {
   const say = raw.trim()
   const lines = today(m)
   const compact = normalize(say)
-  const text = compact.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96))
+  const text = hiragana(compact)
   return {
     raw,
     compact,
@@ -435,12 +436,16 @@ function invalidDeclaration({ i, compact, text }: Line) {
     ')'
   return !new RegExp(
     subject +
-      '(?:です[よぅわ]?|だ(?:よ|ぞ|ぜ|べ|にゃ|ワン)?|じゃ[よぞ]?|なのだ|であります|っす)?(?=$|[。!、,♪.])',
+      '(?:です[よぅわ]?|だ(?:よ|ぞ|ぜ|べ|にゃ|ワン)?|じゃ[よぞ]?|なのだ|なんだよ?|であります|っす)?(?=$|[。!、,♪.])',
   ).test(compact)
 }
-function unauthorizedClaim({ i, text, compact }: Line) {
+function unauthorizedClaim({ i, text, compact, m }: Line) {
   if (i.kind === 'claim' || i.kind === 'declare') return false
-  const speech = i.about ? text.replace(/(?:なの!*\?|なんだね)/g, 'なんですね') : text
+  // 「ハンターなの！？」 acknowledges the claimed role, never another one.
+  const claimed = i.about && m.claims.find((c) => about(c) === i.about)?.role
+  const speech = claimed
+    ? text.replace(new RegExp(hiragana(names[claimed]) + '(?:なの!*\\?|なんだね)', 'g'), '')
+    : text
   return selfClaim.test(text) || bareClaim.test(speech) || !!statedRole(compact)
 }
 const rules = {

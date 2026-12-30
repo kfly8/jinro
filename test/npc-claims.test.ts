@@ -222,6 +222,12 @@ it('takes a retraction, a guess or a question only for the sentence it belongs t
   expect(read('ゲンは黒', { previous: 'モカを占った？' })).toEqual([])
   expect(read('モカは人狼だよ。今夜はゲンを占う', { claim: 'seer' })).toEqual([])
   expect(read('モカは黒。ゲンはどう思う？', { claim: 'seer' })).toEqual(wolf)
+  expect(read('モカは黒。みんなどう思う？', { claim: 'seer' })).toEqual(wolf)
+  expect(read('占い師です。撤回します。実は騎士です')).toEqual([{ role: 'knight' }])
+  expect(read('人狼だった', { previous: 'モカが占ったよ' })).toEqual([])
+  expect(read('モカを占って！人狼だった')).toEqual([])
+  const asked = { topic: 'outcome', subject: '2' }
+  expect(read('違うよ', { claim: 'seer', asked, stale: true })).toEqual([])
 })
 it('decides what a line told when it was said', () => {
   const r = room()
@@ -401,7 +407,8 @@ it('accepts acknowledgements without accepting a new claim, doubt or hint', () =
   say(r, 'ハンターです')
   const m = view(r)
   const i = followup(m, discussion(m), false, zero)!
-  for (const start of ['ハンターなの！？', '占い師なんだね。']) {
+  expect(rejection('占い師なんだね。まめさん、人狼をやっつけて', m, i)).toBeTruthy()
+  for (const start of ['ハンターなの！？', 'ハンターなんだね。']) {
     const say = start + 'まめさん、人狼をやっつけて'
     expect(check(JSON.stringify({ say, suspect: 'まめ' }), m, i)).toEqual({ say, hint: undefined })
   }
