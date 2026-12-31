@@ -32,7 +32,7 @@ function instruction(i: Intent) {
         (i.candidate ? i.candidate + 'さんを候補にして根拠を言う' : '根拠があれば言ってかばう')
       )
     case 'ask':
-      return (i.name ? i.name + 'さん' : 'みんな') + 'に「' + i.question + '」と聞く'
+      return (i.name ? i.name + 'さん' : 'みんな') + 'に「' + (i.spoken ?? i.question) + '」と聞く'
     case 'reply':
       return (
         i.name +

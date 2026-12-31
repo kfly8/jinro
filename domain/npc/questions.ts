@@ -3,6 +3,7 @@ import { chooseWords, fill } from './wording'
 import { prompts } from './claim-phrases'
 import type { Mind, Participant } from './mind'
 import { waitingFor, type discussion } from './conversation'
+import { personas } from './personas'
 
 export type Topic =
   | keyof typeof prompts
@@ -140,6 +141,8 @@ function roomQuestions({ m, v, chat, asked, seers }: Context, offer: Offer) {
   if (chat.lines.length >= 3) offer('', 'quiet', '', 2)
   offer('', 'wolf', '', 1)
 }
+// Stands in for the asker's own name, which could also be a part of another name.
+const SELF = '\u0000'
 export function question(m: Mind, chat: Chat, random: Random = () => 0) {
   const context = prepare(m, chat)
   const { asked, counts, byId } = context
@@ -156,9 +159,21 @@ export function question(m: Mind, chat: Chat, random: Random = () => 0) {
   const best = offers.sort((a, b) => b.score - a.score)[0]
   if (!best) return
   const { topic, key, id, subject, other, score } = best
-  const { text, wording } = chooseWords(m, 'ask/' + topic, questionLines[topic](subject, other), random)
+  const lines = questionLines[topic](subject, other)
+  const { text, wording } = chooseWords(m, 'ask/' + topic, lines, random)
+  const self = m.view.players.find((p) => p.id === m.view.you.id)!
+  const own = (name?: string) => (name === self.name ? SELF : name)
+  const spoken = questionLines[topic](own(subject)!, own(other))[lines.indexOf(text)]
   return {
     score,
-    intent: { kind: 'ask' as const, topic, key, name: byId(id)?.name ?? '', question: text, wording },
+    intent: {
+      kind: 'ask' as const,
+      topic,
+      key,
+      name: byId(id)?.name ?? '',
+      question: text,
+      spoken: spoken.includes(SELF) ? spoken.replace(SELF + 'さん', personas[self.avatar].first) : undefined,
+      wording,
+    },
   }
 }

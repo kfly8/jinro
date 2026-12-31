@@ -409,6 +409,12 @@ const concessions = [
   /(?:人狼|怪しい|あやしい)かも|に決めた|(?:追放|投票)(?:したい|しよう|すべき|していい|だ(?:$|[。!]))/,
   new RegExp('(?:' + firstPerson.source + ')[にへ](?:投票し|入れ)て(?!い|る|た|き)'),
 ]
+// 「モカさんこそあやしいかも」 is a doubt of the other, not a concession.
+function withoutMaybe(compact: string, candidate?: string) {
+  if (!candidate) return compact
+  const other = literal(normalize(candidate)) + '(?:さん|くん|ちゃん)?(?:のほう|の方)?(?:こそ|も|が|は)?、?'
+  return compact.replace(new RegExp(other + '(?:怪し|あやし)いかも', 'g'), '')
+}
 const roleOrResult = new RegExp('白|黒|' + roleWord)
 const aboutPlayer =
   /^(?:さん|くん|ちゃん)?(?:は|が|も|って)?[、,]?(?:(?:実は|本物の|きっと|たぶん|絶対|もちろん)[、,]?)*/
@@ -570,7 +576,8 @@ const rules = {
   missingReason,
   // Both count as a defence, so neither may side with the accusers.
   concession: ({ i, compact }) =>
-    (i.kind === 'defend' || i.kind === 'object') && concessions.some((pattern) => pattern.test(compact)),
+    (i.kind === 'defend' || i.kind === 'object') &&
+    concessions.some((pattern) => pattern.test(withoutMaybe(compact, i.candidate))),
   incompleteComeback: ({ i, compact }) =>
     i.kind === 'defend' && !!i.candidate && !turnsBack(compact, normalize(i.candidate)),
   unsupportedProtection,
@@ -618,6 +625,11 @@ const rules = {
       )
     )
   },
+  // Nobody speaks of oneself as 「ウタさん」.
+  ownName: ({ m, mentions }) =>
+    mentions.some(
+      ({ p, after }) => p.id === m.view.you.id && /^(?:さん|くん|君|ちゃん|さま|様|殿|どの)/.test(after),
+    ),
   // It sounds like ignoring the person.
   daydream: ({ text }) => /ぼ[ーお]+っとしてた/.test(text),
   borrowedReading: ({ m, i, compact, text }) =>
