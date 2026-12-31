@@ -483,6 +483,39 @@ footer button {
   padding: 6px 9px;
   font-size: 0.9rem;
 }
+.install {
+  border-top: 1px dashed var(--line);
+  padding-top: 14px;
+}
+.install > button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  line-height: 1.4;
+}
+.install img {
+  border-radius: 9px;
+}
+.install small {
+  font-weight: 400;
+}
+.install ol {
+  padding-left: 1.4em;
+}
+.install li + li {
+  margin-top: 0.6em;
+}
+.install .share {
+  display: inline-block;
+  width: 1.5em;
+  height: 1.5em;
+  vertical-align: -0.35em;
+  fill: none;
+  stroke: #0a6cd6;
+  stroke-width: 1.8;
+}
 #faces {
   width: min(400px, 94vw);
   padding: min(20px, 4vw);
