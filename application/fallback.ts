@@ -41,8 +41,9 @@ export function builtLines(i: Intent, self: Speaker) {
     fields.extra = (fields.candidate ? '候補は' + fields.candidate + '。' : '') + fields.why + '。'
   else fields.extra = ''
   const { built, voice } = personas[self.avatar]
-  const topic = fields.topic && voiced(fields.topic, voice)
-  const plain = fields.topic && voiced(fields.topic, {})
+  const slot = 'slot' in i ? i.slot : undefined
+  const topic = fields.topic && voiced(fields.topic, voice, slot)
+  const plain = fields.topic && voiced(fields.topic, {}, slot)
   return templates(i, built).map((line) => {
     // An ending used once per line may already be in the frame.
     const words: Record<string, string> = {

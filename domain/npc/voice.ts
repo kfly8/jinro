@@ -66,9 +66,11 @@ function sentence(text: string, voice: Voice) {
   }
   return text
 }
-export function voiced(text: string, voice: Voice) {
-  // A name such as 「あき！」 is no sentence.
-  const parts = text.split(/([。！？]+)(?![。！？]|さん)/)
+const SLOT = '\u0000'
+// The slot holds a name, which may contain anything, even 「だよ！」.
+export function voiced(text: string, voice: Voice, slot = ''): string {
+  if (slot) return voiced(text.replace(slot, SLOT), voice).replace(SLOT, () => slot)
+  const parts = text.split(/([。！？]+)/)
   const last = parts.findLastIndex((part, j) => j % 2 === 0 && part)
   return parts
     .map((part, j) => {

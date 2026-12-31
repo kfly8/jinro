@@ -28,8 +28,6 @@ it.each([
   ['ムギ', 'もう一度考えてみるね', 'もう一度考えてみるよ'],
   ['ムギ', 'どこでそう思ったの', 'どこでそう思ったの？'],
   ['ココ', '質問し合うのはどう', '質問し合うのはどうだろうか？'],
-  ['ココ', 'あきだよ！さんに入れたよ', 'あきだよ！さんに入れたのだ'],
-  ['ココ', 'まめ？！さんのどこでそう思ったの', 'まめ？！さんのどこでそう思ったのだ？'],
   ['ココ', '今夜はたのんだよ', '今夜はたのんだのだ'],
   ['ココ', 'どこから話そうか', 'どこから話そうか'],
   ['ココ', '守ってくれるの！ありがとう', '守ってくれるの！ありがとう'],
@@ -63,6 +61,15 @@ it('keeps the names and the words before an ending', () => {
       expect(say).not.toMatch(/undefined|[。！？]{2}/)
       if (voice.once) expect(say.split(voice.once).length).toBeLessThan(3)
     }
+  }
+})
+
+it('leaves a name with an ending or a mark in it alone', () => {
+  for (const name of ['あきだよ！', 'あきだよ！くん', 'まめ？！', '見よう。', '$&']) {
+    expect(voiced(name + 'さんに入れたよ', voice('ココ'), name)).toBe(name + 'さんに入れたのだ')
+    const i = { kind: 'reply', name: 'まめ', source: '', topic: name + 'さんに入れたよ', slot: name } as const
+    for (const say of builtLines(i, { name: 'ココ', avatar: npcNames.indexOf('ココ') }))
+      expect(say).toContain(name + 'さんに入れたのだ。')
   }
 })
 
