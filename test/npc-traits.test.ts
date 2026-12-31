@@ -10,7 +10,7 @@ import { builtLines } from '../application/fallback'
 import { prompt } from '../application/speech'
 import { nextOwed } from '../application/replies'
 import { preset, type Phase, type RoleId } from '../shared/protocol'
-import { drawTraits, disguise, hunchChance, rates, type Disguise } from '../domain/npc/traits'
+import { dealTraits, disguise, hunchChance, rates, type Disguise, type Traits } from '../domain/npc/traits'
 import { decide } from '../domain/npc/strategy'
 import { intent } from '../domain/npc/intent'
 import { listeners } from '../domain/npc/defence'
@@ -20,8 +20,8 @@ import { smalltalkReply } from '../domain/npc/smalltalk'
 
 const zero = () => 0
 const high = () => 0.999
-const active = drawTraits(zero)
-const quiet = drawTraits(high)
+const active = { outgoing: true, bold: true, wary: true, playful: true }
+const quiet = { outgoing: false, bold: false, wary: false, playful: false }
 const clock = { now: 1, random: zero }
 
 function start(random = zero, seats = 8) {
@@ -75,14 +75,42 @@ function speak(r: Session) {
   return job.i
 }
 
-it('draws four independent axes before consulting any role or avatar', () => {
-  const values = [0.499, 0.5, 0.5, 0.499]
-  expect(drawTraits(() => values.shift()!)).toEqual({
-    outgoing: true,
-    bold: false,
-    wary: false,
-    playful: true,
-  })
+const claims = (t: Traits) => `${t.outgoing} ${t.bold}`
+const minds = (t: Traits) => `${t.wary} ${t.playful}`
+
+it('never repeats a pair of traits before the other three are out', async () => {
+  await fc.assert(
+    fc.property(
+      fc.integer({ min: 0, max: 14 }),
+      fc.array(fc.nat(999), { minLength: 1, maxLength: 24 }),
+      (count, draws) => {
+        let n = 0
+        const dealt = dealTraits(count, () => draws[n++ % draws.length] / 1000)
+        expect(dealt).toHaveLength(count)
+        for (let i = 0; i < count; i += 4)
+          for (const pair of [claims, minds]) {
+            const deck = dealt.slice(i, i + 4).map(pair)
+            expect(new Set(deck).size).toBe(deck.length)
+          }
+      },
+    ),
+  )
+})
+
+it('keeps every trait an even chance for each player', () => {
+  // Every order of one deck, by way of the three numbers the shuffle takes.
+  const seen: Traits[][] = []
+  for (let n = 0; n < 24; n++) {
+    const draws = [((n % 4) + 0.5) / 4, ((Math.floor(n / 4) % 3) + 0.5) / 3, (Math.floor(n / 12) + 0.5) / 2]
+    let i = 0
+    seen.push(dealTraits(3, () => draws[i++ % 3]))
+  }
+  for (const player of [0, 1, 2])
+    for (const trait of ['outgoing', 'bold', 'wary', 'playful'] as const)
+      expect(seen.filter((dealt) => dealt[player][trait])).toHaveLength(12)
+})
+
+it('deals traits before consulting any role or avatar', () => {
   const r = start()
   const draw = () => {
     let n = 0
@@ -111,7 +139,8 @@ it('keeps traits across mornings and rerolls on rematch', () => {
   }
   for (const type of ['rematch', 'start'] as const)
     apply(r, { type: 'message', id: 'h', message: { type } }, { now: 1, random: high })
-  expect(Object.values(r.traits!)).toEqual(Array(7).fill(quiet))
+  expect(Object.values(r.traits!)).toEqual(dealTraits(7, high))
+  expect(r.traits).not.toEqual(first)
 })
 
 it('reveals only the short description at the end, even to ghosts and wolves', () => {

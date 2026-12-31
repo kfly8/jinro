@@ -1,4 +1,4 @@
-import type { Random } from '../random'
+import { shuffle, type Random } from '../random'
 import type { RoleCounts, RoleId } from '../game'
 
 export type Traits = {
@@ -9,7 +9,6 @@ export type Traits = {
 }
 
 export const rates = {
-  axis: 0.5,
   // `volunteer`: a real knight or hunter coming forward unasked, each day.
   // `opening`: a harmless first-day result, or every such result would come from a liar.
   outgoing: { counter: 0.72, opening: 0.45, clear: 0.75, wolf: 1, volunteer: 0.15 },
@@ -28,14 +27,29 @@ export const rates = {
   legacy: { falseWolf: 0.32, counter: 0.8, madman: 0.3, werewolf: 0.15, bluff: 0.22 },
 }
 
-export function drawTraits(random: Random): Traits {
-  const axis = () => random() < rates.axis
-  return {
-    outgoing: axis(),
-    bold: axis(),
-    wary: axis(),
-    playful: axis(),
-  }
+// Deals pairs from a deck of all four, so a pair comes back only after the other three are out. Each
+// player's own chance stays even, but a table of three can no longer be all of one kind.
+function dealPairs(count: number, random: Random) {
+  const pairs: [boolean, boolean][] = []
+  while (pairs.length < count)
+    pairs.push(
+      ...shuffle<[boolean, boolean]>(
+        [
+          [true, true],
+          [true, false],
+          [false, true],
+          [false, false],
+        ],
+        random,
+      ),
+    )
+  return pairs.slice(0, count)
+}
+
+export function dealTraits(count: number, random: Random): Traits[] {
+  const claims = dealPairs(count, random)
+  const minds = dealPairs(count, random)
+  return claims.map(([outgoing, bold], i) => ({ outgoing, bold, wary: minds[i][0], playful: minds[i][1] }))
 }
 
 export function manner(t: Traits, reveal = false) {

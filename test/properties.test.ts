@@ -1,4 +1,5 @@
 import { living, player } from '../domain/game'
+import { apply, type Session } from '../application/director'
 import { npcNames } from '../application/players'
 import * as fc from 'fast-check'
 import { expect, it } from 'vitest'
@@ -267,6 +268,23 @@ it('reads only werewolves as wolves and marks only missed human seer choices', a
           expect(r.wolf).toBe(player(s, r.id).role === 'werewolf')
           if (p.isNpc || p.role !== 'seer') expect(r).not.toHaveProperty('random')
         }
+    }),
+  )
+})
+
+it('starts no game where two AI players share a pair of traits while another pair is unused', async () => {
+  await fc.assert(
+    fc.property(table, ({ state, seed }) => {
+      const r: Session = { state, game: '', counts: {}, hints: {} }
+      apply(r, { type: 'message', id: 'p0', message: { type: 'start' } }, { now: 1000, random: rng(seed) })
+      const bots = r.state.players.filter((p) => p.isNpc)
+      expect(Object.keys(r.traits!).sort()).toEqual(bots.map((p) => p.id).sort())
+      const traits = Object.values(r.traits!)
+      for (const pairs of [
+        traits.map((t) => `${t.outgoing} ${t.bold}`),
+        traits.map((t) => `${t.wary} ${t.playful}`),
+      ])
+        expect(new Set(pairs).size).toBe(Math.min(4, bots.length))
     }),
   )
 })
