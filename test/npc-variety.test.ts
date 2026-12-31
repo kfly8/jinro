@@ -128,7 +128,8 @@ const good: [Intent, string][] = [
 ]
 it.each(good)('accepts a paraphrase of %j: %s', (i, say) => {
   const m = village()
-  if (i.kind === 'ask' && i.topic === 'why')
+  // The asker is the one named in the question.
+  if (i.kind === 'ask' && i.topic === 'why' && !say.includes('ゲンさん'))
     [m.view.players[0].name, m.view.players[7].name] = ['ゲン', 'ソラ']
   expect(rejection(say, m, i)).toBeUndefined()
   expect(check(JSON.stringify({ say }), m, i)?.say).toBe(say)

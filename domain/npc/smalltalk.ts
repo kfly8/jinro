@@ -1,4 +1,4 @@
-import { personas } from './personas'
+import { oneself } from './personas'
 import type { Random } from '../random'
 import type { PublicClaim } from '../game'
 import { about, compact, namedPlayers, rolePattern } from './claims'
@@ -210,7 +210,7 @@ export function smalltalkReply(m: Mind, owed: Owed, random: Random, claim?: Publ
   const index = words.slice(0, words.search(pattern)).match(/[@&]/g)?.length ?? 0
   const named = kind === 'ballot' ? players.find((p) => p.id === ownBallot(m)) : found[index]?.player
   const subject = text.includes('{}') ? named : undefined
-  const answer = subject?.id === self.id ? text.replace('{}さん', () => personas[self.avatar].first) : text
+  const answer = subject?.id === self.id ? text.replace('{}さん', () => oneself(self.avatar)) : text
   return {
     kind: 'reply',
     name: players.find((p) => p.id === owed.from)!.name,

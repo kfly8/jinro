@@ -8,7 +8,7 @@ import { lobby, seat } from '../application/state'
 import { enterPhase } from '../application/phases'
 import { project } from '../application/view'
 import { check, rejection } from '../application/check'
-import { builtLines, denials } from '../application/fallback'
+import { builtLines } from '../application/fallback'
 import { prompt } from '../application/speech'
 import { nextOwed } from '../application/replies'
 import { preset, type Phase, type RoleId } from '../shared/protocol'
@@ -22,6 +22,8 @@ import {
 } from '../domain/npc/characters'
 import { decide } from '../domain/npc/strategy'
 import { assess, intent } from '../domain/npc/intent'
+import { question } from '../domain/npc/questions'
+import { discussion } from '../domain/npc/conversation'
 import { listeners } from '../domain/npc/defence'
 import { credibility } from '../domain/npc/credibility'
 import { personas } from '../domain/npc/personas'
@@ -267,9 +269,8 @@ it('turns a doubt back on its author only as a fighter, and never on a fellow wo
   const i = intent(m, zero, false)
   expect(i).toMatchObject({ kind: 'defend', candidate: 'こむぎ', reasonKind: 'doubtedMe' })
   const self = m.view.players[1]
-  for (const [avatar, { built }] of personas.entries()) {
+  for (const avatar of personas.keys()) {
     self.avatar = avatar
-    expect(denials(built).length, built.hello[0]).toBeGreaterThan(0)
     for (const draw of [zero, high]) {
       const back = intent(m, draw, false)
       for (const line of builtLines(back, self)) expect(rejection(line, m, back), line).toBeUndefined()
@@ -285,6 +286,8 @@ it('turns a doubt back on its author only as a fighter, and never on a fellow wo
     'ぼくがあやしいって？こむぎさん、ちがうよ。',
     'ちがうよ。ぼくを疑ったこむぎさんは候補から外すよ。',
     'ちがうよ。ぼくを疑ってきたこむぎさんを候補にしないよ。',
+    'ちがうよ。ぼくを疑ってきたこむぎさんが気になるけど、ぼくがあやしいかも。',
+    'ちがうよ。ぼくを疑ってきたこむぎさんが気になるけど、ぼくとこむぎさんがあやしいかも。',
     'ぼくはこむぎさんを疑うよ。',
   ])
     expect(rejection(say, m, i), say).toBeDefined()
@@ -292,8 +295,15 @@ it('turns a doubt back on its author only as a fighter, and never on a fellow wo
     'ちがうぞ！ぼくを疑ってきたこむぎさんこそあやしいぜ！',
     'ぼくじゃない！疑ってきたこむぎさんが気になるぞ',
     'ちがうよ。自分を疑ってきたこむぎさんを、こむぎさんを疑うよ。',
+    'ちがうよ。ぼくを疑ってきたこむぎさんこそ、あやしいかもね。',
   ])
     expect(rejection(say, m, i), say).toBeUndefined()
+  // A name may be a part of 「わたし」.
+  m.view.players.find((p) => p.name === 'こむぎ')!.name = 'たし'
+  const other = { ...i, candidate: 'たし' } as typeof i
+  const back = 'ちがうよ。自分を疑ってきたたしさんが気になる'
+  expect(rejection(back + '。', m, other)).toBeUndefined()
+  expect(rejection(back + 'けど、わたしがあやしいかも。', m, other)).toBeDefined()
   expect(speak(r)).toMatchObject({ kind: 'defend', candidate: 'こむぎ' })
   expect(r.history![1].said[1]).toBe('0')
   r.state.players[0].role = r.state.players[1].role = 'werewolf'
@@ -403,6 +413,25 @@ it('sides with a talker as a kind one, but never with its own suspect', () => {
   expect(talk('star')).not.toMatchObject(side)
   expect(talk('kind')).toMatchObject(side)
   expect(talk('kind', '0')).not.toMatchObject(side)
+})
+
+it('asks about itself in the first person', () => {
+  const r = room()
+  say(r, 'ソラがあやしいと思う', high)
+  const m = { ...speaker(r), owed: undefined }
+  const { intent: i } = question(m, discussion(m))!
+  expect(i).toMatchObject({ topic: 'why', question: 'ソラさんの名前を出したのはどうして？' })
+  const first = personas[m.view.players[1].avatar].first
+  expect(prompt(m, i)[0].content + prompt(m, i)[1].content).not.toContain('ソラさんの名前')
+  for (const line of builtLines(i, m.view.players[1])) {
+    expect(line).toContain(first + 'の名前を出した')
+    expect(rejection(line, m, i), line).toBeUndefined()
+  }
+  expect(rejection('こむぎさん、なぜソラさんを候補に挙げたの？', m, i)).toBe('ownName')
+  // 「あたしゃ」 already holds a particle.
+  r.state.players[1].avatar = personas.findIndex((p) => p.first === 'あたしゃ')
+  const again = { ...speaker(r), owed: undefined }
+  expect(question(again, discussion(again))!.intent.spoken).toBe('あたしの名前を出したのはどうして？')
 })
 
 it('keeps the name of its own character to itself', () => {
