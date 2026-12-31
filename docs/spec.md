@@ -76,7 +76,7 @@ Phones may share a table. Only public events can make a sound, and the sender he
 
 Code chooses the move. For a conversational reply the model chooses how to respond.
 
-- At each deal, before planning any bluffs, deal each NPC one of the twelve characters in `domain/npc/characters.ts` from a shuffled deck, with a new deck only when one runs out, so no two NPCs in a room share one. Keep them in the session by player id, independent of role and face. Only the speaker’s own character reaches its prompt as 「性格」, by name and way of talking. Never describe the bluff plan or private role. Only at the end, show each NPC’s character and habit in the roster. A game dealt before the characters uses the nearest one.
+- At each deal, before planning any bluffs, deal each NPC one of the twelve characters in `domain/npc/characters.ts` from a shuffled deck, with a new deck only when one runs out, so no two NPCs in a room share one. Keep them in the session by player id, independent of role and face. Only the speaker’s own character reaches its prompt as 「性格」, by name and way of talking. Never describe the bluff plan or private role. Only at the end, show each NPC’s character and habit in the roster. A game dealt with the former traits uses the nearest one, and one with neither keeps its old behaviour and shows none. A line may not name the speaker’s own character.
 - A character sets the chances of coming forward and of bluffing, the trust in others and the pull of hunches. Keep the average of each over all characters, on which the balance of the game rests. A habit that players can notice goes with each:
 
   | Character    | Habit                                                                                                                        |

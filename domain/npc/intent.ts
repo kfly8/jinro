@@ -361,12 +361,16 @@ function doubt({ top, chat, previous }: Context): Intent | undefined {
   )
     return { kind: 'doubt', name: top.p.name, why: top.why }
 }
-// Being chatted with is enough for one who likes to side with people.
-function support({ ranked, accusedBy, m, v, chat }: Context): Intent | undefined {
-  const limit = m.character?.backs ? 0.3 : 0
+// One who likes to side with people needs no grounds, but never picks a suspect of its own.
+function maySupport({ m, top, previous }: Context, id: string, value: number) {
+  if (value < 0) return true
+  return !!m.character?.backs && value < 0.3 && ![m.hunch, top?.p.id, previous?.target].includes(id)
+}
+function support(context: Context): Intent | undefined {
+  const { ranked, accusedBy, m, v, chat } = context
   const ally = ranked.findLast(
     ({ p, value }) =>
-      value < limit &&
+      maySupport(context, p.id, value) &&
       !accusedBy.has(p.id) &&
       (m.claims.some((c) => c.from === p.id && c.day === v.day) ||
         chat.replies.some((r) => r.speaker.id === p.id && !r.askedBy)),

@@ -565,7 +565,7 @@ const rules = {
     if (i.kind !== 'defend' || !i.candidate) return false
     const about = compact.split(/(?<=[。!?♪])/).filter((s) => s.includes(normalize(i.candidate!)))
     return about.every((s) =>
-      /(?:疑|うたが)(?:った|ってる|ってた|ってきた|う)[んだのなねよか]*[。!?]*$/.test(s),
+      /(?:疑|うたが)(?:った|ってい?る|ってい?た|ってきた|う)[んだのなねよか]*[。!?]*$/.test(s),
     )
   },
   unsupportedProtection,
@@ -603,6 +603,8 @@ const rules = {
   doubtsClaim: ({ i, compact }) =>
     !!i.about &&
     /疑|うたが|怪し|あやし|どうして|なぜ|名乗った理由|(?:本当|ほんとう?)(?:なの|に.*[?？])/.test(compact),
+  // It stays a secret until the end.
+  ownCharacter: ({ m, say }) => !!m.character && say.includes(m.character.name),
   // It sounds like ignoring the person.
   daydream: ({ text }) => /ぼ[ーお]+っとしてた/.test(text),
   borrowedReading: ({ m, i, compact, text }) =>

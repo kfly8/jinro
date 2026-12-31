@@ -25,14 +25,14 @@ function leader(m: Mind, chat: ReturnType<typeof discussion>) {
   const people = [...chat.opinions].flatMap(([target, voices]) =>
     [...voices].flatMap(([from, o]) => (o.value > 0 ? [{ from, target, line: o.line, rank: 1 }] : [])),
   )
-  // The latest doubt of each AI player replaces its earlier ones.
-  const others = new Map(
-    (m.turns ?? []).flatMap(({ from, target, line, human }) =>
-      target && !human && chat.lines.some((e) => e.id === line)
-        ? [[from, { from, target, line, rank: 0 }] as const]
-        : [],
-    ),
-  )
+  // The latest doubt of each AI player replaces its earlier ones, and speaking up for the target ends it.
+  const others = new Map<string, (typeof people)[number]>()
+  for (const { from, target, line, human, kind, name } of m.turns ?? []) {
+    const defended = m.view.players.find((p) => p.name === name)?.id
+    if (kind === 'object' && others.get(from)?.target === defended) others.delete(from)
+    if (target && !human && chat.lines.some((e) => e.id === line))
+      others.set(from, { from, target, line, rank: 0 })
+  }
   const believed = (id: string) =>
     m.claims.some((c) => c.from === id && c.role !== 'villager' && credibility(m, c, true) >= 1)
   return [...people, ...others.values()]
@@ -237,12 +237,16 @@ const following: Rule = ({ m, leader }, { id }, add) => {
   if (m.view.you.role !== 'werewolf' && known(m, leader.from)) add(-weight, '人狼と知っている人の意見')
 }
 
-const corroboration: Rule = ({ m }, { id, name }, add, items) => {
+const corroboration: Rule = ({ m, leader }, { id, name }, add, items) => {
   if (publicReason(items)) {
     const doubters = new Map(
       m.turns
         ?.filter(
-          (t) => t.from !== m.view.you.id && t.name === name && (t.kind === 'doubt' || t.kind === 'conclude'),
+          (t) =>
+            t.from !== m.view.you.id &&
+            !(leader?.target === id && leader.from === t.from) &&
+            t.name === name &&
+            (t.kind === 'doubt' || t.kind === 'conclude'),
         )
         .map((t) => [t.from, t.line]),
     )

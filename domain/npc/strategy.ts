@@ -64,6 +64,10 @@ function reconsider(m: Mind, choices: Participant[], facts: Facts, random: Rando
   return best && total(facts.get(best.id)) >= 0.2 ? best.id : choices
 }
 
+// Doubting an accuser back must not cost the vote against a wolf the speaker has found.
+function knowsBetter(choices: Participant[], facts: Facts, target: string) {
+  return total(facts.get(target)) < 5 && choices.some((p) => total(facts.get(p.id)) >= 5)
+}
 function vote(m: Mind, candidates: Participant[], facts: Facts, random: Random) {
   const choices = afterObjection(m, candidates, facts)
   const last = stance(m)
@@ -73,6 +77,7 @@ function vote(m: Mind, candidates: Participant[], facts: Facts, random: Random) 
     !last?.target ||
     !choices.some((p) => p.id === last.target && p.role !== 'werewolf') ||
     persuaded ||
+    knowsBetter(choices, facts, last.target) ||
     changedMind(choices, facts, last)
   )
     return reconsider(m, choices, facts, random)

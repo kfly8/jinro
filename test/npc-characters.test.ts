@@ -276,7 +276,11 @@ it('turns a doubt back on its author only as a fighter, and never on a fellow wo
     }
   }
   expect(prompt(m, i)[1].content).toContain('こむぎさんを疑い返す')
-  for (const say of ['こむぎさん、私を疑ったんだね。', 'ちがうよ！こむぎさん、ぼくを疑ってるの？'])
+  for (const say of [
+    'こむぎさん、私を疑ったんだね。',
+    'ちがうよ！こむぎさん、ぼくを疑ってるの？',
+    'こむぎさんはぼくを疑っているんだね。',
+  ])
     expect(rejection(say, m, i), say).toBeDefined()
   for (const say of [
     'ちがうぞ！ぼくを疑ってきたこむぎさんこそあやしいぜ！',
@@ -331,6 +335,10 @@ it('follows the latest public doubt, however private its own knowledge', () => {
   expect(scores(facts())).toEqual(before)
   expect(total(facts().get('4'))).toBeLessThan(0.1)
   r.state.players[1].results = []
+  // Speaking up for the target takes the doubt back.
+  r.turns!.push({ line: 2, from: '3', kind: 'object', name: 'アオ' })
+  expect(doubt('4')).toEqual([])
+  r.turns!.pop()
   r.defences = [{ id: '4', line: 3, convinced: ['1'] }]
   r.state.log.push({
     id: 3,
@@ -353,6 +361,48 @@ it('does not turn on a person it knows to be innocent', () => {
   const i = intent(speaker(r), zero, false)
   expect(i.kind).toBe('defend')
   expect(i).not.toHaveProperty('candidate')
+})
+
+it('votes for the wolf it found rather than for the one it doubted back', () => {
+  const r = room('seer')
+  r.characters![1] = 'fighter'
+  r.state.players[1].results = [{ id: '6', day: 0, wolf: true }]
+  say(r, 'ソラがあやしいと思う', high)
+  expect(speak(r)).toMatchObject({ kind: 'defend', candidate: 'こむぎ' })
+  r.state.phase = 'vote'
+  for (const draw of [0, 0.3, 0.6, 0.9]) expect(decide(speaker(r), () => draw)).toBe('6')
+})
+
+it('sides with a talker as a kind one, but never with its own suspect', () => {
+  const r = room()
+  say(r, 'ハナがあやしいと思う', high)
+  // Somebody has already reacted to the line.
+  const line = r.state.log.at(-1)!.id + 1
+  r.state.log.push({
+    id: line,
+    kind: 'chat',
+    channel: 'public',
+    phase: 'day',
+    day: 1,
+    from: '3',
+    text: 'なるほど',
+  })
+  r.turns = [{ line, from: '3', kind: 'react', name: 'こむぎ' }]
+  const talk = (id: 'star' | 'kind', hunch?: string) => {
+    r.characters![1] = id
+    return intent({ ...speaker(r), owed: undefined, hunch }, high, false)
+  }
+  const side = { kind: 'support', name: 'こむぎ' }
+  expect(talk('star')).not.toMatchObject(side)
+  expect(talk('kind')).toMatchObject(side)
+  expect(talk('kind', '0')).not.toMatchObject(side)
+})
+
+it('keeps the name of its own character to itself', () => {
+  const m = speaker(room())
+  const i = { kind: 'greet' } as const
+  expect(rejection('目立ちたがりだから、先に話すね！', m, i)).toBe('ownCharacter')
+  expect(rejection('さあ、話そう！', m, i)).toBeUndefined()
 })
 
 it('asks before it doubts as a listener and doubts before it asks as a detective', () => {

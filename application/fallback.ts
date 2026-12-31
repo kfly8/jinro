@@ -49,6 +49,8 @@ export function builtLines(i: Intent, self: Speaker) {
   return templates(i, personas[self.avatar].built).map((line) => {
     const say = line.replace(/\{(\w+)\}/g, (_, key) => fields[key])
     if ([...say].length <= 60) return say
+    if (i.kind === 'defend' && i.candidate)
+      return 'ちがうよ。' + fields.candidate + 'が気になる。' + fields.why + '。'
     if (i.kind === 'ask') return fields.n + '、' + i.question
     if (i.kind === 'react') return fields.n + '、' + i.topic + '。'
     if (i.kind === 'object') return fields.n + 'はまだ。' + fields.extra
