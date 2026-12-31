@@ -15,7 +15,7 @@ it('explains the steps only on an iPhone or iPad, and nothing in the installed a
   expect(installWay(true, iphone, 5)).toBe('')
 })
 
-it('asks once per browser event and hides after the answer', async () => {
+it('hides once pressed and asks once per browser event', async () => {
   const window = new EventTarget()
   vi.stubGlobal('window', window)
   vi.stubGlobal('matchMedia', () => ({ matches: false }))
