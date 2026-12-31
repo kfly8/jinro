@@ -67,6 +67,7 @@ it('gives the iPhone app an opaque top edge that nothing fixed covers', () => {
   expect(app).toMatch(new RegExp(`body:after \\{\\s*top: ${height}px;`))
   expect(css.indexOf('mix-blend-mode: multiply')).toBeLessThan(start)
   expect(css.slice(start + app.length)).not.toMatch(/body:after/)
+  expect(readFileSync('pages.tsx', 'utf8')).toContain('className="sky-edge"')
 })
 
 function dispatch(fetch: typeof globalThis.fetch, mode = 'navigate', path = '/r?room=1') {
