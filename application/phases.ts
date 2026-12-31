@@ -1,4 +1,4 @@
-import { drawTraits, disguise, hunchChance } from '../domain/npc/traits'
+import { dealTraits, disguise, hunchChance } from '../domain/npc/traits'
 import { reasonWords } from '../domain/npc/reasons'
 import { living } from '../domain/game'
 import { mind, type Session } from './session'
@@ -13,7 +13,8 @@ import type { State } from './state'
 function resetGame(r: Session, c: Clock) {
   const s = r.state
   const bots = s.players.filter((p) => p.isNpc)
-  r.traits = Object.fromEntries(bots.map((p) => [p.id, drawTraits(c.random)]))
+  const traits = dealTraits(bots.length, c.random)
+  r.traits = Object.fromEntries(bots.map((p, i) => [p.id, traits[i]]))
   r.disguises = {}
   for (const p of bots) {
     const role = disguise(r.traits[p.id], p.role, s.settings.roles, c.random)
