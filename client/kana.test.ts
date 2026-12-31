@@ -1,0 +1,99 @@
+import { expect, it } from 'vitest'
+import * as fc from 'fast-check'
+import { attack, candidates, columns, rowOf, sentences } from './kana'
+import { CHAT_MAX } from '../shared/protocol'
+import { roles } from '../components/roles'
+
+const living = ['ルゥ', 'ツキ', 'ミナ', 'ナギ']
+const taps = (rows: string) => [...rows].map((row) => ({ row }))
+const reading = (s: string) => [...s].map((c) => ({ row: rowOf[c] }))
+
+it.each([
+  ['らあや', 'ルゥがあやしい'],
+  ['たかさ', 'ツキを信じる'],
+  ['まなた', 'ミナはどう思う？'],
+  ['たかあは', 'ツキの占いは本当？'],
+])('expands %s to %s', (keys, line) => {
+  expect(candidates(taps(keys), { living })[0]).toBe(line)
+})
+
+it.each(['健太', 'Emma', '⭐️', 'N:*', 'ルゥ'])('continues after %s', (name) => {
+  const context = { living: [name], draft: 'ねえ、' + name }
+  expect(candidates([], { living: [name] })).toEqual([name, 'わたし', 'みんな'])
+  expect(candidates([], context)).toContain('が')
+  expect(candidates(taps('あや'), context)[0]).toBe('があやしい')
+  expect(candidates(taps('さ'), context)[0]).toBe('を信じる')
+})
+
+it('keeps dead players as words and limits attack to wolves', () => {
+  const ctx = { living: ['ルゥ'], dead: ['ツキ'] }
+  expect(candidates([], ctx)).toEqual(['ルゥ', 'ツキ', 'わたし', 'みんな'])
+  expect(candidates(taps('たか'), ctx)).toContain('ツキ')
+  expect(candidates(taps('たかさ'), ctx)).not.toContain('ツキを信じる')
+  const keys = reading('るぅをおそう')
+  expect(candidates(keys, ctx)).not.toContain('ルゥをおそう')
+  expect(candidates(keys, { ...ctx, wolves: true })).toContain('ルゥをおそう')
+  expect(candidates(reading('おそう'), { ...ctx, draft: 'ルゥ' })).not.toContain('をおそう')
+})
+
+it('uses the village role names', () => {
+  for (const [name, kana] of Object.values(roles)) {
+    expect(candidates(reading(kana || 'はんたー'), { living })).toContain(name)
+  }
+})
+it('keeps exact input and only offers whole words that fit', () => {
+  const keys = [
+    { row: 'は', kana: 'ぱ' },
+    { row: 'や', kana: 'ゅ' },
+  ]
+  expect(candidates(keys, { living })[0]).toBe('ぱゅ')
+  expect(candidates(keys, { living })).toContain('パュ')
+  expect(candidates(keys, { living, draft: 'あ'.repeat(CHAT_MAX - 1) })).toEqual([])
+  expect(candidates([], { living, draft: 'あ'.repeat(CHAT_MAX) })).toEqual([])
+})
+it('finds every sentence by its full reading for any kana name', async () => {
+  const kana = fc.constantFrom(...Object.keys(rowOf).filter((c) => !/[、。？！]/.test(c)))
+  await fc.assert(
+    fc.property(fc.array(kana, { minLength: 1, maxLength: 10 }), (chars) => {
+      const name = chars.join('')
+      for (const template of [...sentences, attack]) {
+        const parts = template
+          .replace('N', name)
+          .replaceAll('*', '')
+          .split(' ')
+          .map((w) => w.split(':'))
+        const line = parts.map(([word]) => word).join('')
+        const keys = reading(
+          parts
+            .map(([word, k]) => k ?? word)
+            .join('')
+            .replace('？', ''),
+        )
+        expect(candidates(keys, { living: [name], wolves: template === attack })).toContain(line)
+      }
+    }),
+  )
+})
+
+it('handles arbitrary sequences of taps and exact keys', async () => {
+  const key = fc
+    .constantFrom(...Object.keys(rowOf))
+    .chain((kana) => fc.constantFrom({ row: rowOf[kana] }, { row: rowOf[kana], kana }))
+  await fc.assert(
+    fc.property(fc.array(key, { maxLength: 30 }), (keys) => {
+      expect(candidates(keys, { living })).toBeInstanceOf(Array)
+    }),
+  )
+})
+
+it('never inserts a name from recent lines unless supplied as a player', async () => {
+  const rows = fc.array(fc.constantFrom(...Object.keys(columns)), { maxLength: 30 })
+  await fc.assert(
+    fc.property(rows, fc.subarray(living), (keys, names) => {
+      const options = candidates(taps(keys.join('')), { living: names, recent: living })
+      for (const name of living.filter((n) => !names.includes(n))) {
+        expect(options.some((o) => o.includes(name))).toBe(false)
+      }
+    }),
+  )
+})

@@ -3,7 +3,7 @@ import { createSignal, createMemo, createEffect, onMount } from '@barefootjs/cli
 import type { RoomView, ClientMessage, Phase, RoleId } from '../shared/protocol'
 import { ROLE_IDS } from '../shared/protocol'
 import { connect } from '../client/connection'
-import { storedSeat } from '../client/storage'
+import { kanaChoice, storedSeat } from '../client/storage'
 import { watchKeyboard } from '../client/viewport'
 import { fixture, phases } from '@/components/fixtures'
 import { focused, stage } from '@/components/presentation'
@@ -27,6 +27,7 @@ import { Roster } from './roster'
 
 export function Village({ preview }: { preview: boolean }) {
   const [view, setView] = createSignal<RoomView | null>(null)
+  const [kana, setKana] = createSignal(false)
   const [offline, setOffline] = createSignal(false)
   const [members, setMembers] = createSignal(false)
   const rosterMode = createMemo(() => {
@@ -51,6 +52,7 @@ export function Village({ preview }: { preview: boolean }) {
   const send = (m: ClientMessage) => dispatch(m)
   onMount(() => {
     watchKeyboard()
+    setKana(kanaChoice())
     if (preview) {
       const q = new URLSearchParams(location.search)
       if (q.has('promise')) syncPromise = promiseDialog()
@@ -215,7 +217,7 @@ export function Village({ preview }: { preview: boolean }) {
           <Choices view={view()} send={send} previewPick={sample() === 'chosen'} />
           <Verdict view={view()} />
           <ChatLog view={view()} />
-          <Composer view={focused(view()) && !view()?.you.alive ? null : view()} send={send} />
+          <Composer kana={kana()} view={focused(view()) && !view()?.you.alive ? null : view()} send={send} />
           <ClaimDialog view={view()} send={send} />
           <Actions view={view()} send={send} />
         </div>
@@ -231,6 +233,9 @@ export function Village({ preview }: { preview: boolean }) {
             <h2>メニュー</h2>
             <button>閉じる</button>
           </form>
+          <button aria-pressed={kana()} onClick={() => setKana(kanaChoice(!kana()))}>
+            お試しキーボード<span>{kana() ? '入' : '切'}</span>
+          </button>
           <button
             onClick={() => {
               closeDialog('menu')

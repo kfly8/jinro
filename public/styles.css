@@ -1800,7 +1800,7 @@ body:not([data-light='night']) .game .howl {
 }
 /* While the keyboard is up, the talk gets every line it can. */
 body.typing[data-phase='day'] #book.game {
-  height: var(--visible);
+  height: var(--visible, 100dvh);
 }
 body.typing[data-phase='day'] .game .shell {
   padding-block: 0 6px;
@@ -2116,4 +2116,155 @@ body.typing[data-phase='day'] .message > div > div {
   .game .brand {
     display: none;
   }
+}
+
+#menu button[aria-pressed] span {
+  margin-left: 8px;
+}
+#kana-field {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  font-weight: 400;
+  line-height: 1.5;
+  max-height: 98px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  padding: 8px 10px;
+}
+/* A tap on a phone leaves the hover colour behind. */
+#kana-field:hover {
+  background: #fffaf0;
+}
+#kana-field[aria-expanded='true'] {
+  border: 2px solid #1261bd;
+}
+#kana-field u {
+  text-decoration: underline 2px #1261bd;
+  text-underline-offset: 4px;
+}
+#kana-field em {
+  font-style: normal;
+  color: var(--soft);
+}
+#kana-field i {
+  border-left: 2px solid #1261bd;
+}
+#kana-pad {
+  position: relative;
+  background: var(--line);
+  margin-top: 6px;
+  padding: 6px 6px calc(8px + env(safe-area-inset-bottom));
+  border-radius: 12px;
+}
+.kana-options,
+#kana-list {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 48px;
+}
+.kana-options button {
+  flex: none;
+  padding: 0 8px;
+}
+#kana-list {
+  flex: 1;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-inline: 3px;
+}
+#kana-list button {
+  padding: 0 13px;
+  border-radius: 22px;
+  white-space: nowrap;
+  max-width: none;
+  transition: none;
+}
+#kana-list p {
+  font-size: 14px;
+  line-height: 1.35;
+  min-width: 15em;
+  margin: 0;
+}
+.kana-swap svg {
+  display: block;
+  width: 26px;
+}
+.kana-keys {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 4px;
+  touch-action: none;
+}
+.kana-keys button {
+  height: 54px;
+  padding: 0;
+  font-size: 20px;
+  border: 0;
+  border-radius: 9px;
+  box-shadow: 0 2px 0 #b9ab88;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.kana-popup {
+  position: absolute;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(5, min(42px, 10dvh));
+  gap: 3px;
+  padding: 6px;
+  background: var(--ink);
+  border-radius: 14px;
+  z-index: 3;
+  pointer-events: none;
+}
+.kana-popup span {
+  width: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--paper);
+  font-size: 20px;
+  font-weight: 700;
+}
+.kana-popup span:empty {
+  visibility: hidden;
+}
+#kana-pad .on {
+  background: var(--gold);
+  box-shadow: none;
+}
+#kana-pad button:focus-visible {
+  outline: 3px solid #1261bd;
+  outline-offset: -3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .composer button:active {
+    transform: none;
+  }
+}
+
+body.kana-open:not([data-phase='day']) .game .play {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  padding: calc(12px + env(safe-area-inset-top)) 12px 12px;
+  gap: 8px;
+}
+body.kana-open:not([data-phase='day']) .play > :not(.talk, .composer, dialog),
+body.kana-open .look-back {
+  display: none;
+}
+body.kana-open .game .log {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+body.kana-open .composer {
+  flex: none;
+  margin-top: auto;
 }

@@ -37,6 +37,14 @@ function field(): Screen['field'] {
   return active?.matches('input, textarea, select') ? 'other' : 'none'
 }
 
+const keyboards = { kana: false, system: false }
+
+export function setTyping(source: keyof typeof keyboards, open: boolean) {
+  keyboards[source] = open
+  document.body.classList.toggle('typing', keyboards.kana || keyboards.system)
+  document.body.classList.toggle('kana-open', keyboards.kana)
+}
+
 /** Keeps `--keyboard`, `--visible` and `body.typing` in step with the on-screen keyboard. */
 export function watchKeyboard() {
   const viewport = window.visualViewport
@@ -55,7 +63,7 @@ export function watchKeyboard() {
     const below = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)
     root.style.setProperty('--keyboard', below + 'px')
     root.style.setProperty('--visible', viewport.height + 'px')
-    document.body.classList.toggle('typing', typing)
+    setTyping('system', typing)
     // iOS pans the page to the field before the page has made room for the keyboard.
     if (typing && document.body.dataset.phase === 'day' && window.scrollY) window.scrollTo(0, 0)
   }
