@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest'
-import { keyboardWatch, type Screen } from './viewport'
+import { expect, it, vi } from 'vitest'
+import { keyboardWatch, setTyping, type Screen } from './viewport'
 
 const phone: Screen = { width: 402, visible: 874, page: 874, touch: true, scale: 1, field: 'none' }
 
@@ -39,4 +39,25 @@ it.each<[string, Partial<Screen>]>([
   const covered = keyboardWatch()
   covered(phone)
   expect(covered({ ...phone, field: 'draft', ...change })).toBe(false)
+})
+
+it('stays compact until both keyboards have closed', () => {
+  const toggle = vi.fn()
+  vi.stubGlobal('document', { body: { classList: { toggle } } })
+  try {
+    setTyping('kana', true)
+    setTyping('system', false)
+    setTyping('system', true)
+    setTyping('kana', false)
+    setTyping('system', false)
+    expect(toggle.mock.calls.filter(([name]) => name === 'typing').map(([, on]) => on)).toEqual([
+      true,
+      true,
+      true,
+      true,
+      false,
+    ])
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

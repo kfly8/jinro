@@ -144,15 +144,23 @@ export function roomPromise(roomId?: string) {
   }
 }
 
-export function soundChoice(value?: boolean) {
+function preference(key: string, value?: boolean) {
   try {
     if (value === undefined) {
-      const saved = localStorage.getItem('jinro-sound')
+      const saved = localStorage.getItem(key)
       return saved === 'on' ? true : saved === 'off' ? false : undefined
     }
-    localStorage.setItem('jinro-sound', value ? 'on' : 'off')
+    localStorage.setItem(key, value ? 'on' : 'off')
   } catch {
     // The toolbar keeps the choice for this page.
   }
   return value
+}
+
+export function soundChoice(value?: boolean) {
+  return preference('jinro-sound', value)
+}
+
+export function kanaChoice(value?: boolean) {
+  return preference('jinro-kana', value) ?? false
 }
