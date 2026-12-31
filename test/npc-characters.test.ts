@@ -283,6 +283,8 @@ it('turns a doubt back on its author only as a fighter, and never on a fellow wo
     '私を疑ったこむぎさんを信じるよ。',
     'ちがうよ。ぼくはこむぎさんに疑われて悲しいよ。',
     'ぼくがあやしいって？こむぎさん、ちがうよ。',
+    'ちがうよ。ぼくを疑ったこむぎさんは候補から外すよ。',
+    'ぼくはこむぎさんを疑うよ。',
   ])
     expect(rejection(say, m, i), say).toBeDefined()
   for (const say of [
@@ -411,6 +413,8 @@ it('keeps the name of its own character to itself', () => {
     m.character = c
     expect(rejection('じつは' + c.kana + 'だよ！', m, i)).toBe('ownCharacter')
   }
+  m.character = characters.fighter
+  expect(rejection('ぼくは負けず嫌いだよ！', m, i)).toBe('ownCharacter')
   m.character = characters.detective
   for (const say of ['ぼくはめいたんていだよ！', 'ぼくは名 探偵だよ！'])
     expect(rejection(say, m, i)).toBe('ownCharacter')

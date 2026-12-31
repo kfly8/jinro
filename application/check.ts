@@ -611,7 +611,10 @@ const rules = {
   // It stays a secret until the end.
   ownCharacter: ({ m, text }) => {
     const { character } = m
-    return !!character && [character.name, character.kana].some((n) => text.includes(hiragana(n)))
+    return (
+      !!character &&
+      [character.name, character.kana].some((n) => text.replace('嫌い', 'ぎらい').includes(hiragana(n)))
+    )
   },
   // It sounds like ignoring the person.
   daydream: ({ text }) => /ぼ[ーお]+っとしてた/.test(text),
