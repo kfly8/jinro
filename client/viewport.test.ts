@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { keyboardWatch, type Screen } from './viewport'
 
-const phone: Screen = { visible: 874, page: 874, touch: true, scale: 1, field: 'none' }
+const phone: Screen = { width: 402, visible: 874, page: 874, touch: true, scale: 1, field: 'none' }
 
 it('sees the keyboard on an iPhone, where the page keeps its height', () => {
   const covered = keyboardWatch()
@@ -19,13 +19,15 @@ it('sees the keyboard on Android, where the page shrinks with it', () => {
   expect(covered({ ...phone, field: 'draft' })).toBe(false)
 })
 
-it('takes the new height after the phone is turned', () => {
+it('takes the new height when the phone is turned while typing', () => {
   const covered = keyboardWatch()
   covered(phone)
-  covered({ ...phone, visible: 402, page: 402 })
-  expect(covered({ ...phone, visible: 402, page: 402, field: 'draft' })).toBe(false)
-  expect(covered({ ...phone, visible: 180, page: 402, field: 'draft' })).toBe(true)
-  expect(covered({ ...phone, visible: 471, field: 'draft' })).toBe(true)
+  expect(covered({ ...phone, field: 'draft', visible: 471 })).toBe(true)
+  const wide: Screen = { ...phone, field: 'draft', width: 874, page: 402 }
+  expect(covered({ ...wide, visible: 180 })).toBe(true)
+  expect(covered({ ...wide, visible: 402 })).toBe(false)
+  expect(covered({ ...phone, field: 'draft', visible: 471 })).toBe(true)
+  expect(covered({ ...phone, field: 'draft' })).toBe(false)
 })
 
 it.each<[string, Partial<Screen>]>([

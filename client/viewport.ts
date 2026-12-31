@@ -2,6 +2,7 @@
 const KEYBOARD_MIN = 120
 
 export interface Screen {
+  width: number
   /** Height the player can see now. */
   visible: number
   /** Height of the page when nothing covers it. */
@@ -20,9 +21,12 @@ export interface Screen {
  */
 export function keyboardWatch() {
   let full = 0
-  return ({ visible, page, touch, scale, field }: Screen): boolean => {
+  let turned = 0
+  return ({ width, visible, page, touch, scale, field }: Screen): boolean => {
     const height = visible * scale
-    if (field === 'none') full = height
+    // A turned phone has another height, and only the page can tell it while the keyboard is up.
+    if (field === 'none' || width !== turned) full = height
+    turned = width
     return touch && field === 'draft' && scale < 1.05 && Math.max(full, page) - height > KEYBOARD_MIN
   }
 }
@@ -41,6 +45,7 @@ export function watchKeyboard() {
   const adjust = () => {
     const root = document.documentElement
     const typing = covered({
+      width: root.clientWidth,
       visible: viewport.height,
       page: root.clientHeight,
       touch: window.matchMedia('(pointer: coarse)').matches,
