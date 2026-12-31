@@ -416,8 +416,9 @@ function withoutMaybe({ compact, mentions }: Line, candidate: string) {
     const maybe = after.match(
       /^(?:さん|くん|ちゃん)?(?:のほう|の方)?(?:こそ|も|が|は)?、?(?:怪し|あやし)いかも/,
     )?.[0]
-    // A name such as 「たし」 also ends 「わたし」.
-    const own = new RegExp('(?:' + firstPerson.source + ')$').test(compact.slice(0, end))
+    // 「ぼくとモカさん」 includes the speaker, and a name such as 「たし」 also ends 「わたし」.
+    const own =
+      new RegExp('(?:' + firstPerson.source + ')$').test(compact.slice(0, end)) || compact[start - 1] === 'と'
     if (maybe && p.name === candidate && !own) rest = rest.slice(0, start) + rest.slice(end + maybe.length)
   }
   return rest

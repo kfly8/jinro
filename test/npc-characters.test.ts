@@ -287,6 +287,7 @@ it('turns a doubt back on its author only as a fighter, and never on a fellow wo
     'ちがうよ。ぼくを疑ったこむぎさんは候補から外すよ。',
     'ちがうよ。ぼくを疑ってきたこむぎさんを候補にしないよ。',
     'ちがうよ。ぼくを疑ってきたこむぎさんが気になるけど、ぼくがあやしいかも。',
+    'ちがうよ。ぼくを疑ってきたこむぎさんが気になるけど、ぼくとこむぎさんがあやしいかも。',
     'ぼくはこむぎさんを疑うよ。',
   ])
     expect(rejection(say, m, i), say).toBeDefined()
