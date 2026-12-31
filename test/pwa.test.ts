@@ -56,6 +56,20 @@ it('uses the night sky at launch and the unanimated sky target for every light',
   expect(readFileSync('components/village.tsx', 'utf8')).toContain("getPropertyValue('--sky-target')")
 })
 
+// Checked on an iOS 26 simulator: a lower box, or the grain above it, brings back the haze.
+it('gives the iPhone app an opaque top edge that nothing fixed covers', () => {
+  const css = readFileSync('public/styles.css', 'utf8')
+  const start = css.indexOf('@supports (-webkit-touch-callout: none)')
+  const app = css.slice(start, css.indexOf('.scene :is(', start))
+  const height = Number(app.match(/\.sky-edge \{[^}]*position: fixed;[^}]*height: (\d+)px;/)![1])
+  expect(height).toBeGreaterThan(10)
+  expect(app).toContain('background-color: var(--sky-target)')
+  expect(app).toMatch(new RegExp(`body:after \\{\\s*top: ${height}px;`))
+  expect(css.indexOf('mix-blend-mode: multiply')).toBeLessThan(start)
+  expect(css.slice(start + app.length)).not.toMatch(/body:after/)
+  expect(readFileSync('pages.tsx', 'utf8')).toContain('className="sky-edge"')
+})
+
 function dispatch(fetch: typeof globalThis.fetch, mode = 'navigate', path = '/r?room=1') {
   const self = new EventTarget()
   runInNewContext(readFileSync('public/sw.js', 'utf8'), { self, fetch, Response, URL })

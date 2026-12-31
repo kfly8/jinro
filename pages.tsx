@@ -9,6 +9,7 @@ import { landscape, logo } from './components/landscape'
 export function pageBody(mode: 'home' | 'game' | 'preview') {
   return (
     <div id="book" className={mode === 'home' ? 'home' : 'game'}>
+      <div className="sky-edge" aria-hidden="true" />
       <div className="scene" aria-hidden="true">
         {raw(landscape)}
       </div>
