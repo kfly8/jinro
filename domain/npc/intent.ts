@@ -150,9 +150,10 @@ function opinionAnswer(context: Context, owed: Owed): Intent {
   const { name: candidate, why } = position(context)
   return { ...answer, candidate, why }
 }
-// Turning the doubt back replaces the evidence, so it wins nobody over by itself.
-function comeback({ m, others }: Context, from?: string): Intent | undefined {
-  const accuser = m.character?.fightsBack && others.find((p) => p.id === from)
+// Turning the doubt back leaves no room for evidence, so it counts as a bare denial. One that the
+// speaker knows to be innocent gets the ordinary answer.
+function comeback({ m, others, facts }: Context, from?: string): Intent | undefined {
+  const accuser = m.character?.fightsBack && others.find((p) => p.id === from && total(facts.get(p.id)) > -1)
   if (accuser) return { kind: 'defend', candidate: accuser.name, why: fact('doubtedMe').reason }
 }
 function denial(context: Context, from?: string): Intent {

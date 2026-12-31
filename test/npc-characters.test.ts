@@ -2,7 +2,7 @@ import * as fc from 'fast-check'
 import { expect, it } from 'vitest'
 import { apply, begin, complete, mind, type Session } from '../application/director'
 import { charactersOf } from '../application/session'
-import { evidence, total } from '../domain/npc/evidence'
+import { evidence, scores, total } from '../domain/npc/evidence'
 import { deadline } from '../application/room'
 import { lobby, seat } from '../application/state'
 import { enterPhase } from '../application/phases'
@@ -300,17 +300,74 @@ it('goes along with a person as a follower and against the crowd as a contrary o
   expect(total(evidence(speaker(kind)).get('2'))).toBe(0)
 })
 
-it('asks before it doubts as a listener', () => {
-  const r = room()
-  r.state.players[0].connected = false
-  r.state.day = 2
+it('follows the latest public doubt, however private its own knowledge', () => {
+  const r = room('seer')
+  r.characters![1] = 'follower'
+  const line = (id: number, from: string, target: string) => {
+    r.state.log.push({ id, kind: 'chat', channel: 'public', phase: 'day', day: 1, from, text: 'うーん' })
+    ;(r.turns ??= []).push({ line: id, from, kind: 'conclude', target, why: 'ただの勘' })
+  }
+  line(1, '3', '2')
+  line(2, '3', '4')
+  const facts = () => evidence(speaker(r))
+  const doubt = (id: string) =>
+    facts()
+      .get(id)!
+      .filter((x) => x.public && x.kind === 'doubter')
+  expect(doubt('2')).toEqual([])
+  expect(doubt('4')).toMatchObject([{ weight: 1.2, reason: 'ゲンさんも疑っている' }])
+  // A known wolf leads nobody, but the public side stays the same for every role.
+  const before = scores(facts())
+  r.state.players[1].results = [{ id: '3', day: 0, wolf: true }]
+  expect(doubt('4')).toHaveLength(1)
+  expect(scores(facts())).toEqual(before)
+  expect(total(facts().get('4'))).toBeLessThan(0.1)
   r.state.players[1].results = []
-  r.state.claims.push({ day: 2, from: '3', role: 'seer', result: { playerId: '2', isWolf: true }, line: 0 })
-  r.characters![1] = 'listener'
-  r.asked = []
-  const kinds = new Set<string>()
-  for (let n = 0; n < 10; n++) kinds.add(intent(speaker(r), () => n / 10, true).kind)
-  expect(kinds).toContain('ask')
+  r.defences = [{ id: '4', line: 3, convinced: ['1'] }]
+  r.state.log.push({
+    id: 3,
+    kind: 'chat',
+    channel: 'public',
+    phase: 'day',
+    day: 1,
+    from: '4',
+    text: 'ちがう',
+  })
+  expect(doubt('4')).toMatchObject([{ weight: 0.4 }])
+})
+
+it('does not turn on a person it knows to be innocent', () => {
+  const r = room('seer')
+  r.characters![1] = 'fighter'
+  r.state.players[1].results = [{ id: '0', day: 0, wolf: false }]
+  r.state.claims.push({ day: 1, from: '1', role: 'seer', result: { playerId: '0', isWolf: false } })
+  say(r, 'ソラがあやしいと思う', high)
+  const i = intent(speaker(r), zero, false)
+  expect(i.kind).toBe('defend')
+  expect(i).not.toHaveProperty('candidate')
+})
+
+it('asks before it doubts as a listener and doubts before it asks as a detective', () => {
+  const r = room()
+  r.state.day = 2
+  r.state.log.push({
+    id: 1,
+    kind: 'chat',
+    channel: 'public',
+    phase: 'day',
+    day: 2,
+    from: '2',
+    text: 'うーん',
+  })
+  r.state.claims.push({ day: 1, from: '3', role: 'seer', result: { playerId: '2', isWolf: true } })
+  const kind = (id: 'star' | 'listener' | 'detective') => {
+    r.characters![1] = id
+    return intent(speaker(r), high, false).kind
+  }
+  // A person who has not spoken is worth a question to anybody.
+  expect([kind('star'), kind('listener'), kind('detective')]).toEqual(['ask', 'ask', 'doubt'])
+  for (const p of r.state.players) p.isNpc = true
+  expect([kind('star'), kind('listener'), kind('detective')]).toEqual(['doubt', 'ask', 'doubt'])
 })
 
 it('gives games dealt before the characters the nearest one', () => {

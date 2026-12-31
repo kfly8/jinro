@@ -19,23 +19,28 @@ function tastes(m: Mind) {
   const weigh = m.character?.weigh
   return [ballots * (weigh?.ballots ?? 1), claims, talk * (weigh?.talk ?? 1)]
 }
-// Whom a follower goes along with: a believed reader, then a person, then whoever spoke first.
+// Whom a follower goes along with: a believed claimant, then a person, then whoever spoke first. Only
+// public facts choose, so that the choice tells nothing about the follower's own role.
 function leader(m: Mind, chat: ReturnType<typeof discussion>) {
   const people = [...chat.opinions].flatMap(([target, voices]) =>
     [...voices].flatMap(([from, o]) => (o.value > 0 ? [{ from, target, line: o.line, rank: 1 }] : [])),
   )
-  const others = (m.turns ?? []).flatMap(({ from, target, line, human }) =>
-    target && !human && chat.lines.some((e) => e.id === line) ? [{ from, target, line, rank: 0 }] : [],
+  // The latest doubt of each AI player replaces its earlier ones.
+  const others = new Map(
+    (m.turns ?? []).flatMap(({ from, target, line, human }) =>
+      target && !human && chat.lines.some((e) => e.id === line)
+        ? [[from, { from, target, line, rank: 0 }] as const]
+        : [],
+    ),
   )
   const believed = (id: string) =>
-    m.claims.some((c) => c.from === id && c.role !== 'villager' && credibility(m, c) >= 1)
-  return [...people, ...others]
-    .filter((x) => x.from !== m.view.you.id && x.target !== m.view.you.id && known(m, x.from) !== true)
+    m.claims.some((c) => c.from === id && c.role !== 'villager' && credibility(m, c, true) >= 1)
+  return [...people, ...others.values()]
+    .filter((x) => x.from !== m.view.you.id && x.target !== m.view.you.id)
     .filter((x) => chat.players.some((p) => p.id === x.from))
     .map((x) => ({ ...x, rank: believed(x.from) ? 2 : x.rank }))
     .sort((a, b) => b.rank - a.rank || a.line - b.line)[0]
 }
-
 function prepare(m: Mind, chat: ReturnType<typeof discussion>) {
   const v = m.view
   const alive = chat.players
@@ -207,7 +212,7 @@ const consistency: Rule = ({ m, history, missed, reliable, slips }, { id }, add)
       )
   }
 }
-const discussionClues: Rule = ({ m, taste, chat, majority, leader }, { id }, add) => {
+const discussionClues: Rule = ({ m, taste, chat, majority }, { id }, add) => {
   const voices = [...(chat.opinions.get(id)?.values() ?? [])]
   const bias = Math.max(
     -0.6,
@@ -223,9 +228,15 @@ const discussionClues: Rule = ({ m, taste, chat, majority, leader }, { id }, add
   // Going against the talk protects its target but gives nobody a reason to be doubted for being trusted.
   if (bias > 0 || taste[2] > 0)
     add(bias * taste[2], bias > 0 ? named(m, from, 'doubter', fact('discussion')) : fact('trust'))
-  if (leader?.target === id) add(1.2, named(m, leader.from, 'doubter', fact('discussion')))
   if (majority && !chat.spoken.has(id)) add(0.06, fact('silence'))
 }
+const following: Rule = ({ m, leader }, { id }, add) => {
+  if (leader?.target !== id) return
+  const weight = leader.line < (m.persuaded?.[id]?.line ?? 0) ? 0.4 : 1.2
+  add(weight, named(m, leader.from, 'doubter', fact('discussion')))
+  if (m.view.you.role !== 'werewolf' && known(m, leader.from)) add(-weight, '人狼と知っている人の意見')
+}
+
 const corroboration: Rule = ({ m }, { id, name }, add, items) => {
   if (publicReason(items)) {
     const doubters = new Map(
@@ -250,7 +261,16 @@ const privateKnowledge: Rule = ({ m }, { id }, add, items) => {
   if (result) add((result.wolf ? 10 : -10) - total(items), '自分の調べた結果')
   if (m.view.you.role === 'werewolf' && known(m, id)) add(-20 - total(items), '人狼の仲間')
 }
-const rules = [claim, readings, ballots, consistency, discussionClues, corroboration, privateKnowledge]
+const rules = [
+  claim,
+  readings,
+  ballots,
+  consistency,
+  discussionClues,
+  following,
+  corroboration,
+  privateKnowledge,
+]
 
 // Keep the public weights identical for every role. Private knowledge can
 // change the total but never remove or reorder the public explanations.
