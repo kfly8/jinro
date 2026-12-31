@@ -1,6 +1,6 @@
-import { rates, readiness } from './traits'
+import { rates } from './characters'
 import { about } from './claims'
-import { reasonOf, reasonWords } from './reasons'
+import { fact, reasonOf, reasonWords } from './reasons'
 import { followup, declare } from './followups'
 import { question } from './questions'
 import { personas } from './personas'
@@ -32,7 +32,7 @@ function overdue(m: Mind, result: Mind['results'][number]) {
   return m.view.you.role === 'seer' && result.wolf && result.day + 1 < m.view.day
 }
 function reading(m: Mind, self: Mind['view']['players'][number]) {
-  if (!m.traits) return legacyReading(m, self)
+  if (!m.character) return legacyReading(m, self)
   const last = m.results.at(-1)
   const { role, id } = self
   const { day } = m.view
@@ -41,10 +41,9 @@ function reading(m: Mind, self: Mind['view']['players'][number]) {
   const result = wolf ?? last
   const told = m.claims.filter((c) => c.from === id && c.result)
   if (told.some((c) => c.day === day || c.result?.playerId === result.id)) return
-  if (m.counter || self.claim || overdue(m, result)) return result
-  const chance = readiness(m.traits)
-  if ((m.reportDraw ?? 1) < (result.wolf ? chance.wolf : day === 1 ? chance.opening : chance.clear))
-    return result
+  if (result.wolf || m.counter || self.claim) return result
+  const { opening, clear } = m.character.claims
+  if ((m.reportDraw ?? 1) < (day === 1 ? opening : clear)) return result
 }
 
 function owesResult(day: number, claims: PublicClaim[], p: Pick<GamePlayer, 'id' | 'role' | 'results'>) {
@@ -151,13 +150,21 @@ function opinionAnswer(context: Context, owed: Owed): Intent {
   const { name: candidate, why } = position(context)
   return { ...answer, candidate, why }
 }
+// Turning the doubt back replaces the evidence, so it wins nobody over by itself.
+function comeback({ m, others }: Context, from?: string): Intent | undefined {
+  const accuser = m.character?.fightsBack && others.find((p) => p.id === from)
+  if (accuser) return { kind: 'defend', candidate: accuser.name, why: fact('doubtedMe').reason }
+}
+function denial(context: Context, from?: string): Intent {
+  const why = favourable(context.m, context.self.id)
+  return comeback(context, from) ?? (why ? { kind: 'defend', why } : { kind: 'defend' })
+}
 function respond(context: Context, owed: Owed): Intent {
   const { m, v, self, random } = context
   const claim = m.claims.find((c) => c.from === owed.from && c.line === owed.line)
   const accused = claim?.result?.playerId === self.id && claim.result.isWolf
   if (accused || opinion(owed.text, self.name, v.players) > 0) {
-    const why = favourable(m, self.id)
-    return why ? { kind: 'defend', why } : { kind: 'defend' }
+    return denial(context, owed.from)
   }
   const response = declaration(context, owed, claim)
   if (response) return response
@@ -188,21 +195,24 @@ function claimResponse(context: Context, owed: Owed, claim?: PublicClaim) {
   }
   return followup(m, chat, !!closing, random, owed.from)
 }
-function defend({ m, v, random, facts, chat }: Context): Intent | undefined {
+function defend(context: Context): Intent | undefined {
+  const { m, v, random, facts, chat } = context
   if (m.accuser) {
+    const back = comeback(context, m.accuser)
+    if (back) return back
     const speaker = v.players.find((p) => p.id === m.accuser && p.alive)
-    const why = publicReason(facts.get(m.accuser))
+    const clue = publicReason(facts.get(m.accuser))
     if (
       speaker &&
-      why &&
+      clue &&
       chat.spoken.has(speaker.id) &&
       random() < 0.5 &&
       m.claims.some((c) => c.from === m.accuser && c.result?.playerId === v.you.id && c.result.isWolf)
     )
-      return { kind: 'doubt', name: speaker.name, why }
-    const fact =
+      return { kind: 'doubt', name: speaker.name, why: clue }
+    const why =
       favourable(m, v.you.id) ?? (reasonOf(m.accuserWhy)?.kind === 'gut' ? '相手の理由はただの勘だった' : '')
-    return fact ? { kind: 'defend', why: fact } : { kind: 'defend' }
+    return why ? { kind: 'defend', why } : { kind: 'defend' }
   }
 }
 function report(context: Context): Intent | undefined {
@@ -243,9 +253,9 @@ function eligibleBluff({ m, v, self, chat }: Context) {
   const own = m.claims.filter((c) => c.from === self.id)
   if (own.some((c) => c.day === v.day || c.role !== role)) return
   const rival = rivals(m, self.id, role) > 0
-  if (!m.traits?.outgoing && v.day === 1 && !chat.lines.length) return
+  if (!m.character?.eager && v.day === 1 && !chat.lines.length) return
   if (self.role === 'villager') {
-    if (role !== 'knight' || rival || !m.traits?.bold || m.owed) return
+    if (role !== 'knight' || rival || !m.character || m.owed) return
   } else if (self.role !== 'werewolf' && self.role !== 'madman') return
   if (!own.length && !mayFollow(m, self.id, role)) return
   return { role, own }
@@ -264,8 +274,8 @@ function plannedBluff(context: Context): Intent | undefined {
 }
 // Otherwise the first knight or hunter to come forward would always be a liar.
 function volunteer({ m, self, role }: Context): Intent | undefined {
-  if ((role !== 'knight' && role !== 'hunter') || !m.traits || self.claim || m.owed) return
-  if (rivals(m, self.id, role) || (m.reportDraw ?? 1) >= readiness(m.traits).volunteer) return
+  if ((role !== 'knight' && role !== 'hunter') || !m.character || self.claim || m.owed) return
+  if (rivals(m, self.id, role) || (m.reportDraw ?? 1) >= m.character.claims.volunteer) return
   return { kind: 'declare', role, name: '', fellow: false }
 }
 function fakeMedium(m: Mind, own: PublicClaim[], random: Random): Intent | undefined {
@@ -283,7 +293,7 @@ function fakeMedium(m: Mind, own: PublicClaim[], random: Random): Intent | undef
 }
 function bluff(context: Context): Intent | undefined {
   const { second, v, m, self, role, random, others, chat } = context
-  if (m.traits) return volunteer(context) ?? plannedBluff(context)
+  if (m.character) return volunteer(context) ?? plannedBluff(context)
   // An accused seer reports after defending itself, so an accused bluffer must be able to as well.
   const mayBluff =
     !second || m.accuser || m.accusedToday || m.turns?.some((t) => t.from === self.id && t.kind === 'defend')
@@ -309,7 +319,7 @@ function fakeReading(m: Mind, others: Context['others'], random: Random): Intent
       name: pick(fresh, random).name,
       wolf:
         found.size < v.settings.roles.werewolf &&
-        random() < (m.traits ? rates.falseWolf : rates.legacy.falseWolf),
+        random() < (m.character ? rates.falseWolf : rates.legacy.falseWolf),
     }
   }
 }
@@ -350,10 +360,12 @@ function doubt({ top, chat, previous }: Context): Intent | undefined {
   )
     return { kind: 'doubt', name: top.p.name, why: top.why }
 }
+// Being chatted with is enough for one who likes to side with people.
 function support({ ranked, accusedBy, m, v, chat }: Context): Intent | undefined {
+  const limit = m.character?.backs ? 0.3 : 0
   const ally = ranked.findLast(
     ({ p, value }) =>
-      value < 0 &&
+      value < limit &&
       !accusedBy.has(p.id) &&
       (m.claims.some((c) => c.from === p.id && c.day === v.day) ||
         chat.replies.some((r) => r.speaker.id === p.id && !r.askedBy)),
@@ -361,18 +373,20 @@ function support({ ranked, accusedBy, m, v, chat }: Context): Intent | undefined
   if (ally && !m.turns?.some((t) => t.kind === 'support' && t.name === ally.p.name))
     return { kind: 'support', name: ally.p.name }
 }
-function pileOn({ m, v, chat }: Context, id: string) {
+function pileOn({ m, v, chat, self }: Context, id: string) {
   const voices = new Set(m.turns?.filter((t) => t.target === id).map((t) => t.from))
   for (const [from, o] of chat.opinions.get(id) ?? []) if (o.value > 0) voices.add(from)
   for (const c of m.claims)
     if (c.day === v.day && c.result?.playerId === id && c.result.isWolf) voices.add(c.from)
-  return voices.size >= 2
+  voices.delete(self.id)
+  return voices.size >= (m.character?.objects ? 1 : 2)
 }
 function objection(context: Context): Intent | undefined {
   const { m, self, chat, facts, top, random } = context
   const previous = m.turns?.filter((t) => t.kind === 'object') ?? []
   if (previous.length >= 2 || previous.some((t) => t.from === self.id)) return
   const publicScores = scores(facts)
+  const chance = m.character?.objects ?? personas[self.avatar].objectionChance ?? 0.14
   for (const p of chat.players) {
     if (
       p.id === self.id ||
@@ -383,7 +397,7 @@ function objection(context: Context): Intent | undefined {
     )
       continue
     if (previous.some((t) => t.name === p.name)) continue
-    if (!pileOn(context, p.id) || random() >= (personas[self.avatar].objectionChance ?? 0.14)) continue
+    if (!pileOn(context, p.id) || random() >= chance) continue
     if (top?.why) return { kind: 'object', name: p.name, candidate: top.p.name, why: top.why }
     return { kind: 'object', name: p.name, why: favourable(m, p.id) }
   }
@@ -394,9 +408,14 @@ function sameReason(previous: NonNullable<ReturnType<typeof stance>>, why: strin
   const next = reasonOf(why)
   return (previous.reasonKind ?? prior?.kind) === next?.kind && prior?.slot === next?.slot
 }
+function habitual(context: Context) {
+  const { character } = context.m
+  if (character?.backs) return support(context)
+  if (character?.points) return doubt(context)
+}
+const urgent = (m: Mind, score: number) => score > 4 || !!m.character?.asks
 function discuss(context: Context): Intent {
   const { chat, v, random, closing, previous, m } = context
-
   const response = followup(m, chat, !!closing, random) ?? objection(context)
   if (response) return response
   const candidate = position(context)
@@ -408,12 +427,17 @@ function discuss(context: Context): Intent {
 
   const reaction = react(context, !!repeat)
   if (reaction) return reaction
-  const ask = closing ? undefined : question(m, chat, random)
+  const opinion = closing ? doubt(context) : openTalk(context)
+  return opinion ?? { kind: 'conclude', ...candidate, ...(repeat && { confirm: true }) }
+}
+function openTalk(context: Context): Intent | undefined {
+  const { chat, v, random, m } = context
+  const habit = habitual(context)
+  if (habit) return habit
+  const ask = question(m, chat, random)
   if (!chat.lines.length && v.day === 1 && random() < 0.5) return { kind: 'greet' }
-  if (ask && ask.score > 4) return ask.intent
-
-  const opinion = doubt(context) ?? (closing ? undefined : support(context))
-  return opinion ?? ask?.intent ?? { kind: 'conclude', ...candidate, ...(repeat && { confirm: true }) }
+  if (ask && urgent(m, ask.score)) return ask.intent
+  return doubt(context) ?? support(context) ?? ask?.intent
 }
 
 function counterclaim({ m, random }: Context) {
@@ -428,7 +452,7 @@ function decideIntent(
   if (!m.view.day) return { kind: 'greet' }
   const context = { ...(assessment ?? assess(m)), random, second }
   // A night numbered d is announced on day d+1. Keep an unrelated reply queued.
-  if (m.traits && context.due && overdue(m, context.due)) return report(context)!
+  if (m.character && context.due && overdue(m, context.due)) return report(context)!
   if (m.owed) return respond(context, m.owed)
   const moves = second
     ? [answer, report, counterclaim, bluff, defend]

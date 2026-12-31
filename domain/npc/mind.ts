@@ -1,4 +1,4 @@
-import type { Traits, Disguise } from './traits'
+import type { Character, Disguise } from './characters'
 import type { ReasonKind } from './reasons'
 import type { ReactionKind } from './reactions'
 import type { Topic } from './questions'
@@ -34,7 +34,7 @@ export type Defence = { id: string; line: number; convinced: string[]; objection
 export type Told = { line: number; reports: string[]; topic?: Topic; about?: string; subject?: string }
 export type Owed = { line: number; from: string; text: string }
 export type Mind = {
-  traits?: Traits
+  character?: Character
   disguise?: Disguise
   reportDraw?: number
   counter?: string
@@ -93,7 +93,8 @@ export type Turn = Wording & {
 export type Intent = Wording &
   (
     | { kind: 'hello' | 'greet' }
-    | { kind: 'defend'; why?: string }
+    // With a candidate it turns the doubt back on the accuser.
+    | { kind: 'defend'; why?: string; candidate?: string }
     | { kind: 'object'; name: string; why?: string; candidate?: string }
     | { kind: 'support'; name: string }
     | { kind: 'answer'; name: string; source?: string; candidate?: string; why?: string }

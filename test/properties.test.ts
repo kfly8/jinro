@@ -272,19 +272,14 @@ it('reads only werewolves as wolves and marks only missed human seer choices', a
   )
 })
 
-it('starts no game where two AI players share a pair of traits while another pair is unused', async () => {
+it('starts no game where two AI players share a character', async () => {
   await fc.assert(
     fc.property(table, ({ state, seed }) => {
       const r: Session = { state, game: '', counts: {}, hints: {} }
       apply(r, { type: 'message', id: 'p0', message: { type: 'start' } }, { now: 1000, random: rng(seed) })
       const bots = r.state.players.filter((p) => p.isNpc)
-      expect(Object.keys(r.traits!).sort()).toEqual(bots.map((p) => p.id).sort())
-      const traits = Object.values(r.traits!)
-      for (const pairs of [
-        traits.map((t) => `${t.outgoing} ${t.bold}`),
-        traits.map((t) => `${t.wary} ${t.playful}`),
-      ])
-        expect(new Set(pairs).size).toBe(Math.min(4, bots.length))
+      expect(Object.keys(r.characters!).sort()).toEqual(bots.map((p) => p.id).sort())
+      expect(new Set(Object.values(r.characters!)).size).toBe(bots.length)
     }),
   )
 })

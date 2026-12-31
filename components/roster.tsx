@@ -41,7 +41,21 @@ export function Roster(props: Controls) {
                 <rt>{roles[p.shown][1]}</rt>
               </ruby>
             )}
-            {p.traits && <small className="traits">{p.traits}</small>}
+            {p.character && (
+              <small className="character">
+                <b>
+                  {p.character.kana ? (
+                    <ruby>
+                      {p.character.name}
+                      <rt>{p.character.kana}</rt>
+                    </ruby>
+                  ) : (
+                    p.character.name
+                  )}
+                </b>
+                {p.character.habit}
+              </small>
+            )}
             {p.claim && (
               <small>
                 名乗り　

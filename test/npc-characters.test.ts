@@ -1,6 +1,8 @@
 import * as fc from 'fast-check'
 import { expect, it } from 'vitest'
 import { apply, begin, complete, mind, type Session } from '../application/director'
+import { charactersOf } from '../application/session'
+import { evidence, total } from '../domain/npc/evidence'
 import { deadline } from '../application/room'
 import { lobby, seat } from '../application/state'
 import { enterPhase } from '../application/phases'
@@ -10,9 +12,16 @@ import { builtLines } from '../application/fallback'
 import { prompt } from '../application/speech'
 import { nextOwed } from '../application/replies'
 import { preset, type Phase, type RoleId } from '../shared/protocol'
-import { dealTraits, disguise, hunchChance, rates, type Disguise, type Traits } from '../domain/npc/traits'
+import {
+  characterIds,
+  characters,
+  dealCharacters,
+  disguise,
+  type Character,
+  type Disguise,
+} from '../domain/npc/characters'
 import { decide } from '../domain/npc/strategy'
-import { intent } from '../domain/npc/intent'
+import { assess, intent } from '../domain/npc/intent'
 import { listeners } from '../domain/npc/defence'
 import { credibility } from '../domain/npc/credibility'
 import { personas } from '../domain/npc/personas'
@@ -20,8 +29,6 @@ import { smalltalkReply } from '../domain/npc/smalltalk'
 
 const zero = () => 0
 const high = () => 0.999
-const active = { outgoing: true, bold: true, wary: true, playful: true }
-const quiet = { outgoing: false, bold: false, wary: false, playful: false }
 const clock = { now: 1, random: zero }
 
 function start(random = zero, seats = 8) {
@@ -53,7 +60,7 @@ function room(role: RoleId = 'villager', plan?: Disguise) {
     game: 'test',
     hints: {},
     counts: {},
-    traits: { 1: active },
+    characters: { 1: 'star' },
     reportDraws: { 1: 0.5 },
     disguises: plan ? { 1: plan } : {},
   }
@@ -75,72 +82,70 @@ function speak(r: Session) {
   return job.i
 }
 
-const claims = (t: Traits) => `${t.outgoing} ${t.bold}`
-const minds = (t: Traits) => `${t.wary} ${t.playful}`
-
-it('never repeats a pair of traits before the other three are out', async () => {
+it('repeats no character before all of them are out', async () => {
   await fc.assert(
     fc.property(
-      fc.integer({ min: 0, max: 14 }),
+      fc.integer({ min: 0, max: 26 }),
       fc.array(fc.nat(999), { minLength: 1, maxLength: 24 }),
       (count, draws) => {
         let n = 0
-        const dealt = dealTraits(count, () => draws[n++ % draws.length] / 1000)
+        const dealt = dealCharacters(count, () => draws[n++ % draws.length] / 1000)
         expect(dealt).toHaveLength(count)
-        for (let i = 0; i < count; i += 4)
-          for (const pair of [claims, minds]) {
-            const deck = dealt.slice(i, i + 4).map(pair)
-            expect(new Set(deck).size).toBe(deck.length)
-          }
+        for (let i = 0; i < count; i += characterIds.length) {
+          const deck = dealt.slice(i, i + characterIds.length)
+          expect(new Set(deck).size).toBe(deck.length)
+        }
       },
     ),
   )
 })
 
-it('keeps every trait an even chance for each player', () => {
-  // Every order of one deck, by way of the three numbers the shuffle takes.
-  const seen: Traits[][] = []
-  for (let n = 0; n < 24; n++) {
-    const draws = [((n % 4) + 0.5) / 4, ((Math.floor(n / 4) % 3) + 0.5) / 3, (Math.floor(n / 12) + 0.5) / 2]
-    let i = 0
-    seen.push(dealTraits(3, () => draws[i++ % 3]))
-  }
-  for (const player of [0, 1, 2])
-    for (const trait of ['outgoing', 'bold', 'wary', 'playful'] as const)
-      expect(seen.filter((dealt) => dealt[player][trait])).toHaveLength(12)
+it('keeps the table average that the game was balanced with', () => {
+  const all: Character[] = Object.values(characters)
+  const mean = (value: (c: Character) => number) => all.reduce((sum, c) => sum + value(c), 0) / all.length
+  expect(mean((c) => c.claims.counter)).toBeCloseTo(0.43, 1)
+  expect(mean((c) => c.claims.opening)).toBeCloseTo(0.28, 1)
+  expect(mean((c) => c.claims.clear)).toBeCloseTo(0.45, 1)
+  expect(mean((c) => c.claims.volunteer)).toBeCloseTo(0.09, 1)
+  expect(mean((c) => c.lies.werewolf)).toBeCloseTo(0.13, 1)
+  expect(mean((c) => c.lies.madman)).toBeCloseTo(0.5, 1)
+  expect(mean((c) => c.lies.villager)).toBeCloseTo(0.06, 1)
+  expect(mean((c) => c.trust)).toBeCloseTo(1, 1)
+  expect(mean((c) => c.defence)).toBeCloseTo(0, 1)
+  expect(mean((c) => c.hunch)).toBeCloseTo(0.3, 1)
 })
 
-it('deals traits before consulting any role or avatar', () => {
+it('deals characters before consulting any role or avatar', () => {
   const r = start()
   const draw = () => {
     let n = 0
     return () => ((n++ * 37) % 100) / 100
   }
   enterPhase(r, r.state, { now: 1, random: draw() })
-  const original = structuredClone(r.traits)
+  const original = structuredClone(r.characters)
   const bots = r.state.players.slice(1)
   for (const p of bots) {
     p.role = 'villager'
     p.avatar = 0
   }
   enterPhase(r, r.state, { now: 1, random: draw() })
-  expect(r.traits).toEqual(original)
+  expect(r.characters).toEqual(original)
   expect(Object.keys(original!)).toHaveLength(bots.length)
   expect(original).not.toHaveProperty('h')
 })
 
-it('keeps traits across mornings and rerolls on rematch', () => {
+it('keeps characters across mornings and rerolls on rematch', () => {
   const r = start()
-  const first = structuredClone(r.traits)
+  const first = structuredClone(r.characters)
   for (const phase of ['night', 'day', 'vote', 'day', 'ended'] as const) {
     r.state.phase = phase
     enterPhase(r, r.state, { now: 1, random: high })
-    expect(r.traits).toEqual(first)
+    expect(r.characters).toEqual(first)
   }
   for (const type of ['rematch', 'start'] as const)
     apply(r, { type: 'message', id: 'h', message: { type } }, { now: 1, random: high })
-  expect(Object.values(r.traits!)).toEqual(dealTraits(7, high))
-  expect(r.traits).not.toEqual(first)
+  expect(Object.values(r.characters!)).toEqual(dealCharacters(7, high))
+  expect(r.characters).not.toEqual(first)
 })
 
 it('reveals only the short description at the end, even to ghosts and wolves', () => {
@@ -162,12 +167,17 @@ it('reveals only the short description at the end, even to ghosts and wolves', (
     r.state.phase = phase
     for (const id of ['0', '1', '2', '6']) {
       const old = project(r.state, id, 1)
-      const view = project(r.state, id, 1, r.traits)
-      for (const p of old.players) expect(p).not.toHaveProperty('traits')
+      const view = project(r.state, id, 1, charactersOf(r))
+      for (const p of old.players) expect(p).not.toHaveProperty('character')
       if (phase !== 'ended') expect(view).toStrictEqual(old)
       for (const p of view.players) {
-        if (p.isNpc && phase === 'ended') expect(p.traits).toBe('目立ちたがり × ほら吹き')
-        else expect(p).not.toHaveProperty('traits')
+        if (p.isNpc && phase === 'ended')
+          expect(p.character).toStrictEqual({
+            name: '目立ちたがり',
+            kana: undefined,
+            habit: '真っ先に名乗りたがる',
+          })
+        else expect(p).not.toHaveProperty('character')
       }
     }
   }
@@ -176,16 +186,16 @@ it('reveals only the short description at the end, even to ghosts and wolves', (
 it.each(['seer', 'medium', 'knight', 'hunter'] as const)(
   'draws a single counter per rival %s claim',
   (role) => {
-    for (const t of [active, quiet]) {
+    for (const t of ['star', 'careful'] as const) {
       const r = room(role)
-      r.traits![1] = t
+      r.characters![1] = t
       if (role === 'seer') r.state.players[1].results = [{ day: 0, id: '2', wolf: false }]
       const names = { seer: '占い師', medium: '霊媒師', knight: '騎士', hunter: 'ハンター' }
       say(r, '私は' + names[role] + 'です', () => 0.5)
       for (const random of [zero, high]) {
         const i = intent(speaker(r), random, false)
-        expect(['claim', 'declare'].includes(i.kind)).toBe(t.outgoing)
-        if (t.outgoing && role === 'seer') expect(i.kind).toBe('claim')
+        expect(['claim', 'declare'].includes(i.kind)).toBe(t === 'star')
+        if (t === 'star' && role === 'seer') expect(i.kind).toBe('claim')
       }
     }
   },
@@ -197,7 +207,7 @@ it.each(['seer', 'medium'] as const)('keeps a daily draw for a %s and speaks soo
   const q = { day: 1, id: '2', wolf: false }
   r.state.players[1].results = [q]
   expect(intent(speaker(r), high, false).kind).toBe('claim')
-  r.traits![1] = quiet
+  r.characters![1] = 'careful'
   for (const random of [zero, high]) expect(intent(speaker(r), random, true).kind).not.toBe('claim')
   q.wolf = true
   expect(intent(speaker(r), high, false)).toMatchObject({ kind: 'claim', wolf: true })
@@ -205,7 +215,7 @@ it.each(['seer', 'medium'] as const)('keeps a daily draw for a %s and speaks soo
 
 it('reports a wolf it had no turn for ahead of a new result and still answers the person', () => {
   const r = room('seer')
-  r.traits![1] = quiet
+  r.characters![1] = 'careful'
   r.reportDraws![1] = high()
   r.state.players[1].results.push({ id: '6', day: 0, wolf: true })
   r.state.day++
@@ -217,33 +227,97 @@ it('reports a wolf it had no turn for ahead of a new result and still answers th
   expect(nextOwed(r)).toBeUndefined()
 })
 
-it('makes bold players more willing to bluff and picks only available roles', () => {
+it('bluffs as often as the character does and picks only available roles', () => {
   const roles = preset(8).roles
+  const { boaster, honest } = characters
   for (const role of ['werewolf', 'madman', 'villager'] as const) {
-    const draw = () => (rates.bold[role] + rates.honest[role]) / 2
-    expect(disguise(active, role, roles, draw)).toBeDefined()
-    expect(disguise(quiet, role, roles, draw)).toBeUndefined()
+    const draw = () => (boaster.lies[role] + honest.lies[role]) / 2
+    expect(disguise(boaster, role, roles, draw)).toBeDefined()
+    expect(disguise(honest, role, roles, draw)).toBeUndefined()
   }
-  expect(disguise(quiet, 'werewolf', roles, high)).toBeUndefined()
-  expect(disguise(active, 'villager', { ...roles, knight: 0 }, zero)).toBeUndefined()
+  expect(disguise(honest, 'werewolf', roles, zero)).toBeUndefined()
+  expect(disguise(boaster, 'villager', { ...roles, knight: 0 }, zero)).toBeUndefined()
   for (const role of ['seer', 'medium', 'knight', 'hunter'] as const) {
     const only = { ...roles, seer: 0, medium: 0, knight: 0, hunter: 0, [role]: 1 }
-    expect(disguise(active, 'madman', only, zero)).toBe(role)
+    expect(disguise(boaster, 'madman', only, zero)).toBe(role)
   }
 })
 
-it('weights reports, defences and hunches around the old averages', () => {
+it('makes a doubter hard and a kind one easy to convince', () => {
   const r = room()
   const claim = { from: '0', day: 1, role: 'seer' as const, result: { playerId: '2', isWolf: true } }
   r.state.claims.push(claim)
   const trust = () => credibility(speaker(r), claim)
-  const convinced = () => listeners(r.state.players, 'bare', () => 0.35, r.traits)
+  const convinced = () => listeners(r.state.players, 'bare', () => 0.35, charactersOf(r))
+  r.characters![1] = 'doubter'
   expect(trust()).toBeLessThan(1)
   expect(convinced()).toEqual([])
-  r.traits![1] = quiet
+  r.characters![1] = 'kind'
   expect(trust()).toBeGreaterThan(1)
   expect(convinced()).toEqual(['1'])
-  expect(hunchChance(active)).toBeGreaterThan(hunchChance(quiet))
+})
+
+it('turns a doubt back on its author only as a fighter, and never on a fellow wolf', () => {
+  const r = room()
+  say(r, 'ソラがあやしいと思う', high)
+  expect(intent(speaker(r), zero, false)).toMatchObject({ kind: 'defend' })
+  expect(intent(speaker(r), zero, false)).not.toHaveProperty('candidate')
+  r.characters![1] = 'fighter'
+  const m = speaker(r)
+  const i = intent(m, zero, false)
+  expect(i).toMatchObject({ kind: 'defend', candidate: 'こむぎ', reasonKind: 'doubtedMe' })
+  const self = m.view.players[1]
+  for (const [avatar] of personas.entries()) {
+    self.avatar = avatar
+    for (const draw of [zero, high]) {
+      const back = intent(m, draw, false)
+      for (const line of builtLines(back, self)) expect(rejection(line, m, back), line).toBeUndefined()
+    }
+  }
+  expect(prompt(m, i)[1].content).toContain('こむぎさんを疑い返す')
+  expect(speak(r)).toMatchObject({ kind: 'defend', candidate: 'こむぎ' })
+  expect(r.history![1].said[1]).toBe('0')
+  r.state.players[0].role = r.state.players[1].role = 'werewolf'
+  say(r, 'ソラはうそをついてる', high)
+  expect(intent(speaker(r), zero, false)).not.toHaveProperty('candidate')
+})
+
+it('goes along with a person as a follower and against the crowd as a contrary one', () => {
+  const r = room()
+  say(r, 'ハナがあやしいと思う', high)
+  const value = (id: 'star' | 'follower' | 'contrary') => {
+    r.characters![1] = id
+    return total(evidence(speaker(r)).get('2'))
+  }
+  expect(value('follower')).toBeGreaterThan(value('star') + 1)
+  expect(value('contrary')).toBeLessThan(0)
+  r.characters![1] = 'follower'
+  expect(assess(speaker(r)).top).toMatchObject({ p: { id: '2' }, why: 'こむぎさんも疑っている' })
+  // Being trusted is no reason to be doubted.
+  const kind = room()
+  say(kind, 'ハナを信じる', high)
+  kind.characters![1] = 'contrary'
+  expect(total(evidence(speaker(kind)).get('2'))).toBe(0)
+})
+
+it('asks before it doubts as a listener', () => {
+  const r = room()
+  r.state.players[0].connected = false
+  r.state.day = 2
+  r.state.players[1].results = []
+  r.state.claims.push({ day: 2, from: '3', role: 'seer', result: { playerId: '2', isWolf: true }, line: 0 })
+  r.characters![1] = 'listener'
+  r.asked = []
+  const kinds = new Set<string>()
+  for (let n = 0; n < 10; n++) kinds.add(intent(speaker(r), () => n / 10, true).kind)
+  expect(kinds).toContain('ask')
+})
+
+it('gives games dealt before the characters the nearest one', () => {
+  const r = room()
+  delete r.characters
+  r.traits = { 1: { outgoing: false, bold: true, wary: true, playful: true } }
+  expect(speaker(r).character).toBe(characters.boaster)
 })
 
 it.each(['seer', 'medium', 'knight', 'hunter'] as const)('sticks to the planned %s across days', (role) => {
@@ -293,7 +367,7 @@ it('lets one liar at most answer a claim, never a teammate, and keeps the role f
   expect(r.disguises).toEqual({ [liars[0]]: 'seer' })
   const wolves = room('madman')
   wolves.state.players[6].isNpc = wolves.state.players[7].isNpc = true
-  Object.assign(wolves.traits!, { 6: active, 7: active })
+  Object.assign(wolves.characters!, { 6: 'star', 7: 'star' })
   say(wolves, '私は占い師です')
   expect(Object.keys(wolves.counters!)).toHaveLength(1)
   // The result that follows draws nobody else.
@@ -302,7 +376,7 @@ it('lets one liar at most answer a claim, never a teammate, and keeps the role f
   expect(Object.keys(wolves.counters!)).toHaveLength(1)
   const pack = room('madman')
   pack.state.players[6].isNpc = pack.state.players[7].isNpc = true
-  pack.traits![7] = active
+  pack.characters![7] = 'star'
   apply(pack, { type: 'line', id: '6', text: '占い師だよ', claim: { role: 'seer' } }, clock)
   expect(pack.counters).toEqual({ 1: expect.any(String) })
   const planned = room('madman', 'knight')
@@ -323,12 +397,12 @@ it('leaves both truth and lies to a fellow villager', () => {
 it('attracts an attack through the public knight declaration alone', () => {
   const r = room('villager', 'knight')
   r.state.phase = 'night'
-  r.traits![6] = quiet
+  r.characters![6] = 'careful'
   const target = () => decide(mind(r, r.state.players[6], 1), zero)
   expect(target()).not.toBe('1')
   r.state.claims.push({ day: 1, from: '1', role: 'knight' })
   expect(target()).toBe('1')
-  r.traits![1] = quiet
+  r.characters![1] = 'careful'
   delete r.disguises
   expect(target()).toBe('1')
 })
@@ -351,7 +425,7 @@ it('answers at once, never as if it had not listened, and keeps the prompt short
   expect(nextOwed(r)).toBeUndefined()
   expect(check(JSON.stringify({ say: 'ごめん、ぼーっとしてた！' + i.topic }), m, i)).toBeNull()
   const messages = prompt(m, i)
-  expect(JSON.parse(messages[1].content).気質).toContain('目立ちたがり・ほら吹き・疑い深い・ノリがいい')
+  expect(JSON.parse(messages[1].content).性格).toContain('目立ちたがり')
   expect(messages.map((x) => x.content).join('').length).toBeLessThan(1600)
 })
 
@@ -368,11 +442,11 @@ it('keeps the bluff plan, private role and other traits out of a full prompt', (
   const messages = prompt(speaker(r), i)
   expect(messages.map((x) => x.content).join('').length).toBeLessThan(1600)
   r.state.players[1].role = 'villager'
-  r.traits![2] = quiet
+  r.characters![2] = 'careful'
   delete r.disguises
   expect(prompt(speaker(r), i)).toEqual(messages)
-  delete r.traits
-  expect(JSON.parse(prompt(speaker(r), i)[1].content)).not.toHaveProperty('気質')
+  delete r.characters
+  expect(JSON.parse(prompt(speaker(r), i)[1].content)).not.toHaveProperty('性格')
 })
 
 it('checks every voice in casual replies', () => {
@@ -428,7 +502,7 @@ function play(seed: number, seats: number) {
     return seed / 2 ** 32
   }
   const r = start(random, seats)
-  const first = structuredClone(r.traits)
+  const first = structuredClone(r.characters)
   for (let j = 0; j < 1000 && r.state.phase !== 'ended'; j++) {
     const now = Math.min(r.next ?? Infinity, deadline(r.state))
     const c = { now, random }
@@ -436,7 +510,7 @@ function play(seed: number, seats: number) {
     if (r.next !== undefined && r.next <= now && begin(r, c)) complete(r, { now: r.publish!, random })
   }
   expect(r.state.phase).toBe('ended')
-  expect(r.traits).toEqual(first)
+  expect(r.characters).toEqual(first)
   return r
 }
 
@@ -453,7 +527,7 @@ it('limits competing seers and false claimants throughout random games', async (
           expect(r.disguises?.[p.id]).toBe(c.role)
           expect(['werewolf', 'madman', 'villager']).toContain(p.role)
           if (p.role === 'villager') {
-            expect(r.traits?.[p.id].bold).toBe(true)
+            expect(characters[r.characters![p.id]].lies.villager).toBeGreaterThan(0)
             expect(c.role).toBe('knight')
             expect(c.result).toBeUndefined()
           }
@@ -506,7 +580,7 @@ it('opens the first day with a harmless result as a real seer may, not only as a
   r.state.players[1].results = [{ day: 0, id: '2', wolf: false }]
   r.reportDraws![1] = 0.3
   expect(intent(speaker(r), zero, false)).toMatchObject({ kind: 'claim', wolf: false })
-  r.traits![1] = quiet
+  r.characters![1] = 'careful'
   expect(intent(speaker(r), zero, false).kind).not.toBe('claim')
 })
 

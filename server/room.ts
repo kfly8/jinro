@@ -13,6 +13,7 @@ import { deadline } from '../application/room'
 import { lobby, restore, type Clock } from '../application/state'
 import { project } from '../application/view'
 import { apply, begin, complete, type Session } from '../application/director'
+import { charactersOf } from '../application/session'
 import { speak } from './ai'
 import { disconnectStale, joinError } from '../application/players'
 import { parse } from '../application/validate'
@@ -103,7 +104,8 @@ export class GameRoom extends DurableObject<{ AI: Ai }> {
       }
       const seen = r.state.phase === 'lobby' ? now : this.lastSeen(ws, a)
       check = Math.min(check, seen + minute)
-      if (!audience || audience(id)) send(ws, { type: 'view', view: project(r.state, id, now, r.traits) })
+      if (!audience || audience(id))
+        send(ws, { type: 'view', view: project(r.state, id, now, charactersOf(r)) })
     }
     return this.ctx.storage.setAlarm(
       Math.min(check, r.expires, deadline(r.state), r.next ?? Infinity, r.pending?.expires ?? Infinity),

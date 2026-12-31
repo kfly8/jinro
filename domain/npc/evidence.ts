@@ -14,6 +14,28 @@ export function publicReason(items: Evidence[] = []) {
   return items.filter((e) => e.public && e.weight > 0).sort((a, b) => b.weight - a.weight)[0]?.reason
 }
 
+function tastes(m: Mind) {
+  const [ballots, claims, talk] = personas[m.view.players.find((p) => p.id === m.view.you.id)!.avatar].taste
+  const weigh = m.character?.weigh
+  return [ballots * (weigh?.ballots ?? 1), claims, talk * (weigh?.talk ?? 1)]
+}
+// Whom a follower goes along with: a believed reader, then a person, then whoever spoke first.
+function leader(m: Mind, chat: ReturnType<typeof discussion>) {
+  const people = [...chat.opinions].flatMap(([target, voices]) =>
+    [...voices].flatMap(([from, o]) => (o.value > 0 ? [{ from, target, line: o.line, rank: 1 }] : [])),
+  )
+  const others = (m.turns ?? []).flatMap(({ from, target, line, human }) =>
+    target && !human && chat.lines.some((e) => e.id === line) ? [{ from, target, line, rank: 0 }] : [],
+  )
+  const believed = (id: string) =>
+    m.claims.some((c) => c.from === id && c.role !== 'villager' && credibility(m, c) >= 1)
+  return [...people, ...others]
+    .filter((x) => x.from !== m.view.you.id && x.target !== m.view.you.id && known(m, x.from) !== true)
+    .filter((x) => chat.players.some((p) => p.id === x.from))
+    .map((x) => ({ ...x, rank: believed(x.from) ? 2 : x.rank }))
+    .sort((a, b) => b.rank - a.rank || a.line - b.line)[0]
+}
+
 function prepare(m: Mind, chat: ReturnType<typeof discussion>) {
   const v = m.view
   const alive = chat.players
@@ -42,7 +64,9 @@ function prepare(m: Mind, chat: ReturnType<typeof discussion>) {
     reports.filter((c) => c.role === 'medium').map((c) => [c.result!.playerId, c]),
   )
   return {
-    taste: personas[v.players.find((p) => p.id === v.you.id)!.avatar].taste,
+    taste: tastes(m),
+    slips: m.character?.weigh?.slips ?? 1,
+    leader: m.character?.follows ? leader(m, chat) : undefined,
     mediumByTarget,
     m,
     chat,
@@ -80,6 +104,7 @@ const claim: Rule = (
   if (!trust) add(2, fact('conflict'))
   else if (reader) {
     if (rival) add(0.25 * taste[1], fact('rivals', names[own.role]))
+    if (m.character?.wary) add(0.6, fact('claimed', names[own.role]))
     add(((rival ? 0 : 0.05) - 0.5 * trust) * taste[1], fact('declared', names[own.role]))
   }
   if (exposedBy.has(id)) add(2.5 - total(items), '仲間を見つけた')
@@ -152,13 +177,13 @@ function misplacedTrust(reliable: PublicClaim[], record: DayRecord, id: string) 
     return line !== undefined && (c.line ?? 0) > line
   })
 }
-const consistency: Rule = ({ m, history, missed, reliable }, { id }, add) => {
+const consistency: Rule = ({ m, history, missed, reliable, slips }, { id }, add) => {
   // Bound the combined effect over the entire game, including runoffs.
   const defence = m.persuaded?.[id]
   const alreadyMissed = !!defence?.missed
-  let remaining = 0.6
+  let remaining = 0.6 * slips
   function small(weight: number, reason: Fact, older: boolean) {
-    const used = Math.min(remaining, weight)
+    const used = Math.min(remaining, weight * slips)
     add(older ? used / 3 : used, reason)
     remaining -= used
   }
@@ -182,7 +207,7 @@ const consistency: Rule = ({ m, history, missed, reliable }, { id }, add) => {
       )
   }
 }
-const discussionClues: Rule = ({ m, taste, chat, majority }, { id }, add) => {
+const discussionClues: Rule = ({ m, taste, chat, majority, leader }, { id }, add) => {
   const voices = [...(chat.opinions.get(id)?.values() ?? [])]
   const bias = Math.max(
     -0.6,
@@ -195,7 +220,10 @@ const discussionClues: Rule = ({ m, taste, chat, majority }, { id }, add) => {
     ),
   )
   const from = [...(chat.opinions.get(id) ?? [])].find(([, o]) => o.value > 0)?.[0]
-  add(bias * taste[2], bias > 0 ? named(m, from, 'doubter', fact('discussion')) : fact('trust'))
+  // Going against the talk protects its target but gives nobody a reason to be doubted for being trusted.
+  if (bias > 0 || taste[2] > 0)
+    add(bias * taste[2], bias > 0 ? named(m, from, 'doubter', fact('discussion')) : fact('trust'))
+  if (leader?.target === id) add(1.2, named(m, leader.from, 'doubter', fact('discussion')))
   if (majority && !chat.spoken.has(id)) add(0.06, fact('silence'))
 }
 const corroboration: Rule = ({ m }, { id, name }, add, items) => {

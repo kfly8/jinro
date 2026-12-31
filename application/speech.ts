@@ -1,4 +1,3 @@
-import { manner } from '../domain/npc/traits'
 import { pick, type Random } from '../domain/random'
 import { declaration } from './fallback'
 import { previousLines } from './repetition'
@@ -24,6 +23,7 @@ function instruction(i: Intent) {
     case 'greet':
       return '話し合いを始めるひとこと'
     case 'defend':
+      if (i.candidate) return '自分への疑いを否定し、' + i.candidate + 'さんを疑い返す。根拠を言う'
       return '自分への疑いを否定する。根拠があれば言う'
     case 'object':
       return (
@@ -72,7 +72,7 @@ function delivery(i: Intent, random: Random) {
   return pick(styles, random)
 }
 function disposition(m: Mind) {
-  if (m.traits) return manner(m.traits) + '。口調や返し方に生かす。'
+  if (m.character) return m.character.name + '。' + m.character.tone
 }
 export function prompt(m: Mind, i: Intent, random: Random = () => 0) {
   const v = m.view
@@ -86,7 +86,7 @@ export function prompt(m: Mind, i: Intent, random: Random = () => 0) {
     人物: i.kind === 'hello' ? persona.who : persona.character,
     一人称: persona.first,
     口調: persona.style,
-    気質: disposition(m),
+    性格: disposition(m),
     例: persona.examples,
     長さ: persona.length,
     意図: direction(i),

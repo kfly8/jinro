@@ -21,9 +21,18 @@ export function declaration(i: Extract<Intent, { kind: 'declare' }>) {
   if (i.fellow) return 'fellow'
   return i.name ? 'rival' : 'own'
 }
+// A denial and a doubt in the same voice. Its first sentence keeps the line within one bubble, and two
+// questions in one line would read as a lot of them.
+function comebacks({ defend, doubt }: Persona['built']) {
+  const opened = defend.map((line) => line.match(/^.+?[。！!？?]/)?.[0] ?? line)
+  const plain = opened.filter((line) => !/[?？]/.test(line))
+  const denials = plain.length ? plain : ['ちがうよ。']
+  return doubt.map((line, j) => denials[j % denials.length] + line.replaceAll('{n}', '{candidate}'))
+}
 function templates(i: Intent, built: Persona['built']) {
   if (i.kind === 'declare') return built[declaration(i)]
   if (i.kind === 'claim') return [i.wolf ? built.wolf : built.clear]
+  if (i.kind === 'defend' && i.candidate) return comebacks(built)
   if (i.kind === 'defend' && i.why) return built.justify
   if (i.kind === 'answer' && i.candidate) return built.candidate
   if (i.kind === 'conclude' && i.confirm) return built.vote

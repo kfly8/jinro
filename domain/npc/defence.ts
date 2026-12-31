@@ -1,4 +1,4 @@
-import { judgement, type Traits } from './traits'
+import type { Character } from './characters'
 import { fact, named } from './reasons'
 import { personas } from './personas'
 import type { Random } from '../random'
@@ -53,7 +53,7 @@ export function listeners(
   players: { id: string; avatar: number; alive: boolean; isNpc: boolean }[],
   kind: 'reason' | 'bare' | 'object',
   random: Random,
-  traits?: Record<string, Traits>,
+  characters: Record<string, Character> = {},
 ) {
   const chance = { reason: 0.6, bare: 0.35, object: 0.3 }[kind]
   return players
@@ -63,7 +63,7 @@ export function listeners(
         p.isNpc &&
         random() <
           chance +
-            judgement(traits?.[p.id]).defence +
+            (characters[p.id]?.defence ?? 0) +
             Math.max(-0.08, Math.min(0.08, (personas[p.avatar].taste[2] - 1) * 0.2)),
     )
     .map((p) => p.id)

@@ -1,5 +1,5 @@
 import { counters } from '../domain/npc/followups'
-import { isDisguise } from '../domain/npc/traits'
+import { isDisguise } from '../domain/npc/characters'
 import { pick } from '../domain/random'
 import { about, statedClaims } from '../domain/npc/claims'
 import { step } from './room'
@@ -104,9 +104,13 @@ function planned({ told, state }: Session) {
   return !!last?.topic && last.line === state.log.at(-1)?.id
 }
 // An unprompted first claim must not turn into a counterclaim nobody drew.
-function overtaken({ pending, state, counters, traits }: Session) {
+function overtaken({ pending, state, counters, characters, traits }: Session) {
   const i = pending?.intent
-  if (!traits || (i?.kind !== 'claim' && i?.kind !== 'declare') || state.settings.roles[i.role] !== 1)
+  if (
+    (!characters && !traits) ||
+    (i?.kind !== 'claim' && i?.kind !== 'declare') ||
+    state.settings.roles[i.role] !== 1
+  )
     return false
   const id = pending!.speaker
   if (state.claims.some((c) => c.from === id)) return false

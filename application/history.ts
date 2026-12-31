@@ -1,5 +1,5 @@
 import type { PublicClaim } from '../domain/game'
-import { mind, type Session, type Pending } from './session'
+import { charactersOf, mind, type Session, type Pending } from './session'
 import { namedPlayers, onlyOther, volunteered } from '../domain/npc/claims'
 import { accusations } from '../domain/npc/mentions'
 import { denial, listeners } from '../domain/npc/defence'
@@ -23,7 +23,13 @@ export function respond(r: Session, id: string, line: number, kind: 'bare' | 're
   )
   m.view.log = m.view.log.slice(0, -1)
   const missed = unanswered(m, discussion(m)).has(id)
-  past.push({ id, line, objection, missed, convinced: listeners(r.state.players, kind, c.random, r.traits) })
+  past.push({
+    id,
+    line,
+    objection,
+    missed,
+    convinced: listeners(r.state.players, kind, c.random, charactersOf(r)),
+  })
 }
 
 function tell(r: Session, from: string, text: string, reports: string[]) {
@@ -72,7 +78,8 @@ export function humanLine(
 }
 
 function recordDefence(r: Session, { speaker, intent }: Pending, line: number, c: Clock) {
-  if (intent.kind === 'defend') respond(r, speaker, line, intent.why ? 'reason' : 'bare', c)
+  if (intent.kind === 'defend')
+    respond(r, speaker, line, intent.why && !intent.candidate ? 'reason' : 'bare', c)
   if (intent.kind === 'object') {
     const subject = r.state.players.find((p) => p.name === intent.name)!
     respond(r, subject.id, line, 'object', c)
