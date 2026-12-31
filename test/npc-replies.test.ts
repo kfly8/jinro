@@ -452,6 +452,7 @@ it('acknowledges a doubt only when it was voiced, and tells only its own ballot'
   expect(rejection('ゲンさんに入れたよ', m, reply)).toBeUndefined()
   expect(rejection('ゲンさんに入れたのだ', m, reply)).toBeUndefined()
   expect(rejection('ゲンさんに入れたのじゃないよ', m, reply)).toBeTruthy()
+  expect(rejection('ゲンさんに入れたのじゃ無いよ', m, reply)).toBeTruthy()
   expect(rejection('ゲンさんに入れたのではないのだ', m, reply)).toBeTruthy()
   expect(rejection('ココさんに入れたよ', m, reply)).toBeTruthy()
   expect(rejection('まめさんはゲンさんに入れたよ', m, reply)).toBeTruthy()
