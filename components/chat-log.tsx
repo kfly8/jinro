@@ -1,5 +1,5 @@
 'use client'
-import { createMemo, createEffect, createSignal, untrack } from '@barefootjs/client'
+import { createMemo, createEffect, createSignal, onCleanup, onMount, untrack } from '@barefootjs/client'
 import type { RoomView } from '../shared/protocol'
 import { focused, lines } from '@/components/presentation'
 import { Avatar } from './avatar'
@@ -32,9 +32,11 @@ export function ChatLog(props: { view: RoomView | null }) {
     const v = props.view
     return v?.phase === 'day' && v.log.some((e) => e.from && e.day > 0 && e.day === v.day - 1) ? v.day - 1 : 0
   })
+  let height = 0
   const remember = () => {
     const node = document.getElementById('log')
-    if (node) setBack(node.scrollHeight - node.scrollTop - node.clientHeight > 2)
+    // A log that has just changed its size was not scrolled by the reader.
+    if (node?.clientHeight === height) setBack(node.scrollHeight - node.scrollTop - node.clientHeight > 2)
   }
   const jump = () => {
     const node = document.getElementById('log')
@@ -46,6 +48,18 @@ export function ChatLog(props: { view: RoomView | null }) {
     else node.scrollTop += start.getBoundingClientRect().top - node.getBoundingClientRect().top
     remember()
   }
+  // The keyboard takes room from the log, and the newest line must stay in sight.
+  onMount(() => {
+    const node = document.getElementById('log')
+    if (!node) return
+    const resized = new ResizeObserver(() => {
+      height = node.clientHeight
+      if (!untrack(back)) node.scrollTop = node.scrollHeight
+      remember()
+    })
+    resized.observe(node)
+    onCleanup(() => resized.disconnect())
+  })
   let scene = ''
   createEffect(() => {
     entries()
