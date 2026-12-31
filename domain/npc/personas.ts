@@ -7,6 +7,8 @@ export interface Persona {
   who: string
   character: string
   first: string
+  // The first person before a particle, when it differs: 「あたしゃ」 already holds 「は」.
+  oneself?: string
   style: string
   examples: string[]
   length: string
@@ -31,6 +33,7 @@ export interface Persona {
     clear: string
   }
 }
+export const oneself = (avatar: number) => personas[avatar].oneself ?? personas[avatar].first
 export const personas: Persona[] = [
   {
     taste: [1, 1, 1],
@@ -541,6 +544,7 @@ export const personas: Persona[] = [
     who: '丸めがねのやさしいおばあちゃん',
     character: 'やさしいおばあちゃん',
     first: 'あたしゃ',
+    oneself: 'あたし',
     style: '「あらあら」「〜だねえ」「〜かい？」。お茶やおやつをすすめる',
     examples: ['あらあら、まずはお茶にしようかねえ。', '無理はしなくていいんだよ。'],
     length: '20〜45字',
@@ -557,7 +561,7 @@ export const personas: Persona[] = [
         'まあまあ、もう一度よく考えておくれ。',
       ],
       comeback: [
-        'あらあら、あたしゃじゃないよ。あたしゃを疑ってきた{candidate}のほうが気になるねえ。',
+        'あらあら、あたしじゃないよ。あたしを疑ってきた{candidate}のほうが気になるねえ。',
         'まあまあ、それはちがうねえ。そうやって疑ってきた{candidate}こそ、あやしいねえ。',
         'おやおや、それはちがうよ。疑ってきた{candidate}が、どうも引っかかるねえ。',
       ],

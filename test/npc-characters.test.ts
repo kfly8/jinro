@@ -297,6 +297,12 @@ it('turns a doubt back on its author only as a fighter, and never on a fellow wo
     'ちがうよ。ぼくを疑ってきたこむぎさんこそ、あやしいかもね。',
   ])
     expect(rejection(say, m, i), say).toBeUndefined()
+  // A name may be a part of 「わたし」.
+  m.view.players.find((p) => p.name === 'こむぎ')!.name = 'たし'
+  const other = { ...i, candidate: 'たし' } as typeof i
+  const back = 'ちがうよ。自分を疑ってきたたしさんが気になる'
+  expect(rejection(back + '。', m, other)).toBeUndefined()
+  expect(rejection(back + 'けど、わたしがあやしいかも。', m, other)).toBeDefined()
   expect(speak(r)).toMatchObject({ kind: 'defend', candidate: 'こむぎ' })
   expect(r.history![1].said[1]).toBe('0')
   r.state.players[0].role = r.state.players[1].role = 'werewolf'
@@ -421,6 +427,10 @@ it('asks about itself in the first person', () => {
     expect(rejection(line, m, i), line).toBeUndefined()
   }
   expect(rejection('こむぎさん、なぜソラさんを候補に挙げたの？', m, i)).toBe('ownName')
+  // 「あたしゃ」 already holds a particle.
+  r.state.players[1].avatar = personas.findIndex((p) => p.first === 'あたしゃ')
+  const again = { ...speaker(r), owed: undefined }
+  expect(question(again, discussion(again))!.intent.spoken).toBe('あたしの名前を出したのはどうして？')
 })
 
 it('keeps the name of its own character to itself', () => {

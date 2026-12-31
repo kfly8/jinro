@@ -410,10 +410,23 @@ const concessions = [
   new RegExp('(?:' + firstPerson.source + ')[にへ](?:投票し|入れ)て(?!い|る|た|き)'),
 ]
 // 「モカさんこそあやしいかも」 is a doubt of the other, not a concession.
-function withoutMaybe(compact: string, candidate?: string) {
-  if (!candidate) return compact
-  const other = literal(normalize(candidate)) + '(?:さん|くん|ちゃん)?(?:のほう|の方)?(?:こそ|も|が|は)?、?'
-  return compact.replace(new RegExp(other + '(?:怪し|あやし)いかも', 'g'), '')
+function withoutMaybe({ compact, mentions }: Line, candidate: string) {
+  let rest = compact
+  for (const { p, start, end, after } of mentions.toReversed()) {
+    const maybe = after.match(
+      /^(?:さん|くん|ちゃん)?(?:のほう|の方)?(?:こそ|も|が|は)?、?(?:怪し|あやし)いかも/,
+    )?.[0]
+    // A name such as 「たし」 also ends 「わたし」.
+    const own = new RegExp('(?:' + firstPerson.source + ')$').test(compact.slice(0, end))
+    if (maybe && p.name === candidate && !own) rest = rest.slice(0, start) + rest.slice(end + maybe.length)
+  }
+  return rest
+}
+function concession(line: Line) {
+  const { i, compact } = line
+  if (i.kind !== 'defend' && i.kind !== 'object') return false
+  const words = i.candidate ? withoutMaybe(line, i.candidate) : compact
+  return concessions.some((pattern) => pattern.test(words))
 }
 const roleOrResult = new RegExp('白|黒|' + roleWord)
 const aboutPlayer =
@@ -575,9 +588,7 @@ const rules = {
   silentSubject,
   missingReason,
   // Both count as a defence, so neither may side with the accusers.
-  concession: ({ i, compact }) =>
-    (i.kind === 'defend' || i.kind === 'object') &&
-    concessions.some((pattern) => pattern.test(withoutMaybe(compact, i.candidate))),
+  concession,
   incompleteComeback: ({ i, compact }) =>
     i.kind === 'defend' && !!i.candidate && !turnsBack(compact, normalize(i.candidate)),
   unsupportedProtection,

@@ -3,7 +3,7 @@ import { chooseWords, fill } from './wording'
 import { prompts } from './claim-phrases'
 import type { Mind, Participant } from './mind'
 import { waitingFor, type discussion } from './conversation'
-import { personas } from './personas'
+import { oneself } from './personas'
 
 export type Topic =
   | keyof typeof prompts
@@ -172,7 +172,7 @@ export function question(m: Mind, chat: Chat, random: Random = () => 0) {
       key,
       name: byId(id)?.name ?? '',
       question: text,
-      spoken: spoken.includes(SELF) ? spoken.replace(SELF + 'さん', personas[self.avatar].first) : undefined,
+      spoken: spoken.includes(SELF) ? spoken.replace(SELF + 'さん', oneself(self.avatar)) : undefined,
       wording,
     },
   }
