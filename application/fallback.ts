@@ -21,9 +21,24 @@ export function declaration(i: Extract<Intent, { kind: 'declare' }>) {
   if (i.fellow) return 'fellow'
   return i.name ? 'rival' : 'own'
 }
+// A denial and a doubt in the same voice. One sentence of the denial keeps the line within one bubble.
+const denying = /ちが|違|じゃな|ではあり|うそ|早|足りな|どうかな|考えておくれ/
+// Plain words of doubt, which a line that turns one back must have.
+export const suspecting =
+  /怪しい|あやしい|気にな[るりっ]|気にし|引っかか|候補(?!から|にし?な|にはし?な)|しぼ|絞|赤信号|黄色信号/
+export function denials({ defend }: Persona['built']) {
+  const sentences = defend.flatMap((line) => line.match(/[^。！!？?]+[。！!？?♪]*/g) ?? [])
+  return sentences.map((s) => s.trim()).filter((s) => denying.test(s) && !/[？?]/.test(s))
+}
+function comebacks(built: Persona['built']) {
+  const no = denials(built)
+  const back = built.doubt.filter((line) => suspecting.test(line))
+  return back.map((line, j) => no[j % no.length] + line.replaceAll('{n}', '{candidate}'))
+}
 function templates(i: Intent, built: Persona['built']) {
   if (i.kind === 'declare') return built[declaration(i)]
   if (i.kind === 'claim') return [i.wolf ? built.wolf : built.clear]
+  if (i.kind === 'defend' && i.candidate) return comebacks(built)
   if (i.kind === 'defend' && i.why) return built.justify
   if (i.kind === 'answer' && i.candidate) return built.candidate
   if (i.kind === 'conclude' && i.confirm) return built.vote
@@ -38,6 +53,8 @@ export function builtLines(i: Intent, self: Speaker) {
   return templates(i, personas[self.avatar].built).map((line) => {
     const say = line.replace(/\{(\w+)\}/g, (_, key) => fields[key])
     if ([...say].length <= 60) return say
+    if (i.kind === 'defend' && i.candidate)
+      return 'ちがうよ。' + fields.candidate + 'が気になる。' + fields.why + '。'
     if (i.kind === 'ask') return fields.n + '、' + i.question
     if (i.kind === 'react') return fields.n + '、' + i.topic + '。'
     if (i.kind === 'object') return fields.n + 'はまだ。' + fields.extra

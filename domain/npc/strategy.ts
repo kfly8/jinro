@@ -1,4 +1,4 @@
-import { rates } from './traits'
+import { rates } from './characters'
 import { reasonOf } from './reasons'
 import type { Choice } from '../game'
 import type { Random } from '../random'
@@ -37,13 +37,14 @@ function changedMind(choices: Participant[], facts: Facts, last: NonNullable<Ret
 export function keepsHunch(m: Mind, choices: Participant[], facts: Facts) {
   if (!m.hunch || !choices.some((p) => p.id === m.hunch && total(facts.get(p.id)) > -1)) return false
 
+  const limit = m.character?.gutsy ? 1.35 : 0.43
   return choices.every((p) => {
     const value = total(facts.get(p.id))
     if (value >= 5) return false
     if (value <= 0 || !publicReason(facts.get(p.id))) return true
     const grounds = total(facts.get(p.id)?.filter((e) => e.public && e.reason !== silence))
     const defence = m.persuaded?.[p.id]
-    return (grounds < 0.43 && !!m.independent) || (!!defence && !defence.renewed && grounds < 1.35)
+    return (grounds < limit && !!m.independent) || (!!defence && !defence.renewed && grounds < 1.35)
   })
 }
 
@@ -63,6 +64,10 @@ function reconsider(m: Mind, choices: Participant[], facts: Facts, random: Rando
   return best && total(facts.get(best.id)) >= 0.2 ? best.id : choices
 }
 
+// Doubting an accuser back must not cost the vote against a wolf the speaker has found.
+function knowsBetter(choices: Participant[], facts: Facts, target: string) {
+  return total(facts.get(target)) < 5 && choices.some((p) => total(facts.get(p.id)) >= 5)
+}
 function vote(m: Mind, candidates: Participant[], facts: Facts, random: Random) {
   const choices = afterObjection(m, candidates, facts)
   const last = stance(m)
@@ -72,6 +77,7 @@ function vote(m: Mind, candidates: Participant[], facts: Facts, random: Random) 
     !last?.target ||
     !choices.some((p) => p.id === last.target && p.role !== 'werewolf') ||
     persuaded ||
+    knowsBetter(choices, facts, last.target) ||
     changedMind(choices, facts, last)
   )
     return reconsider(m, choices, facts, random)
@@ -85,7 +91,7 @@ function vote(m: Mind, candidates: Participant[], facts: Facts, random: Random) 
 }
 function protectionValue(m: Mind, p: Participant, attack: boolean, suspicion: number) {
   const claim = m.claims.findLast((c) => c.from === p.id)
-  const priorities = { seer: 2, medium: 1, knight: attack && m.traits ? rates.knightTarget : 0 }
+  const priorities = { seer: 2, medium: 1, knight: attack && m.character ? rates.knightTarget : 0 }
   const value =
     claim && (claim.role === 'seer' || claim.role === 'medium' || claim.role === 'knight')
       ? credibility(m, claim) * priorities[claim.role]

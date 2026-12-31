@@ -10,7 +10,7 @@ import { questionRules } from '../domain/npc/questions'
 import { reactions } from '../domain/npc/reactions'
 import { identify, conveys, negated } from '../domain/npc/wording'
 import { repeats } from './repetition'
-import { builtLines } from './fallback'
+import { builtLines, suspecting } from './fallback'
 import { record } from './validate'
 
 const roleWord =
@@ -532,6 +532,17 @@ function inventedEndorsement(m: Mind, name: string, mentions: Line['mentions'], 
     )
   )
 }
+// 「私を疑ったんだね」 and 「ぼくがあやしい？」 are about the speaker. Only words of doubt for the other count.
+function turnsBack(compact: string, name: string) {
+  const speaker = '(?:自分|' + firstPerson.source + ')(?:さん)?(?:のこと)?(?:って|は|が|を)?'
+  const rest = compact.replace(new RegExp(speaker + '(?:怪し|あやし|人狼)', 'g'), '')
+  if (/(?:信じ|しんじ|信用し?)(?:る|て(?:い)?る|たい|ます|する)|(?:怪し|あやし)くな|味方/.test(rest))
+    return false
+  const doubted = new RegExp(
+    literal(name) + '(?:さん|くん|ちゃん)?(?:のこと)?[をも](?:疑|うたが)(?:う|い|って)(?!な|ませ)',
+  )
+  return suspecting.test(rest) || doubted.test(rest)
+}
 const rules = {
   hearsay: ({ text }) => text.includes('とのこと'),
   echo: echoesQuestion,
@@ -560,6 +571,8 @@ const rules = {
   // Both count as a defence, so neither may side with the accusers.
   concession: ({ i, compact }) =>
     (i.kind === 'defend' || i.kind === 'object') && concessions.some((pattern) => pattern.test(compact)),
+  incompleteComeback: ({ i, compact }) =>
+    i.kind === 'defend' && !!i.candidate && !turnsBack(compact, normalize(i.candidate)),
   unsupportedProtection,
   incompleteObjection: (line) => {
     const { i, say, mentions } = line
@@ -595,6 +608,16 @@ const rules = {
   doubtsClaim: ({ i, compact }) =>
     !!i.about &&
     /疑|うたが|怪し|あやし|どうして|なぜ|名乗った理由|(?:本当|ほんとう?)(?:なの|に.*[?？])/.test(compact),
+  // It stays a secret until the end.
+  ownCharacter: ({ m, text }) => {
+    const { character } = m
+    return (
+      !!character &&
+      [character.name, character.kana].some((n) =>
+        text.replace('嫌い', 'ぎらい').replace('好し', 'よし').includes(hiragana(n)),
+      )
+    )
+  },
   // It sounds like ignoring the person.
   daydream: ({ text }) => /ぼ[ーお]+っとしてた/.test(text),
   borrowedReading: ({ m, i, compact, text }) =>

@@ -1,4 +1,4 @@
-import { isDisguise, rates, readiness } from './traits'
+import { isDisguise, rates } from './characters'
 import { known } from './credibility'
 import type { PublicClaim, RoleId } from '../game'
 import { names } from '../roles'
@@ -151,11 +151,11 @@ const declarable = new Set(['seer', 'medium', 'knight', 'hunter', 'nekomata', 'v
 const liar = (role: RoleId | null) => role === 'werewolf' || role === 'madman'
 function counterChance(m: Mind, claim: PublicClaim) {
   const { role } = m.view.you
-  if (!m.traits || !declarable.has(claim.role)) return 0
-  if (role === claim.role) return readiness(m.traits).counter
+  if (!m.character || !declarable.has(claim.role)) return 0
+  if (role === claim.role) return m.character.claims.counter
   if ((role !== 'werewolf' && role !== 'madman') || known(m, claim.from) || count(m, claim.role) > 1) return 0
   if (m.disguise) return m.disguise === claim.role ? rates.rival.planned : 0
-  return isDisguise(claim.role) ? rates.rival[m.traits.bold ? 'bold' : 'honest'][role] : 0
+  return isDisguise(claim.role) ? rates.rival[role] * m.character.lies[role] : 0
 }
 // A liar must be able to speak second, or the second of two seers would always be real.
 export function counters(m: Mind, claim: PublicClaim, random: Random) {
@@ -166,7 +166,7 @@ function chance(m: Mind, c: PublicClaim) {
   if (c.result?.playerId === m.view.you.id && c.result.isWolf) return 0
   const holder = role === c.role
   if (!holder && role !== 'madman' && role !== 'werewolf') return 0
-  if (m.traits && !holder && m.disguise) return 0
+  if (m.character && !holder && m.disguise) return 0
   const n = m.view.settings.roles[c.role]
   if (!n || !declarable.has(c.role)) return 0
   if (n > 1) return m.turns?.some((t) => t.about === about(c) && t.kind === 'declare') ? 0 : rates.fellow
@@ -179,7 +179,7 @@ function sameClaim(key: string | undefined, c: PublicClaim) {
   return !!key && key.startsWith(JSON.stringify([c.from, c.day, c.role]).slice(0, -1) + ',')
 }
 function accepts(m: Mind, c: PublicClaim, random: Random, previous?: Turn) {
-  if (m.traits && m.view.settings.roles[c.role] === 1)
+  if (m.character && m.view.settings.roles[c.role] === 1)
     return sameClaim(m.counter, c) && (!liar(m.view.you.role) || count(m, c.role) < 3)
   if (previous && (previous.seen ?? previous.line) >= projectedLine(m, c.line)) return false
   const probability = chance(m, c)

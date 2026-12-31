@@ -1,4 +1,10 @@
-import type { Traits, Disguise } from '../domain/npc/traits'
+import {
+  characterOf,
+  formerCharacter,
+  type CharacterId,
+  type Disguise,
+  type FormerTraits,
+} from '../domain/npc/characters'
 import { project } from './view'
 import { publicDepartures } from '../domain/visibility'
 import { living } from '../domain/game'
@@ -21,7 +27,9 @@ export interface Pending {
   ready?: Reply
 }
 export interface Session {
-  traits?: Record<string, Traits>
+  characters?: Record<string, CharacterId>
+  // Only in games dealt before the characters.
+  traits?: Record<string, FormerTraits>
   disguises?: Record<string, Disguise>
   reportDraws?: Record<string, number>
   counters?: Record<string, string>
@@ -47,6 +55,11 @@ export interface Session {
   publish?: number
   pending?: Pending
 }
+export function charactersOf(r: Pick<Session, 'characters' | 'traits'>) {
+  const ids = r.characters ?? {}
+  const former = Object.entries(r.traits ?? {}).map(([id, t]) => [id, formerCharacter(t)] as const)
+  return Object.fromEntries([...former, ...Object.entries(ids)].map(([id, c]) => [id, characterOf(c)!]))
+}
 export function mind(r: Session, p: Player, now: number): Mind {
   const view = project(r.state, p.id, now)
   // Match the projected ids even after the bounded chat log drops old lines.
@@ -56,7 +69,7 @@ export function mind(r: Session, p: Player, now: number): Mind {
   )
   return {
     view,
-    traits: r.traits?.[p.id],
+    character: charactersOf(r)[p.id],
     disguise: r.disguises?.[p.id],
     reportDraw: r.reportDraws?.[p.id],
     counter: r.counters?.[p.id],

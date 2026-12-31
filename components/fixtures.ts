@@ -48,7 +48,13 @@ function departure(phase: Phase, seat: number, viewerOut: boolean): PlayerView['
   return null
 }
 
-const manners = ['目立ちたがり × ほら吹き', '様子見 × 正直', '目立ちたがり × 正直']
+const manners = [
+  { name: 'あまのじゃく', kana: 'あまのじゃく', habit: 'みんなが疑う人を、かばいたくなる' },
+  { name: '名探偵', kana: 'めいたんてい', habit: '票と発言の食いちがいを見のがさない' },
+  { name: 'ほら吹き', kana: 'ほらふき', habit: '村人でも、役のふりをすることがある' },
+  { name: '負けずぎらい', kana: 'まけずぎらい', habit: '疑われたら、疑い返す' },
+  { name: '聞き上手', kana: 'ききじょうず', habit: '質問して、話を引き出す' },
+]
 function roster(phase: Phase, role: RoleId, left: boolean, done: boolean): PlayerView[] {
   const lobby = phase === 'lobby'
   const reveal = left || phase === 'ended'
@@ -67,7 +73,7 @@ function roster(phase: Phase, role: RoleId, left: boolean, done: boolean): Playe
       role: !lobby && visible ? (part ?? role) : null,
       ready: i === 0 && done,
       claim: i === 7 && phase === 'day' ? 'seer' : null,
-      ...(phase === 'ended' && i > 2 && { traits: manners[i % manners.length] }),
+      ...(phase === 'ended' && i > 2 && { character: manners[i % manners.length] }),
     }
   })
 }

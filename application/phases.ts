@@ -1,4 +1,4 @@
-import { dealTraits, disguise, hunchChance } from '../domain/npc/traits'
+import { characters, dealCharacters, disguise, rates } from '../domain/npc/characters'
 import { reasonWords } from '../domain/npc/reasons'
 import { living } from '../domain/game'
 import { mind, type Session } from './session'
@@ -13,11 +13,12 @@ import type { State } from './state'
 function resetGame(r: Session, c: Clock) {
   const s = r.state
   const bots = s.players.filter((p) => p.isNpc)
-  const traits = dealTraits(bots.length, c.random)
-  r.traits = Object.fromEntries(bots.map((p, i) => [p.id, traits[i]]))
+  const dealt = dealCharacters(bots.length, c.random)
+  r.characters = Object.fromEntries(bots.map((p, i) => [p.id, dealt[i]]))
+  r.traits = undefined
   r.disguises = {}
   for (const p of bots) {
-    const role = disguise(r.traits[p.id], p.role, s.settings.roles, c.random)
+    const role = disguise(characters[r.characters[p.id]], p.role, s.settings.roles, c.random)
     if (role) r.disguises[p.id] = role
   }
   r.game = c.id?.() ?? String(s.serial)
@@ -49,10 +50,10 @@ function morning(r: Session, c: Clock) {
   r.defences = []
   for (const p of living(s).filter((p) => p.isNpc)) {
     const m = mind(r, p, c.now)
-    if (m.traits) r.reportDraws[p.id] = c.random()
+    if (m.character) r.reportDraws[p.id] = c.random()
     const id = chooseHunch(m, c.random)
     if (id) r.hunches[p.id] = id
-    if (c.random() >= 1 - hunchChance(m.traits)) r.independent.push(p.id)
+    if (c.random() >= 1 - (m.character?.hunch ?? rates.legacy.hunch)) r.independent.push(p.id)
   }
   schedule(r, c)
 }

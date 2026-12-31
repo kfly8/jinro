@@ -261,6 +261,7 @@ it('voices every built-in sentence in every avatar', () => {
     { kind: 'greet' },
     { kind: 'defend' },
     { kind: 'defend', why: '言った通りに投票した' },
+    { kind: 'defend', candidate: name, why: '自分を疑ってきた' },
     { kind: 'object', name },
     { kind: 'object', name, candidate: 'フク', why },
     { kind: 'object', name, why: '占い師に人狼じゃないと言われた' },
