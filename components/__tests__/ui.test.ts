@@ -46,6 +46,7 @@ it.each([
   'avatar',
   'role-art',
   'marked-text',
+  'install',
 ])('compiles %s as a Barefoot component', (name) => {
   expect(compile(name).root).toBeTruthy()
 })

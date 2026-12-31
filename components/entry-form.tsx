@@ -3,6 +3,7 @@
 import { createSignal, onMount } from '@barefootjs/client'
 import { NAME_MAX, PASSPHRASE_MAX } from '../shared/protocol'
 import { closeDialog, openDialog } from '@/components/dialogs'
+import { Install } from './install'
 import { initialProfile, joinRoom, returnOption, returnToRoom, spread, suggest } from '../client/entry'
 
 export const faces = [
@@ -225,6 +226,7 @@ export function EntryForm() {
           おやくそく
         </button>
       </p>
+      <Install />
     </form>
   )
 }
