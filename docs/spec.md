@@ -6,7 +6,7 @@ A family plays werewolf on their own phones, tablets or PCs, in the same room or
 
 ## Installation
 
-Below the entry form, 「ホーム画面に追加」 opens the browser’s own install question where the browser offers one, and explains the steps on iPhone and iPad, which offer none. It is hidden in the installed app and in browsers with neither. The app opens at home in either orientation. Play requires a connection. The service worker offers a retry link when navigation fails and caches nothing, so old pages cannot point to scripts removed by a deployment.
+Below the entry form, 「ホーム画面に追加」 opens the browser’s own install question where the browser offers one, and explains the steps on iPhone and iPad, which offer none. It is hidden in the installed app and in browsers with neither. The app opens at home in either orientation. On iPhone and iPad a thin strip in the colour of the sky at the top edge keeps the system from blurring the page there and colours the status bar. Play requires a connection. The service worker offers a retry link when navigation fails and caches nothing, so old pages cannot point to scripts removed by a deployment.
 
 Run `node scripts/icons.mjs` after editing `public/favicon.svg` to regenerate the PNGs with Playwright Chromium.
 

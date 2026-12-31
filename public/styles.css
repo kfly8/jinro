@@ -218,6 +218,32 @@ body:after {
   z-index: 4;
   mix-blend-mode: multiply;
 }
+/*
+ * An app on the iPhone home screen gets a haze over its top edge, unless WebKit finds a fixed, opaque
+ * box there. It must be more than 10px high. WebKit then paints the status bar in its colour.
+ */
+.sky-edge {
+  display: none;
+}
+@media (display-mode: standalone) {
+  @supports (-webkit-touch-callout: none) {
+    .sky-edge {
+      display: block;
+      position: fixed;
+      inset: 0 0 auto;
+      height: 12px;
+      z-index: 0;
+      background-color: var(--sky-target);
+    }
+    .home .sky-edge {
+      background-color: #091f32;
+    }
+    /* The grain is fixed as well, lies above and would be found instead. */
+    body:after {
+      top: 12px;
+    }
+  }
+}
 .scene :is(path, g, circle, use) {
   transition:
     fill 0.85s,
