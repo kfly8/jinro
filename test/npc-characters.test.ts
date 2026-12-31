@@ -280,6 +280,7 @@ it('turns a doubt back on its author only as a fighter, and never on a fellow wo
     'こむぎさん、私を疑ったんだね。',
     'ちがうよ！こむぎさん、ぼくを疑ってるの？',
     'こむぎさんはぼくを疑っているんだね。',
+    '私を疑ったこむぎさんを信じるよ。',
   ])
     expect(rejection(say, m, i), say).toBeDefined()
   for (const say of [
@@ -403,6 +404,9 @@ it('keeps the name of its own character to itself', () => {
   const i = { kind: 'greet' } as const
   expect(rejection('目立ちたがりだから、先に話すね！', m, i)).toBe('ownCharacter')
   expect(rejection('さあ、話そう！', m, i)).toBeUndefined()
+  m.character = characters.detective
+  for (const say of ['ぼくはめいたんていだよ！', 'ぼくは名 探偵だよ！'])
+    expect(rejection(say, m, i)).toBe('ownCharacter')
 })
 
 it('asks before it doubts as a listener and doubts before it asks as a detective', () => {

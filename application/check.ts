@@ -564,9 +564,9 @@ const rules = {
   incompleteComeback: ({ i, compact }) => {
     if (i.kind !== 'defend' || !i.candidate) return false
     const about = compact.split(/(?<=[。!?♪])/).filter((s) => s.includes(normalize(i.candidate!)))
-    return about.every((s) =>
-      /(?:疑|うたが)(?:った|ってい?る|ってい?た|ってきた|う)[んだのなねよか]*[。!?]*$/.test(s),
-    )
+    const trusting = /(?:信じ|しんじ|信用し?)(?:る|て(?:い)?る|たい|ます|する)|(?:怪し|あやし)くな|味方/
+    const repeating = /(?:疑|うたが)(?:った|ってい?る|ってい?た|ってきた|う)[んだのなねよか]*[。!?]*$/
+    return about.some((s) => trusting.test(s)) || about.every((s) => repeating.test(s))
   },
   unsupportedProtection,
   incompleteObjection: (line) => {
@@ -604,7 +604,10 @@ const rules = {
     !!i.about &&
     /疑|うたが|怪し|あやし|どうして|なぜ|名乗った理由|(?:本当|ほんとう?)(?:なの|に.*[?？])/.test(compact),
   // It stays a secret until the end.
-  ownCharacter: ({ m, say }) => !!m.character && say.includes(m.character.name),
+  ownCharacter: ({ m, text }) => {
+    const { name, kana } = m.character ?? {}
+    return !!name && [name, kana ?? name].some((n) => text.includes(hiragana(n)))
+  },
   // It sounds like ignoring the person.
   daydream: ({ text }) => /ぼ[ーお]+っとしてた/.test(text),
   borrowedReading: ({ m, i, compact, text }) =>

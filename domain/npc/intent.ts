@@ -361,10 +361,10 @@ function doubt({ top, chat, previous }: Context): Intent | undefined {
   )
     return { kind: 'doubt', name: top.p.name, why: top.why }
 }
-// One who likes to side with people needs no grounds, but never picks a suspect of its own.
+// One who likes to side with people needs no grounds. Nobody sides with their own suspect.
 function maySupport({ m, top, previous }: Context, id: string, value: number) {
-  if (value < 0) return true
-  return !!m.character?.backs && value < 0.3 && ![m.hunch, top?.p.id, previous?.target].includes(id)
+  if ([m.hunch, top?.p.id, previous?.target].includes(id)) return false
+  return value < (m.character?.backs ? 0.3 : 0)
 }
 function support(context: Context): Intent | undefined {
   const { ranked, accusedBy, m, v, chat } = context
