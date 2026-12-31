@@ -32,7 +32,7 @@ function suggestion(stem: string, form: 'let' | 'plain' | 'polite') {
   if (stem.endsWith('よ')) return stem.slice(0, -1) + (form === 'plain' ? 'る' : '')
   return stem.slice(0, -1) + rows[form][rows.let.indexOf(stem.at(-1)!)]
 }
-const question = /^(.+[たる])の$/
+const question = /(?:[たる]の|のはどう)$/
 // The first match decides. The first group stays.
 const endings: [Kind | 'suggest', RegExp, string?][] = [
   // What the speaker does is told, not felt.
@@ -48,7 +48,7 @@ const endings: [Kind | 'suggest', RegExp, string?][] = [
   ['nounFeel', /^(.+)だ(?:よね|ね|なあ?)$/],
   ['noun', /^(.+)だよ?$/],
   ['request', /^(.+[^っ]て|.+って)(?:よ|ね|ほしいな?)?$/],
-  ['ask', question],
+  ['ask', /^(.+[たる])の$/],
   ['feel', /^(.*かも)$/, 'しれない'],
   ['feel', /^(.+[うくすつぬぶむるぐたい])(?:よね|ね|なあ?)$/],
   ['tell', /^(.+[うくすつぬぶむるぐたい])[よぞ]?$/],

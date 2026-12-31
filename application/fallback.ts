@@ -42,12 +42,11 @@ export function builtLines(i: Intent, self: Speaker) {
   else fields.extra = ''
   const { built, voice } = personas[self.avatar]
   const topic = fields.topic && voiced(fields.topic, voice)
+  const plain = fields.topic && voiced(fields.topic, {})
   return templates(i, built).map((line) => {
     // An ending used once per line may already be in the frame.
-    const words = voice.once && line.includes(voice.once) ? fields : { ...fields, topic }
-    const say = line
-      .replace(/\{(\w+)\}/g, (_, key) => (words as Record<string, string>)[key])
-      .replace(/？[。！]/, '？')
+    const words = { ...fields, topic: voice.once && line.includes(voice.once) ? plain : topic }
+    const say = line.replace(/\{(\w+)\}/g, (_, key) => words[key]).replace(/？[。！]/, '？')
     if ([...say].length <= 60) return say
     if (i.kind === 'defend' && i.candidate)
       return 'ちがうよ。疑ってきた' + fields.candidate + 'のほうが気になる。'

@@ -27,6 +27,7 @@ it.each([
   ],
   ['ムギ', 'もう一度考えてみるね', 'もう一度考えてみるよ'],
   ['ムギ', 'どこでそう思ったの', 'どこでそう思ったの？'],
+  ['ココ', '質問し合うのはどう', '質問し合うのはどうだろうか？'],
   ['ココ', '今夜はたのんだよ', '今夜はたのんだのだ'],
   ['ココ', 'どこから話そうか', 'どこから話そうか'],
   ['ココ', '守ってくれるの！ありがとう', '守ってくれるの！ありがとう'],
@@ -69,6 +70,7 @@ it('never repeats a cry or ends a question with a full stop', () => {
       for (const kind of ['react', 'reply'] as const) {
         for (const say of builtLines({ kind, name: 'まめ', source: '', topic }, { name: 'ソラ', avatar })) {
           expect(say).not.toMatch(/？[。！]/)
+          if (/[たる]の$/.test(topic)) expect(say).toContain('？')
           if (voice.once) expect(say.split(voice.once).length, say).toBeLessThan(3)
         }
       }

@@ -587,7 +587,10 @@ it('checks every built-in line with a maximum-length name', () => {
             .replace('{n}', name + 'さん')
             .replace('{why}', why)
             .replace('{question}', question)
-            .replace('{topic}', voice.once && template.includes(voice.once) ? topic : voiced(topic, voice)),
+            .replace(
+              '{topic}',
+              voice.once && template.includes(voice.once) ? voiced(topic, {}) : voiced(topic, voice),
+            ),
         )
         expect(check(JSON.stringify({ say }), m, i), say).toBeTruthy()
       })
