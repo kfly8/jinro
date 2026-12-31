@@ -450,6 +450,13 @@ it('acknowledges a doubt only when it was voiced, and tells only its own ballot'
   expect(rejection('ゲンさんに入れたよ', m, reply)).toBeTruthy()
   m.view.lastVote = ballot
   expect(rejection('ゲンさんに入れたよ', m, reply)).toBeUndefined()
+  expect(rejection('ゲンさんに入れたのだ', m, reply)).toBeUndefined()
+  expect(rejection('ゲンさんに入れたのじゃないよ', m, reply)).toBeTruthy()
+  for (const no of ['うそだよ', 'じゃ無いよ', 'じゃねえよ', 'じゃございません', 'でありません'])
+    expect(rejection('ゲンさんに入れたの' + no, m, reply), no).toBeTruthy()
+  for (const yes of ['じゃ。', 'じゃよ', 'であります', 'ですわ', 'う'])
+    expect(rejection('ゲンさんに入れたの' + yes, m, reply), yes).toBeUndefined()
+  expect(rejection('ゲンさんに入れたのではないのだ', m, reply)).toBeTruthy()
   expect(rejection('ココさんに入れたよ', m, reply)).toBeTruthy()
   expect(rejection('まめさんはゲンさんに入れたよ', m, reply)).toBeTruthy()
   const cleared = { ...reply, source: 'ムギさん、ゲンは怪しくないよ' } as Intent

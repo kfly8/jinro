@@ -101,8 +101,9 @@ export type Intent = Wording &
     | { kind: 'doubt' | 'conclude'; name: string; why: string; confirm?: boolean }
     // `spoken` is the question in the first person, when it is about the asker.
     | { kind: 'ask'; name: string; question: string; spoken?: string; topic: Turn['topic']; key: string }
-    | { kind: 'reply'; name: string; source: string; topic: string }
-    | { kind: 'react'; name: string; source: string; topic: string }
+    // `slot` is the part of the topic that was filled in, such as a name.
+    | { kind: 'reply'; name: string; source: string; topic: string; slot?: string }
+    | { kind: 'react'; name: string; source: string; topic: string; slot?: string }
     | { kind: 'declare'; role: RoleId; name: string; fellow: boolean }
     | { kind: 'claim'; name: string; role: 'seer' | 'medium'; wolf: boolean }
   )

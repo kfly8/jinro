@@ -108,7 +108,7 @@ export function replyTo(
   slot = '',
 ): Intent {
   const { text, wording } = chooseWords(m, 'react/' + reactionKind, reactions[reactionKind].lines, random)
-  return { kind: 'react', name, source, topic: fill(text, slot), wording, reactionKind }
+  return { kind: 'react', name, source, topic: fill(text, slot), slot, wording, reactionKind }
 }
 type Reply = ReturnType<typeof discussion>['replies'][number]
 function ownBallot(m: Mind, { speaker, sign, line }: Reply): [ReactionKind, string?] {

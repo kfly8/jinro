@@ -216,6 +216,7 @@ export function smalltalkReply(m: Mind, owed: Owed, random: Random, claim?: Publ
     name: players.find((p) => p.id === owed.from)!.name,
     source: owed.text,
     topic: fill(answer, subject?.name ?? ''),
+    slot: subject?.name,
     subject: subject?.id,
     about: claim && about(claim),
     wording,
