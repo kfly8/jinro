@@ -59,7 +59,8 @@ it('marks AI names and shows a ghost even when the cause is withheld', () => {
   const p = v.players[4]
   expect(p.left).toBeNull()
   expect(p.alive).toBe(false)
-  expect(mentions(v.log[0].text, v.players)[0]).toMatchObject({ ai: true, text: p.name })
+  const departure = v.log.find((e) => e.kind === 'result')!
+  expect(mentions(departure.text, v.players)[0]).toMatchObject({ ai: true, text: p.name })
   expect(lines(v).at(-1)?.speaker?.isNpc).toBe(true)
 })
 it('counts all ballots, puts the exile first and preserves each voter', () => {
@@ -135,8 +136,11 @@ it('explains only the non-wolf roles in play below existing readings', () => {
 
 it('quotes the source of a reply only when another line stands between', () => {
   const v = fixture('day')
-  expect(lines(v).map((e) => e.quote)).toEqual(['', '', '', '', 'ミナ「おはよう。昨夜はどうだった？」'])
-  v.log = v.log.filter((e) => [2, 5].includes(e.id))
+  expect(v.log.map((e) => e.id)).toEqual(v.log.map((_, i) => i + 1))
+  const quotes = lines(v).map((e) => e.quote)
+  expect(quotes.pop()).toBe('ミナ「おはよう。昨夜はどうだった？」')
+  expect(quotes.join('')).toBe('')
+  v.log = v.log.filter((e) => [8, 11].includes(e.id))
   expect(lines(v).at(-1)!.quote).toBe('')
   v.log.shift()
   expect(lines(v).at(-1)!.quote).toBe('')

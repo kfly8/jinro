@@ -168,9 +168,19 @@ function history(phase: Phase): RoomView['log'] {
       from: null,
       text: '村のみんなが朝を迎えました。',
     })
+  if (phase === 'day')
+    for (const [from, text] of [
+      ['1', 'おはよう！よろしくね。'],
+      ['3', 'ホッホウ、ルゥなのだ。'],
+      ['7', 'ツキだよ。お茶でも飲もうかね。'],
+      ['1', 'だれがあやしいと思う？'],
+      ['3', 'まだ分からないのだ。'],
+      ['7', 'シロさんは静かだねえ。'],
+    ])
+      log.push({ id: log.length + 1, day: 1, phase, channel: 'public', kind: 'chat', from, text })
   if (afterAttack)
     log.push({
-      id: 1,
+      id: log.length + 1,
       day: 2,
       phase: 'morning',
       channel: 'public',
@@ -183,7 +193,7 @@ function history(phase: Phase): RoomView['log'] {
       ['1', 'おはよう。昨夜はどうだった？'],
       ['7', 'わたしは占い師。ミナは人狼じゃなかったよ。'],
       ['3', 'ソラはどう思う？'],
-      ['7', 'こわい音がしたよ。みんなは聞いた？', 2],
+      ['7', 'こわい音がしたよ。みんなは聞いた？', 8],
     ] as const)
       log.push({ id: log.length + 1, day: 2, phase, channel: 'public', kind: 'chat', from, text, replyTo })
   return log
