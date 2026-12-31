@@ -25,7 +25,7 @@ export function declaration(i: Extract<Intent, { kind: 'declare' }>) {
 const denying = /ちが|違|じゃな|ではあり|うそ|早|足りな|どうかな|考えておくれ/
 // Plain words of doubt, which a line that turns one back must have.
 export const suspecting =
-  /怪しい|あやしい|気にな[るりっ]|気にし|引っかか|候補(?!から)|しぼ|絞|赤信号|黄色信号/
+  /怪しい|あやしい|気にな[るりっ]|気にし|引っかか|候補(?!から|にし?な|にはし?な)|しぼ|絞|赤信号|黄色信号/
 export function denials({ defend }: Persona['built']) {
   const sentences = defend.flatMap((line) => line.match(/[^。！!？?]+[。！!？?♪]*/g) ?? [])
   return sentences.map((s) => s.trim()).filter((s) => denying.test(s) && !/[？?]/.test(s))

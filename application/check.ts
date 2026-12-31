@@ -613,7 +613,9 @@ const rules = {
     const { character } = m
     return (
       !!character &&
-      [character.name, character.kana].some((n) => text.replace('嫌い', 'ぎらい').includes(hiragana(n)))
+      [character.name, character.kana].some((n) =>
+        text.replace('嫌い', 'ぎらい').replace('好し', 'よし').includes(hiragana(n)),
+      )
     )
   },
   // It sounds like ignoring the person.
