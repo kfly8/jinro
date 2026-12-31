@@ -518,7 +518,9 @@ function known({ i, m, mentions }: Line, { p, start, after }: Line['mentions'][n
     (x) => x.start < start && /^(?:さん|くん|ちゃん)?(?:は|が|も|って)/.test(x.after),
   )
   if (other || p.id !== ownBallot(m)) return null
-  return /^(?:さん|くん|ちゃん)?に(?:入れ|いれ|投票し)(?:た|ました)(?!の|人|ひと)/.exec(after)
+  return /^(?:さん|くん|ちゃん)?に(?:入れ|いれ|投票し)(?:た|ました)(?!の(?!だ(?!れ)|です|であり|う|じゃ)|人|ひと)/.exec(
+    after,
+  )
 }
 function inventedReply(line: Line) {
   const { i, m, mentions } = line

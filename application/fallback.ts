@@ -3,6 +3,7 @@ import { names } from '../domain/roles'
 import { pick, type Random } from '../domain/random'
 import type { Intent, Mind } from '../domain/npc/mind'
 import { reasonOf } from '../domain/npc/reasons'
+import { voiced } from '../domain/npc/voice'
 import { previousLines, repeats } from './repetition'
 
 type Speaker = { name: string; avatar: number }
@@ -39,13 +40,19 @@ export function builtLines(i: Intent, self: Speaker) {
   if (i.kind === 'object' && i.why)
     fields.extra = (fields.candidate ? '候補は' + fields.candidate + '。' : '') + fields.why + '。'
   else fields.extra = ''
-  return templates(i, personas[self.avatar].built).map((line) => {
-    const say = line.replace(/\{(\w+)\}/g, (_, key) => fields[key])
+  const { built, voice } = personas[self.avatar]
+  const topic = fields.topic && voiced(fields.topic, voice)
+  return templates(i, built).map((line) => {
+    // An ending used once per line may already be in the frame.
+    const words = voice.once && line.includes(voice.once) ? fields : { ...fields, topic }
+    const say = line
+      .replace(/\{(\w+)\}/g, (_, key) => (words as Record<string, string>)[key])
+      .replace(/？[。！]/, '？')
     if ([...say].length <= 60) return say
     if (i.kind === 'defend' && i.candidate)
       return 'ちがうよ。疑ってきた' + fields.candidate + 'のほうが気になる。'
     if (i.kind === 'ask') return fields.n + '、' + fields.question
-    if (i.kind === 'react') return fields.n + '、' + i.topic + '。'
+    if (i.kind === 'react') return fields.n + '、' + topic + '。'
     if (i.kind === 'object') return fields.n + 'はまだ。' + fields.extra
     return say
   })

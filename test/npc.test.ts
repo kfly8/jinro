@@ -3,6 +3,7 @@ import { npcNames } from '../application/players'
 import { expect, it, vi } from 'vitest'
 import { lobby, seat, type State } from '../application/state'
 import { personas } from '../domain/npc/personas'
+import { voiced } from '../domain/npc/voice'
 import { step } from '../application/room'
 import { check, prompt, fallback, requestBody } from '../application/speech'
 import { apply, begin, complete, mind as buildMind, type Session } from '../application/director'
@@ -549,7 +550,7 @@ it.each([
 it('checks every built-in line with a maximum-length name', () => {
   const name = 'あ'.repeat(NAME_MAX)
   const m = mind(setup())
-  for (const [avatar, { built }] of personas.entries()) {
+  for (const [avatar, { built, voice }] of personas.entries()) {
     expect(fallback({ kind: 'hello' }, { name: npcNames[avatar] + 'ん', avatar }, zero)).toContain(
       npcNames[avatar] + 'ん',
     )
@@ -566,7 +567,7 @@ it('checks every built-in line with a maximum-length name', () => {
     ] as const) {
       const why = '占い師に人狼と言われた'
       const question = name + 'さんを占ったのはどうして？'
-      const topic = name + 'さんのこと、もう少し調べよう'
+      const topic = name + 'さんに票が行くか注目だね'
       const i: Intent =
         kind === 'ask'
           ? { kind, name, question, topic: 'claim', key: '' }
@@ -586,7 +587,7 @@ it('checks every built-in line with a maximum-length name', () => {
             .replace('{n}', name + 'さん')
             .replace('{why}', why)
             .replace('{question}', question)
-            .replace('{topic}', topic),
+            .replace('{topic}', voice.once && template.includes(voice.once) ? topic : voiced(topic, voice)),
         )
         expect(check(JSON.stringify({ say }), m, i), say).toBeTruthy()
       })
