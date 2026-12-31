@@ -8,7 +8,7 @@ import { lobby, seat } from '../application/state'
 import { enterPhase } from '../application/phases'
 import { project } from '../application/view'
 import { check, rejection } from '../application/check'
-import { builtLines } from '../application/fallback'
+import { builtLines, denials } from '../application/fallback'
 import { prompt } from '../application/speech'
 import { nextOwed } from '../application/replies'
 import { preset, type Phase, type RoleId } from '../shared/protocol'
@@ -267,14 +267,22 @@ it('turns a doubt back on its author only as a fighter, and never on a fellow wo
   const i = intent(m, zero, false)
   expect(i).toMatchObject({ kind: 'defend', candidate: 'こむぎ', reasonKind: 'doubtedMe' })
   const self = m.view.players[1]
-  for (const [avatar] of personas.entries()) {
+  for (const [avatar, { built }] of personas.entries()) {
     self.avatar = avatar
+    expect(denials(built).length, built.hello[0]).toBeGreaterThan(0)
     for (const draw of [zero, high]) {
       const back = intent(m, draw, false)
       for (const line of builtLines(back, self)) expect(rejection(line, m, back), line).toBeUndefined()
     }
   }
   expect(prompt(m, i)[1].content).toContain('こむぎさんを疑い返す')
+  for (const say of ['こむぎさん、私を疑ったんだね。', 'ちがうよ！こむぎさん、ぼくを疑ってるの？'])
+    expect(rejection(say, m, i), say).toBeDefined()
+  for (const say of [
+    'ちがうぞ！ぼくを疑ってきたこむぎさんこそあやしいぜ！',
+    'ぼくじゃない！疑ってきたこむぎさんが気になるぞ',
+  ])
+    expect(rejection(say, m, i), say).toBeUndefined()
   expect(speak(r)).toMatchObject({ kind: 'defend', candidate: 'こむぎ' })
   expect(r.history![1].said[1]).toBe('0')
   r.state.players[0].role = r.state.players[1].role = 'werewolf'

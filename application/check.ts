@@ -560,6 +560,14 @@ const rules = {
   // Both count as a defence, so neither may side with the accusers.
   concession: ({ i, compact }) =>
     (i.kind === 'defend' || i.kind === 'object') && concessions.some((pattern) => pattern.test(compact)),
+  // 「こむぎさん、私を疑ったんだね」 only repeats the doubt.
+  incompleteComeback: ({ i, compact }) => {
+    if (i.kind !== 'defend' || !i.candidate) return false
+    const about = compact.split(/(?<=[。!?♪])/).filter((s) => s.includes(normalize(i.candidate!)))
+    return about.every((s) =>
+      /(?:疑|うたが)(?:った|ってる|ってた|ってきた|う)[んだのなねよか]*[。!?]*$/.test(s),
+    )
+  },
   unsupportedProtection,
   incompleteObjection: (line) => {
     const { i, say, mentions } = line
