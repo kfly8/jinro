@@ -180,7 +180,7 @@ function history(phase: Phase): RoomView['log'] {
       log.push({ id: log.length + 1, day: 1, phase, channel: 'public', kind: 'chat', from, text })
   if (afterAttack)
     log.push({
-      id: 1,
+      id: log.length + 1,
       day: 2,
       phase: 'morning',
       channel: 'public',

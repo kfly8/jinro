@@ -136,6 +136,7 @@ it('explains only the non-wolf roles in play below existing readings', () => {
 
 it('quotes the source of a reply only when another line stands between', () => {
   const v = fixture('day')
+  expect(v.log.map((e) => e.id)).toEqual(v.log.map((_, i) => i + 1))
   const quotes = lines(v).map((e) => e.quote)
   expect(quotes.pop()).toBe('ミナ「おはよう。昨夜はどうだった？」')
   expect(quotes.join('')).toBe('')
