@@ -4,6 +4,7 @@ import type { RoomView, ClientMessage, Phase, RoleId } from '../shared/protocol'
 import { ROLE_IDS } from '../shared/protocol'
 import { connect } from '../client/connection'
 import { storedSeat } from '../client/storage'
+import { watchKeyboard } from '../client/viewport'
 import { fixture, phases } from '@/components/fixtures'
 import { focused, stage } from '@/components/presentation'
 import { roles } from '@/components/roles'
@@ -49,15 +50,7 @@ export function Village({ preview }: { preview: boolean }) {
   }
   const send = (m: ClientMessage) => dispatch(m)
   onMount(() => {
-    const adjust = () => {
-      const viewport = window.visualViewport
-      if (!viewport) return
-      const keyboard = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)
-      document.documentElement.style.setProperty('--keyboard', keyboard + 'px')
-      document.body.classList.toggle('typing', keyboard > 80)
-    }
-    window.visualViewport?.addEventListener('resize', adjust)
-    window.visualViewport?.addEventListener('scroll', adjust)
+    watchKeyboard()
     if (preview) {
       const q = new URLSearchParams(location.search)
       if (q.has('promise')) syncPromise = promiseDialog()

@@ -1798,14 +1798,33 @@ body:not([data-light='night']) .game .howl {
     display: none;
   }
 }
+/* While the keyboard is up, the talk gets every line it can. */
+body.typing[data-phase='day'] #book.game {
+  height: var(--visible);
+}
 body.typing[data-phase='day'] .game .shell {
-  padding-top: 0;
+  padding-block: 0 6px;
 }
 body.typing[data-phase='day'] .game :is(nav, .brand, .scene, #switches, .intro, .members, header) {
   display: none;
 }
-body.typing[data-phase='day'] .chips {
+body.typing .chips,
+body.typing[data-phase='day'] :is(.actions, .votes, .look-back) {
   display: none;
+}
+body.typing[data-phase='day'] .play {
+  padding: 8px 12px;
+}
+body.typing[data-phase='day'] .message {
+  margin: 6px 0;
+  line-height: 1.45;
+}
+body.typing[data-phase='day'] .message svg {
+  width: 32px;
+}
+body.typing[data-phase='day'] .message > div > div {
+  padding: 5px 10px;
+  margin-top: 1px;
 }
 .ballot:nth-child(2) {
   animation-delay: 110ms;

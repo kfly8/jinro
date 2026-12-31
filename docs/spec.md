@@ -57,7 +57,7 @@ A player who reloads or loses the connection gets the same seat back with the to
 - When a player picks a target for a seer or medium claim, preselect their private reading if they claim their own role and have read that target. Otherwise select 「人狼ではない」. Players can change the result to bluff. View updates preserve their choice.
 - Explain the vote count or tie first. Show voters for the exiled player and any public reasons, flag automatic human votes as 「時間切れ」 and collapse other ballots. The latest vote remains available the following day and at the end.
 - 「部屋を出る」 is in the 「⋯」 menu at the top, away from the buttons of the game, and asks for confirmation. After the game it is also at the bottom of the page.
-- From day two, the log of the discussion has a button to jump to the start of the previous day and back to the newest line. All earlier days stay in the log. New lines do not move someone who is reading back; each phase opens at the newest line.
+- From day two, the log of the discussion has a button to jump to the start of the previous day and back to the newest line. All earlier days stay in the log. New lines do not move someone who is reading back; each phase opens at the newest line. While the on-screen keyboard is up, the discussion shows only the log, the text box and 「送る」, sized to what the keyboard leaves visible; the ready-made phrases are put away in every phase. Closing the keyboard brings the rest back.
 - In every chat, Enter inserts a line break or confirms composition. Only 「送る」 sends. Convert line breaks to spaces.
 
 ## Timers
