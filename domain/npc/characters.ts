@@ -4,7 +4,7 @@ import type { RoleCounts, RoleId } from '../game'
 type Liar = 'werewolf' | 'madman' | 'villager'
 export type Character = {
   name: string
-  kana?: string
+  kana: string
   // Shown under the name once the game is over.
   habit: string
   // For the model: how to talk, never what to decide.
@@ -43,6 +43,7 @@ export type Character = {
 export const characters = {
   star: {
     name: '目立ちたがり',
+    kana: 'めだちたがり',
     habit: '真っ先に名乗りたがる',
     tone: '目立つのが大好き。自信たっぷりに話す',
     claims: { counter: 0.9, opening: 0.8, clear: 0.95, volunteer: 0.35 },
@@ -54,6 +55,7 @@ export const characters = {
   },
   boaster: {
     name: 'ほら吹き',
+    kana: 'ほらふき',
     habit: '村人でも、役のふりをすることがある',
     tone: '大げさに話を盛る。ただし事実は変えない',
     claims: { counter: 0.6, opening: 0.4, clear: 0.6, volunteer: 0.15 },
@@ -113,6 +115,7 @@ export const characters = {
   },
   doubter: {
     name: 'うたぐり屋',
+    kana: 'うたぐりや',
     habit: '名乗りも言い訳も、なかなか信じない',
     tone: '何でもまず疑ってかかる。いじわるは言わない',
     claims: { counter: 0.3, opening: 0.15, clear: 0.3, volunteer: 0.03 },
@@ -124,6 +127,7 @@ export const characters = {
   },
   kind: {
     name: 'お人よし',
+    kana: 'おひとよし',
     habit: '言われたことを、すぐ信じる',
     tone: 'やさしくて、相手のいいところを見つける',
     claims: { counter: 0.3, opening: 0.3, clear: 0.55, volunteer: 0.08 },
@@ -135,6 +139,7 @@ export const characters = {
   },
   contrary: {
     name: 'あまのじゃく',
+    kana: 'あまのじゃく',
     habit: 'みんなが疑う人を、かばいたくなる',
     tone: 'ひねくれていて、わざと逆を行くのが好き',
     claims: { counter: 0.45, opening: 0.25, clear: 0.4, volunteer: 0.08 },
@@ -148,6 +153,7 @@ export const characters = {
   },
   fighter: {
     name: '負けずぎらい',
+    kana: 'まけずぎらい',
     habit: '疑われたら、疑い返す',
     tone: '勝ち気で、言われたら言い返す',
     claims: { counter: 0.8, opening: 0.3, clear: 0.6, volunteer: 0.08 },
@@ -160,6 +166,7 @@ export const characters = {
   },
   follower: {
     name: 'ついていく派',
+    kana: 'ついていくは',
     habit: '信じた人の意見に乗る',
     tone: '人なつっこくて、相手に合わせる',
     claims: { counter: 0.15, opening: 0.07, clear: 0.15, volunteer: 0.01 },
@@ -171,6 +178,7 @@ export const characters = {
   },
   listener: {
     name: '聞き上手',
+    kana: 'ききじょうず',
     habit: '質問して、話を引き出す',
     tone: '相手に興味があって、話をよく聞く',
     claims: { counter: 0.15, opening: 0.05, clear: 0.1, volunteer: 0.01 },

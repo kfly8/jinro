@@ -383,8 +383,9 @@ function pileOn({ m, v, chat, self }: Context, id: string) {
   for (const [from, o] of chat.opinions.get(id) ?? []) if (o.value > 0) voices.add(from)
   for (const c of m.claims)
     if (c.day === v.day && c.result?.playerId === id && c.result.isWolf) voices.add(c.from)
+  if (!m.character?.objects) return voices.size >= 2
   voices.delete(self.id)
-  return voices.size >= (m.character?.objects ? 1 : 2)
+  return voices.size > 0
 }
 function objection(context: Context): Intent | undefined {
   const { m, self, chat, facts, top, random } = context

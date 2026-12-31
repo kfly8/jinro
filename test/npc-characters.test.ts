@@ -174,7 +174,7 @@ it('reveals only the short description at the end, even to ghosts and wolves', (
         if (p.isNpc && phase === 'ended')
           expect(p.character).toStrictEqual({
             name: '目立ちたがり',
-            kana: undefined,
+            kana: 'めだちたがり',
             habit: '真っ先に名乗りたがる',
           })
         else expect(p).not.toHaveProperty('character')
@@ -281,11 +281,14 @@ it('turns a doubt back on its author only as a fighter, and never on a fellow wo
     'ちがうよ！こむぎさん、ぼくを疑ってるの？',
     'こむぎさんはぼくを疑っているんだね。',
     '私を疑ったこむぎさんを信じるよ。',
+    'ちがうよ。ぼくはこむぎさんに疑われて悲しいよ。',
+    'ぼくがあやしいって？こむぎさん、ちがうよ。',
   ])
     expect(rejection(say, m, i), say).toBeDefined()
   for (const say of [
     'ちがうぞ！ぼくを疑ってきたこむぎさんこそあやしいぜ！',
     'ぼくじゃない！疑ってきたこむぎさんが気になるぞ',
+    'ちがうよ。自分を疑ってきたこむぎさんを、こむぎさんを疑うよ。',
   ])
     expect(rejection(say, m, i), say).toBeUndefined()
   expect(speak(r)).toMatchObject({ kind: 'defend', candidate: 'こむぎ' })
@@ -404,6 +407,10 @@ it('keeps the name of its own character to itself', () => {
   const i = { kind: 'greet' } as const
   expect(rejection('目立ちたがりだから、先に話すね！', m, i)).toBe('ownCharacter')
   expect(rejection('さあ、話そう！', m, i)).toBeUndefined()
+  for (const c of Object.values(characters)) {
+    m.character = c
+    expect(rejection('じつは' + c.kana + 'だよ！', m, i)).toBe('ownCharacter')
+  }
   m.character = characters.detective
   for (const say of ['ぼくはめいたんていだよ！', 'ぼくは名 探偵だよ！'])
     expect(rejection(say, m, i)).toBe('ownCharacter')

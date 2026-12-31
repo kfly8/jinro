@@ -56,7 +56,7 @@ export interface PlayerView extends Pick<
   'id' | 'name' | 'isNpc' | 'alive' | 'left' | 'role' | 'claim'
 > {
   /** What an NPC was like, only after the game ends. */
-  character?: { name: string; kana?: string; habit: string }
+  character?: { name: string; kana: string; habit: string }
   avatar: number
   isHost: boolean
   connected: boolean

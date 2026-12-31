@@ -44,14 +44,10 @@ export function Roster(props: Controls) {
             {p.character && (
               <small className="character">
                 <b>
-                  {p.character.kana ? (
-                    <ruby>
-                      {p.character.name}
-                      <rt>{p.character.kana}</rt>
-                    </ruby>
-                  ) : (
-                    p.character.name
-                  )}
+                  <ruby>
+                    {p.character.name}
+                    {p.character.kana !== p.character.name && <rt>{p.character.kana}</rt>}
+                  </ruby>
                 </b>
                 {p.character.habit}
               </small>
