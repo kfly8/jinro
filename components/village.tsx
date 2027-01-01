@@ -234,7 +234,7 @@ export function Village({ preview }: { preview: boolean }) {
             <button>閉じる</button>
           </form>
           <button aria-pressed={kana()} onClick={() => setKana(kanaChoice(!kana()))}>
-            お試しキーボード<span>{kana() ? '入' : '切'}</span>
+            コンパクトキーボード<span>{kana() ? '入' : '切'}</span>
           </button>
           <button
             onClick={() => {

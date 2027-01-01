@@ -46,14 +46,17 @@ it('ignores malformed profiles and validates each field independently', () => {
   expect(profile()).toEqual({})
 })
 
-it('opts into the kana pad per browser', () => {
+it.each([true, false])('starts the compact keyboard by touch (%s) until the player chooses', (touch) => {
   const data = new Map<string, string>()
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: coarse)' && touch }))
   vi.stubGlobal('localStorage', { getItem: data.get.bind(data), setItem: data.set.bind(data) })
-  expect(kanaChoice()).toBe(false)
+  expect(kanaChoice()).toBe(touch)
+  expect(data.size).toBe(0)
   kanaChoice(true)
   expect(kanaChoice()).toBe(true)
   kanaChoice(false)
   expect(kanaChoice()).toBe(false)
   vi.stubGlobal('localStorage', undefined)
+  expect(kanaChoice()).toBe(touch)
   expect(kanaChoice(true)).toBe(true)
 })
