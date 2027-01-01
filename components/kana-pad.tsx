@@ -61,8 +61,7 @@ export function KanaPad({
         <button className="kana-swap" type="button" aria-label="標準のキーボードにする" onClick={standard}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
             <circle cx="12" cy="12" r="10" />
-            <ellipse cx="12" cy="12" rx="4.6" ry="10" />
-            <path d="M12 2v20M2 12h20M5 5.3q7 4 14 0M5 18.7q7-4 14 0" />
+            <path d="M12 2a4.6 10 0 0 0 0 20a4.6 10 0 0 0 0-20M12 2v20M2 12h20M5 5.3q7 4 14 0M5 18.7q7-4 14 0" />
           </svg>
         </button>
         <div id="kana-list" aria-label="候補">
