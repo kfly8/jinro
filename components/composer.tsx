@@ -156,7 +156,18 @@ export function Composer(props: Controls & { kana: boolean }) {
             <em>{!text() && !pending() ? channels[channel()] + 'に話す' : ''}</em>
           </button>
           <button type="button" hidden={!opened()} aria-label="1文字消す" onClick={remove}>
-            ⌫
+            <svg
+              className="kana-delete"
+              viewBox="0 0 26 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M8 2h15a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8l-7-8zM12 7l6 6M18 7l-6 6" />
+            </svg>
           </button>
           <textarea
             hidden={pad()}

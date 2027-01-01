@@ -2201,7 +2201,8 @@ body.typing[data-phase='day'] .message > div > div {
   min-width: 15em;
   margin: 0;
 }
-.kana-swap svg {
+.kana-swap svg,
+.kana-delete {
   display: block;
   width: 26px;
 }
