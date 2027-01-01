@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { kanaChoice, profile, roomPromise } from './storage'
+import { profile, roomPromise } from './storage'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -44,16 +44,4 @@ it('ignores malformed profiles and validates each field independently', () => {
   vi.stubGlobal('localStorage', undefined)
   expect(profile({ name: 'もち', avatar: 0 })).toEqual({})
   expect(profile()).toEqual({})
-})
-
-it('opts into the compact keyboard per browser', () => {
-  const data = new Map<string, string>()
-  vi.stubGlobal('localStorage', { getItem: data.get.bind(data), setItem: data.set.bind(data) })
-  expect(kanaChoice()).toBe(false)
-  kanaChoice(true)
-  expect(kanaChoice()).toBe(true)
-  kanaChoice(false)
-  expect(kanaChoice()).toBe(false)
-  vi.stubGlobal('localStorage', undefined)
-  expect(kanaChoice(true)).toBe(true)
 })
