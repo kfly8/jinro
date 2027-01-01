@@ -1403,7 +1403,9 @@ body:not([data-light='night']) .game .howl {
   text-align: left;
 }
 .secret button {
+  display: block;
   width: 92%;
+  margin-inline: auto;
 }
 .morning {
   padding: 32px 14px;
