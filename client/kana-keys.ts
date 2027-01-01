@@ -15,7 +15,6 @@ const CROSS = [-1, 2, -1, 1, 0, 3, -1, 4, -1]
 
 function showGuide(guide: HTMLElement, button: HTMLElement, chars: string) {
   const key = button.getBoundingClientRect()
-  const tray = guide.parentElement!.getBoundingClientRect()
   guide.replaceChildren(
     ...CROSS.map((i) => {
       const cell = document.createElement('span')
@@ -24,10 +23,14 @@ function showGuide(guide: HTMLElement, button: HTMLElement, chars: string) {
       return cell
     }),
   )
-  guide.style.setProperty('--w', key.width + 'px')
-  guide.style.setProperty('--h', key.height + 'px')
-  guide.style.left = key.left - tray.left + key.width / 2 + 'px'
-  guide.style.top = key.top - tray.top + key.height / 2 + 'px'
+  // Cells beside the edge of the screen shrink to the room there is.
+  const room = (size: number, space: number) => Math.min(size, space - 2)
+  const left = room(key.width, key.left)
+  const right = room(key.width, window.innerWidth - key.right)
+  const below = room(key.height, window.innerHeight - key.bottom)
+  guide.style.gridTemplate = `${key.height}px ${key.height}px ${below}px / ${left}px ${key.width}px ${right}px`
+  guide.style.left = key.left - left + 'px'
+  guide.style.top = key.top - key.height + 'px'
   guide.hidden = false
 }
 

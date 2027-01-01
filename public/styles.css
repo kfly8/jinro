@@ -2256,21 +2256,21 @@ body.kana-open #stage {
   margin-inline: -10px;
   translate: 30% 28%;
 }
+/* Fixed, because the card around the pad hides what leaves it. */
 .kana-guide {
-  position: absolute;
+  position: fixed;
   display: grid;
-  grid-template: repeat(3, var(--h)) / repeat(3, var(--w));
-  translate: -50% -50%;
   z-index: 3;
   pointer-events: none;
 }
 .kana-guide span {
   display: grid;
-  place-items: center;
+  place-content: center;
   background: var(--paper);
   border: 1px solid var(--ink);
   border-radius: 9px;
   font-size: 22px;
+  line-height: 1;
   font-weight: 700;
 }
 .kana-guide span:empty {
