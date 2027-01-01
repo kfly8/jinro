@@ -1407,6 +1407,9 @@ body:not([data-light='night']) .game .howl {
   width: 92%;
   margin-inline: auto;
 }
+.secret button + button {
+  margin-top: 12px;
+}
 .morning {
   padding: 32px 14px;
   background: radial-gradient(ellipse at bottom, #ffd77b, transparent 73%);
