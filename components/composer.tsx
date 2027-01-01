@@ -5,7 +5,7 @@ import { chatText, channels, type Controls } from '@/components/presentation'
 import { openDialog, closeDialog } from '@/components/dialogs'
 import { Avatar } from './avatar'
 import { KanaPad } from './kana-pad'
-import { candidates, typed, withMark, type Key, type Mark } from '../client/kana'
+import { candidates, typed, nextVariant, type Key } from '../client/kana'
 
 export function Composer(props: Controls & { kana: boolean }) {
   const [text, setText] = createSignal('')
@@ -67,15 +67,15 @@ export function Composer(props: Controls & { kana: boolean }) {
     setKeys([])
   }
   const press = (key: Key) => {
-    if (key.row === '、') {
-      take(best() + (key.kana ?? key.row))
+    if (key.kana === '、') {
+      take(best() + key.kana)
       return
     }
     if (keys().length < 30 && text().length + keys().length < CHAT_MAX) setKeys([...keys(), key])
   }
-  const mark = (sign: Mark) => {
+  const mark = () => {
     const last = keys().at(-1)
-    if (last) setKeys([...keys().slice(0, -1), withMark(last, sign)])
+    if (last) setKeys([...keys().slice(0, -1), nextVariant(last)])
   }
   const remove = () => {
     if (keys().length) setKeys(keys().slice(0, -1))
@@ -156,6 +156,15 @@ export function Composer(props: Controls & { kana: boolean }) {
             <i hidden={!opened()}></i>
             <em>{!text() && !pending() ? channels[channel()] + 'に話す' : ''}</em>
           </button>
+          <button
+            type="button"
+            hidden={!opened()}
+            className="kana-mark"
+            aria-label="濁点・小さい字"
+            onClick={mark}
+          >
+            <span>゛゜</span>小
+          </button>
           <textarea
             hidden={pad()}
             onBlur={() => {
@@ -179,7 +188,6 @@ export function Composer(props: Controls & { kana: boolean }) {
           pending={!!pending()}
           unmatched={unmatched()}
           press={press}
-          mark={mark}
           take={take}
           remove={remove}
           standard={useStandard}

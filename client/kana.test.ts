@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import * as fc from 'fast-check'
-import { attack, candidates, rowOf, rows, sentences, typed, withMark, type Mark } from './kana'
+import { attack, candidates, rowOf, rows, sentences, typed, nextVariant } from './kana'
 import { CHAT_MAX } from '../shared/protocol'
 import { roles } from '../components/roles'
 
@@ -86,23 +86,13 @@ it('puts exact typing first and offers plain taps as typed after the best word',
   expect(candidates(taps('らあや'), { living }).slice(0, 2)).toEqual(['ルゥがあやしい', 'らあや'])
 })
 
-it.each([
-  ['か', '゛', 'が'],
-  ['が', '゛', 'か'],
-  ['は', '゜', 'ぱ'],
-  ['ば', '゜', 'ぱ'],
-  ['ぱ', '゛', 'ば'],
-  ['つ', '小', 'っ'],
-  ['っ', '゛', 'づ'],
-  ['う', '゛', 'ゔ'],
-  ['ょ', '小', 'よ'],
-])('changes %s with %s to %s', (kana, mark, changed) => {
-  expect(withMark({ row: rowOf[kana], kana }, mark as Mark)).toEqual({ row: rowOf[kana], kana: changed })
-})
-
-it('marks a plain tap and leaves characters without that mark alone', () => {
-  expect(withMark({ row: 'さ' }, '゛')).toEqual({ row: 'さ', kana: 'ざ' })
-  for (const mark of ['゛', '゜', '小'] as const) expect(withMark({ row: 'な' }, mark)).toEqual({ row: 'な' })
+it.each(['かが', 'はばぱ', 'つっづ', 'うぅゔ', 'やゃ', 'な'])('goes round %s and back', (round) => {
+  const all = [...round]
+  all.forEach((kana, i) => {
+    const next = all[(i + 1) % all.length]
+    expect(typed([nextVariant({ row: rowOf[kana], kana })])).toBe(next)
+  })
+  if (rows.includes(all[0])) expect(typed([nextVariant({ row: all[0] })])).toBe(all[1] ?? all[0])
 })
 
 it('offers what was typed when no word matches', () => {

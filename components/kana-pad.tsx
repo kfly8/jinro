@@ -1,6 +1,6 @@
 'use client'
 import { createEffect, onCleanup } from '@barefootjs/client'
-import { rows, type Key, type Mark } from '../client/kana'
+import { rows, type Key } from '../client/kana'
 import { bindKeys } from '../client/kana-keys'
 import { setTyping } from '../client/viewport'
 
@@ -10,7 +10,6 @@ type PadProps = {
   pending: boolean
   unmatched: boolean
   press: (key: Key) => void
-  mark: (sign: Mark) => void
   take: (value: string) => void
   remove: () => void
   standard: () => void
@@ -23,7 +22,6 @@ export function KanaPad({
   pending,
   unmatched,
   press,
-  mark,
   take,
   remove,
   standard,
@@ -92,30 +90,11 @@ export function KanaPad({
         </button>
       </div>
       <div className="kana-keys">
-        <button type="button" className="kana-mark" aria-label="濁点" onClick={() => mark('゛')}>
-          <b>゛</b>
-        </button>
-        {rows.slice(0, 5).map((row) => (
+        {rows.map((row) => (
           <button key={row} type="button" data-row={row} aria-label={row + '行'}>
             {row}
           </button>
         ))}
-        <button type="button" className="kana-mark" aria-label="小さい字" onClick={() => mark('小')}>
-          小
-        </button>
-        <button type="button" className="kana-mark" aria-label="半濁点" onClick={() => mark('゜')}>
-          <b>゜</b>
-        </button>
-        {rows.slice(5).map((row) => (
-          <button key={row} type="button" data-row={row} aria-label={row + '行'}>
-            {row}
-          </button>
-        ))}
-        <button type="button" className="kana-mark" data-row="、" aria-label="句読点">
-          、。
-          <br />
-          ？！
-        </button>
       </div>
       <div className="kana-guide" hidden aria-hidden="true"></div>
     </div>

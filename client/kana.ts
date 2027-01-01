@@ -11,12 +11,10 @@ export const flicks: Record<string, string> = {
   ま: 'まみむめも',
   や: 'や ゆ よ',
   ら: 'らりるれろ',
-  わ: 'わをんー ',
-  '、': '、。？！ ',
+  わ: 'わをんー、',
 }
-export const rows = Object.keys(flicks).filter((row) => row !== '、')
+export const rows = Object.keys(flicks)
 export type Key = { row: string; kana?: string }
-export type Mark = '゛' | '゜' | '小'
 
 const LARGE: Record<string, string> = {
   ぁ: 'あ',
@@ -32,23 +30,22 @@ const LARGE: Record<string, string> = {
 const SMALL = Object.fromEntries(Object.entries(LARGE).map(([small, large]) => [large, small]))
 // Exact input also finds voiced and small variants.
 const plain = (c: string) => LARGE[c] ?? c.normalize('NFD')[0]
-const marked = (c: string, mark: Mark) =>
-  mark === '小' ? SMALL[c] : (c + (mark === '゛' ? '\u3099' : '\u309a')).normalize('NFC')
+/** A character with its variants, in the order the mark key goes round: は ば ぱ, つ っ づ. */
+const variants = (c: string) =>
+  [c, SMALL[c], (c + '\u3099').normalize('NFC'), (c + '\u309a').normalize('NFC')].filter(
+    (v) => v?.length === 1,
+  )
 
 export const rowOf: Record<string, string> = {}
 for (const row of rows) {
-  for (const c of flicks[row].replaceAll(' ', '')) {
-    for (const kana of [c, marked(c, '゛'), marked(c, '゜'), marked(c, '小')])
-      if (kana?.length === 1) rowOf[kana] = row
-  }
+  for (const c of flicks[row].replace(/[ 、]/g, '')) for (const kana of variants(c)) rowOf[kana] = row
 }
 
-/** Adds a mark to the last character typed, or takes the same mark off again. */
-export function withMark(key: Key, mark: Mark): Key {
+/** Changes the last character typed to its next variant. */
+export function nextVariant(key: Key): Key {
   const now = key.kana ?? key.row
-  const next = marked(plain(now), mark)
-  if (!rowOf[next]) return key
-  return { row: key.row, kana: next === now ? plain(now) : next }
+  const all = variants(plain(now))
+  return all.length > 1 ? { row: key.row, kana: all[(all.indexOf(now) + 1) % all.length] } : key
 }
 
 const hira = (s: string) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96))
@@ -148,7 +145,7 @@ function idle(names: string[], draft: string) {
   const starters = [...new Set([...names, 'わたし', 'みんな'])]
   if (!draft) return starters
   return starters.some((name) => draft.endsWith(name))
-    ? ['が', 'は', 'を', 'に', 'の', 'と', 'も']
+    ? ['が', 'は', 'を', 'に', 'の', 'と', 'も', '？', '！']
     : ['。', '？', '！', 'よ', 'ね', 'から', 'けど']
 }
 

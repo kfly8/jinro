@@ -2223,15 +2223,14 @@ body.kana-open #stage {
 }
 .kana-keys {
   display: grid;
-  /* The side columns leave the outer keys room for a flick. */
-  grid-template-columns: minmax(0, 0.75fr) repeat(5, minmax(0, 1fr)) minmax(0, 0.75fr);
-  gap: 5px;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 4px;
   margin-top: 4px;
   touch-action: none;
 }
 .kana-keys button {
   min-width: 0;
-  height: 54px;
+  height: 58px;
   padding: 0;
   font-size: 20px;
   border: 0;
@@ -2239,22 +2238,17 @@ body.kana-open #stage {
   box-shadow: 0 2px 0 #b9ab88;
   touch-action: none;
 }
-.kana-keys .kana-mark {
-  min-width: 0;
-  font-size: 15px;
-  line-height: 1.2;
-  letter-spacing: -0.2em;
-  white-space: nowrap;
-  background: #ece1c6;
-}
-/* These marks are drawn in the top left corner of their square. */
-.kana-mark b {
-  display: inline-block;
-  font-size: 36px;
+.kana-mark {
+  flex: none;
+  padding: 0;
+  font-size: 13px;
   line-height: 1;
-  letter-spacing: 0;
-  margin-inline: -10px;
-  translate: 30% 28%;
+}
+.kana-mark span {
+  display: block;
+  font-size: 19px;
+  height: 11px;
+  letter-spacing: -0.3em;
 }
 /* Fixed, because the card around the pad hides what leaves it. */
 .kana-guide {
