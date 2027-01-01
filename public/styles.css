@@ -2198,7 +2198,8 @@ body.typing[data-phase='day'] .message > div > div {
 #kana-list p {
   font-size: 14px;
   line-height: 1.35;
-  min-width: 15em;
+  flex: none;
+  width: 7.5em;
   margin: 0;
 }
 .kana-swap svg,

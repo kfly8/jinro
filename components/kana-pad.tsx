@@ -42,7 +42,7 @@ export function KanaPad({ open, choices, pending, unmatched, press, take, standa
               {word}
             </button>
           ))}
-          {unmatched && <p>合う言葉がありません。キーを上にすべらせると1字ずつ打てます。</p>}
+          {unmatched && <p>上にすべらせると1字ずつ</p>}
         </div>
         <button className="kana-swap" type="button" aria-label="標準のキーボードにする" onClick={standard}>
           <svg
