@@ -4,15 +4,8 @@ import { CHAT_MAX, type RoomView } from '../shared/protocol'
 import { chatText, channels, type Controls } from '@/components/presentation'
 import { openDialog, closeDialog } from '@/components/dialogs'
 import { Avatar } from './avatar'
-import { KanaPad } from './kana-pad'
-import { candidates, typed, withMark, type Key, type Mark } from '../client/kana'
-
-export function Composer(props: Controls & { kana: boolean }) {
+export function Composer(props: Controls) {
   const [text, setText] = createSignal('')
-  const [keys, setKeys] = createSignal<Key[]>([])
-  const [expanded, setExpanded] = createSignal(false)
-  const [standard, setStandard] = createSignal(false)
-  const pad = createMemo(() => props.kana && !standard())
   const [phrase, setPhrase] = createSignal('')
   const [channel, setChannel] = createSignal<RoomView['chat'][number]>('public' as RoomView['chat'][number])
   const available = createMemo(() => props.view?.chat ?? [])
@@ -20,85 +13,15 @@ export function Composer(props: Controls & { kana: boolean }) {
   const people = createMemo(
     () => props.view?.players.filter((p) => p.id !== props.view?.you.id && p.alive) ?? [],
   )
-  const opened = createMemo(() => pad() && expanded() && available().length > 0)
-  const options = createMemo(() => {
-    if (!pad() || (!expanded() && !keys().length)) return []
-    const v = props.view
-    const recent = v?.log
-      .filter((line) => line.channel === channel() && line.kind === 'chat')
-      .slice(-4)
-      .map((line) => (v.players.find((p) => p.id === line.from)?.name ?? '') + ' ' + line.text)
-    return candidates(keys(), {
-      living: people().map((p) => p.name),
-      dead: v?.players.filter((p) => !p.alive && p.id !== v.you.id).map((p) => p.name),
-      recent,
-      draft: text(),
-      wolves: channel() === 'wolves',
-    })
-  })
-  const best = createMemo(() => (keys().length ? (options()[0] ?? '') : ''))
-  const pending = createMemo(() => typed(keys()))
-  // Only row letters are left, which say little by themselves.
-  const unmatched = createMemo(
-    () => !!keys().length && keys().every((k) => !k.kana) && options().length === 1 && best() === pending(),
-  )
-  const resetPad = () => {
-    setExpanded(false)
-    setStandard(false)
-    setKeys([])
-  }
-  createEffect(() => {
-    if (!props.kana) resetPad()
-  })
-  createEffect(() => {
-    if (!opened()) return
-    text()
-    pending()
-    queueMicrotask(() => {
-      const field = document.getElementById('kana-field')
-      if (field) field.scrollTop = field.scrollHeight
-      const list = document.getElementById('kana-list')
-      if (list) list.scrollLeft = 0
-    })
-  })
-  const take = (word: string) => {
-    if (text().length + word.length > CHAT_MAX) return
-    setText(text() + word)
-    setKeys([])
-  }
-  const press = (key: Key) => {
-    if (key.row === '、') {
-      take(best() + (key.kana ?? key.row))
-      return
-    }
-    if (keys().length < 30 && text().length + keys().length < CHAT_MAX) setKeys([...keys(), key])
-  }
-  const mark = (sign: Mark) => {
-    const last = keys().at(-1)
-    if (last) setKeys([...keys().slice(0, -1), withMark(last, sign)])
-  }
-  const remove = () => {
-    if (keys().length) setKeys(keys().slice(0, -1))
-    else setText([...text()].slice(0, -1).join(''))
-  }
-  const useStandard = () => {
-    take(unmatched() ? '' : best())
-    setExpanded(false)
-    setStandard(true)
-    document.getElementById('draft')?.focus()
-  }
   createEffect(() => {
     const first = scope().split(',')[0]
-    resetPad()
     setText('')
     closeDialog('ask')
     if (first) setChannel(first as RoomView['chat'][number])
   })
   const fill = (s: string) => {
     closeDialog('ask')
-    resetPad()
     setText(s)
-    if (props.kana) return
     document.getElementById('draft')?.focus()
   }
   const ask = (s: string) => {
@@ -106,13 +29,10 @@ export function Composer(props: Controls & { kana: boolean }) {
     openDialog('ask')
   }
   const submit = () => {
-    const value = chatText(text() + best())
+    const value = chatText(text())
     if (!value || !available().includes(channel())) return
     props.send({ type: 'chat', channel: channel(), text: value })
     setText('')
-    setKeys([])
-    setStandard(false)
-    if (props.kana) return
     document.getElementById('draft')?.focus()
   }
   return (
@@ -143,24 +63,7 @@ export function Composer(props: Controls & { kana: boolean }) {
               ))}
             </select>
           )}
-          <button
-            type="button"
-            hidden={!pad()}
-            id="kana-field"
-            aria-label="メッセージ"
-            aria-expanded={opened()}
-            onClick={() => setExpanded(true)}
-          >
-            {text()}
-            <u>{best()}</u>
-            <i hidden={!opened()}></i>
-            <em>{!text() && !pending() ? channels[channel()] + 'に話す' : ''}</em>
-          </button>
           <textarea
-            hidden={pad()}
-            onBlur={() => {
-              if (!text()) setStandard(false)
-            }}
             rows={1}
             id="draft"
             aria-label="メッセージ"
@@ -169,22 +72,10 @@ export function Composer(props: Controls & { kana: boolean }) {
             value={text()}
             onInput={(e) => setText(e.target.value)}
           />
-          <button type="button" disabled={pad() && !text() && !best()} onClick={submit} className="accent">
+          <button type="button" onClick={submit} className="accent">
             送る
           </button>
         </div>
-        <KanaPad
-          open={opened()}
-          choices={options()}
-          pending={!!pending()}
-          unmatched={unmatched()}
-          press={press}
-          mark={mark}
-          take={take}
-          remove={remove}
-          standard={useStandard}
-          close={() => setExpanded(false)}
-        />
       </div>
       <dialog id="ask" aria-label="だれのこと？">
         <form method="dialog" className="row">
