@@ -2191,7 +2191,7 @@ body.typing[data-phase='day'] .message > div > div {
   background: none;
 }
 .kana-options .kana-swap svg {
-  width: 24px;
+  width: 28px;
 }
 body.kana-open #stage {
   -webkit-tap-highlight-color: transparent;
