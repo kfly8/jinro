@@ -2151,6 +2151,14 @@ body.typing[data-phase='day'] .message > div > div {
 #kana-field i {
   border-left: 2px solid #1261bd;
 }
+/* Safari needs the prefix; without it quick or long taps select the labels. */
+#kana-pad,
+#kana-field,
+#kana-field ~ button {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
 #kana-pad {
   position: relative;
   background: var(--line);
@@ -2207,8 +2215,6 @@ body.typing[data-phase='day'] .message > div > div {
   border-radius: 9px;
   box-shadow: 0 2px 0 #b9ab88;
   touch-action: none;
-  user-select: none;
-  -webkit-touch-callout: none;
 }
 .kana-popup {
   position: absolute;
