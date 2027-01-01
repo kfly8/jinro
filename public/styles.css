@@ -2260,18 +2260,19 @@ body.kana-open #stage {
 .kana-guide {
   position: fixed;
   display: grid;
+  filter: drop-shadow(0 2px 7px #163f4066);
   z-index: 3;
   pointer-events: none;
 }
 .kana-guide span {
   display: grid;
   place-content: center;
+  height: 46px;
   background: var(--paper);
-  border: 1px solid var(--ink);
-  border-radius: 9px;
-  font-size: 22px;
-  line-height: 1;
+  border-radius: 10px;
+  font-size: 24px;
   font-weight: 700;
+  line-height: 1;
 }
 .kana-guide span:empty {
   visibility: hidden;

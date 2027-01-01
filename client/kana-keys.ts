@@ -10,31 +10,42 @@ export function direction(dx: number, dy: number) {
   return dy < 0 ? 2 : 4
 }
 
-// The guide is a cross of three by three cells.
+// A held key shows a cross of three by three cells. A quick flick shows only its own character.
 const CROSS = [-1, 2, -1, 1, 0, 3, -1, 4, -1]
+const CELL = 46
+const EDGE = 4
 
-function showGuide(guide: HTMLElement, button: HTMLElement, chars: string) {
-  const key = button.getBoundingClientRect()
+/** Puts the guide above the key, clear of the finger, and moves it in from the edges of the screen. */
+function showGuide(guide: HTMLElement, button: HTMLElement, way: number, all: boolean) {
+  const chars = flicks[button.dataset.row!]
+  const cells = all ? CROSS : [way]
+  const size = CELL * (all ? 3 : 1)
   guide.replaceChildren(
-    ...CROSS.map((i) => {
+    ...cells.map((i) => {
       const cell = document.createElement('span')
       cell.textContent = (chars[i] ?? '').trim()
       cell.dataset.way = String(i)
+      cell.classList.toggle('on', i === way)
       return cell
     }),
   )
-  // Cells beside the edge of the screen shrink to the room there is.
-  const room = (size: number, space: number) => Math.min(size, space - 2)
-  const left = room(key.width, key.left)
-  const right = room(key.width, window.innerWidth - key.right)
-  const below = room(key.height, window.innerHeight - key.bottom)
-  guide.style.gridTemplate = `${key.height}px ${key.height}px ${below}px / ${left}px ${key.width}px ${right}px`
-  guide.style.left = key.left - left + 'px'
-  guide.style.top = key.top - key.height + 'px'
+  const key = button.getBoundingClientRect()
+  const left = key.left + (key.width - size) / 2
+  guide.style.gridTemplateColumns = `repeat(${all ? 3 : 1}, ${CELL}px)`
+  guide.style.left = Math.max(EDGE, Math.min(left, window.innerWidth - size - EDGE)) + 'px'
+  guide.style.top = Math.max(EDGE, key.top - size - 8) + 'px'
   guide.hidden = false
 }
 
-type Held = { button: HTMLButtonElement; id: number; x: number; y: number; way: number; timer: number }
+type Held = {
+  button: HTMLButtonElement
+  id: number
+  x: number
+  y: number
+  way: number
+  all: boolean
+  timer: number
+}
 
 export function bindKeys(tray: HTMLElement, press: (key: Key) => void) {
   const guide = tray.querySelector<HTMLElement>('.kana-guide')!
@@ -46,17 +57,21 @@ export function bindKeys(tray: HTMLElement, press: (key: Key) => void) {
     guide.hidden = true
     held = undefined
   }
+  const show = () => {
+    if (!held) return
+    if (held.all || held.way) showGuide(guide, held.button, held.way, held.all)
+    else guide.hidden = true
+  }
   const open = () => {
     if (!held) return
-    if (guide.hidden) showGuide(guide, held.button, flicks[held.button.dataset.row!])
-    for (const cell of guide.children)
-      cell.classList.toggle('on', (cell as HTMLElement).dataset.way === String(held.way))
+    held.all = true
+    show()
   }
   const commit = () => {
     if (!held) return
     const row = held.button.dataset.row!
     // A plain tap means the whole row; the guide or a flick means one character.
-    const kana = guide.hidden ? '' : (flicks[row][held.way] ?? '').trim()
+    const kana = held.all || held.way ? (flicks[row][held.way] ?? '').trim() : ''
     release()
     press(kana ? { row, kana } : { row })
   }
@@ -74,13 +89,16 @@ export function bindKeys(tray: HTMLElement, press: (key: Key) => void) {
         x: e.clientX,
         y: e.clientY,
         way: 0,
+        all: false,
         timer: window.setTimeout(open, HOLD),
       }
     }
     button.onpointermove = (e) => {
       if (held?.id !== e.pointerId) return
-      held.way = direction(e.clientX - held.x, e.clientY - held.y)
-      if (held.way || !guide.hidden) open()
+      const way = direction(e.clientX - held.x, e.clientY - held.y)
+      if (way === held.way) return
+      held.way = way
+      show()
     }
     button.onpointerup = (e) => {
       if (held?.id === e.pointerId) commit()
