@@ -118,6 +118,8 @@ function cost(tokens: Key[], words: Word[], i = 0, w = 0): number {
   return best
 }
 
+export const typed = (keys: Key[]) => keys.map((k) => k.kana ?? k.row).join('')
+
 type Context = { living: string[]; dead?: string[]; recent?: string[]; draft?: string; wolves?: boolean }
 
 function idle(names: string[], draft: string) {
@@ -159,9 +161,11 @@ export function candidates(
   words.forEach((w) => add([w], draft ? 0 : 0.2))
   tails.forEach((w) => add([w], draft ? 0 : 0.7))
   if (keys.every((k) => k.kana)) {
-    const raw = keys.map((k) => k.kana).join('')
+    const raw = typed(keys)
     found.push({ text: raw, score: -1 }, { text: kata(raw), score: 3 })
   }
   found.sort((a, b) => a.score - b.score)
-  return [...new Set(found.map((f) => f.text).filter(fits))].slice(0, 12)
+  const options = [...new Set(found.map((f) => f.text).filter(fits))].slice(0, 12)
+  // Without a word, the keys themselves keep the message sendable.
+  return options.length ? options : [typed(keys)].filter(fits)
 }

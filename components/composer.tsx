@@ -5,7 +5,7 @@ import { chatText, channels, type Controls } from '@/components/presentation'
 import { openDialog, closeDialog } from '@/components/dialogs'
 import { Avatar } from './avatar'
 import { KanaPad } from './kana-pad'
-import { candidates, type Key } from '../client/kana'
+import { candidates, typed, type Key } from '../client/kana'
 
 export function Composer(props: Controls & { kana: boolean }) {
   const [text, setText] = createSignal('')
@@ -37,12 +37,10 @@ export function Composer(props: Controls & { kana: boolean }) {
     })
   })
   const best = createMemo(() => (keys().length ? (options()[0] ?? '') : ''))
-  const pending = createMemo(() =>
-    keys()
-      .map((k) => k.kana ?? k.row)
-      .join(''),
+  const pending = createMemo(() => typed(keys()))
+  const unmatched = createMemo(
+    () => keys().some((k) => !k.kana) && options().length === 1 && best() === pending(),
   )
-  const unmatched = createMemo(() => !!pending() && !best())
   const resetPad = () => {
     setExpanded(false)
     setStandard(false)
@@ -69,17 +67,17 @@ export function Composer(props: Controls & { kana: boolean }) {
   }
   const press = (key: Key) => {
     if (key.kana && /[、。？！]/.test(key.kana)) {
-      if (!unmatched()) take(best() + key.kana)
+      take(best() + key.kana)
       return
     }
-    if (keys().length < 30 && text().length < CHAT_MAX) setKeys([...keys(), key])
+    if (keys().length < 30 && text().length + keys().length < CHAT_MAX) setKeys([...keys(), key])
   }
   const remove = () => {
     if (keys().length) setKeys(keys().slice(0, -1))
     else setText([...text()].slice(0, -1).join(''))
   }
   const useStandard = () => {
-    take(best())
+    take(unmatched() ? '' : best())
     setExpanded(false)
     setStandard(true)
     document.getElementById('draft')?.focus()
@@ -103,7 +101,6 @@ export function Composer(props: Controls & { kana: boolean }) {
     openDialog('ask')
   }
   const submit = () => {
-    if (unmatched()) return
     const value = chatText(text() + best())
     if (!value || !available().includes(channel())) return
     props.send({ type: 'chat', channel: channel(), text: value })
@@ -151,7 +148,6 @@ export function Composer(props: Controls & { kana: boolean }) {
           >
             {text()}
             <u>{best()}</u>
-            <em>{unmatched() ? pending() : ''}</em>
             <i hidden={!opened()}></i>
             <em>{!text() && !pending() ? channels[channel()] + 'に話す' : ''}</em>
           </button>
@@ -182,12 +178,7 @@ export function Composer(props: Controls & { kana: boolean }) {
             value={text()}
             onInput={(e) => setText(e.target.value)}
           />
-          <button
-            type="button"
-            disabled={pad() && (unmatched() || (!text() && !best()))}
-            onClick={submit}
-            className="accent"
-          >
+          <button type="button" disabled={pad() && !text() && !best()} onClick={submit} className="accent">
             送る
           </button>
         </div>
@@ -195,6 +186,7 @@ export function Composer(props: Controls & { kana: boolean }) {
           open={opened()}
           choices={options()}
           pending={!!pending()}
+          unmatched={unmatched()}
           press={press}
           take={take}
           standard={useStandard}

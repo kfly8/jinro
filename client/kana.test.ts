@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import * as fc from 'fast-check'
-import { attack, candidates, columns, rowOf, sentences } from './kana'
+import { attack, candidates, columns, rowOf, sentences, typed } from './kana'
 import { CHAT_MAX } from '../shared/protocol'
 import { roles } from '../components/roles'
 
@@ -75,13 +75,21 @@ it('finds every sentence by its full reading for any kana name', async () => {
   )
 })
 
-it('handles arbitrary sequences of taps and exact keys', async () => {
+it('offers what was typed when no word matches', () => {
+  expect(candidates(taps('らららら'), { living })).toEqual(['らららら'])
+  const mixed = [...taps('らら'), { row: 'は', kana: 'ぷ' }]
+  expect(candidates(mixed, { living })).toEqual(['ららぷ'])
+})
+
+it('always has something to send while the typed characters fit', async () => {
   const key = fc
     .constantFrom(...Object.keys(rowOf))
     .chain((kana) => fc.constantFrom({ row: rowOf[kana] }, { row: rowOf[kana], kana }))
   await fc.assert(
-    fc.property(fc.array(key, { maxLength: 30 }), (keys) => {
-      expect(candidates(keys, { living })).toBeInstanceOf(Array)
+    fc.property(fc.array(key, { minLength: 1, maxLength: 30 }), fc.nat(CHAT_MAX), (keys, length) => {
+      const options = candidates(keys, { living, draft: 'あ'.repeat(length) })
+      if (length + typed(keys).length <= CHAT_MAX) expect(options).not.toEqual([])
+      for (const option of options) expect(length + option.length).toBeLessThanOrEqual(CHAT_MAX)
     }),
   )
 })

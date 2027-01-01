@@ -8,13 +8,14 @@ type PadProps = {
   open: boolean
   choices: string[]
   pending: boolean
+  unmatched: boolean
   press: (key: Key) => void
   take: (value: string) => void
   standard: () => void
   close: () => void
 }
 
-export function KanaPad({ open, choices, pending, press, take, standard, close }: PadProps) {
+export function KanaPad({ open, choices, pending, unmatched, press, take, standard, close }: PadProps) {
   createEffect(() => {
     if (!open) return
     const tray = document.getElementById('kana-pad')!
@@ -41,7 +42,7 @@ export function KanaPad({ open, choices, pending, press, take, standard, close }
               {word}
             </button>
           ))}
-          {!choices.length && <p>合う言葉がありません。キーを上にすべらせると1字ずつ打てます。</p>}
+          {unmatched && <p>合う言葉がありません。キーを上にすべらせると1字ずつ打てます。</p>}
         </div>
         <button className="kana-swap" type="button" aria-label="標準のキーボードにする" onClick={standard}>
           <svg
