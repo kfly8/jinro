@@ -2160,6 +2160,7 @@ body.typing[data-phase='day'] .message > div > div {
 #kana-pad,
 #kana-field,
 #kana-field ~ button {
+  touch-action: manipulation;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -2181,9 +2182,22 @@ body.typing[data-phase='day'] .message > div > div {
 .kana-options button {
   flex: none;
   padding: 0 8px;
+  touch-action: manipulation;
+}
+/* Far from a right thumb, and plain: a slip here changes the keyboard. */
+.kana-options .kana-swap {
+  border: 0;
+  background: none;
+}
+.kana-options .kana-swap svg {
+  width: 24px;
+}
+body.kana-open #stage {
+  -webkit-tap-highlight-color: transparent;
 }
 #kana-list {
   flex: 1;
+  touch-action: manipulation;
   overflow-x: auto;
   scrollbar-width: none;
   padding-inline: 3px;
@@ -2202,8 +2216,7 @@ body.typing[data-phase='day'] .message > div > div {
   width: 7.5em;
   margin: 0;
 }
-.kana-swap svg,
-.kana-delete {
+.kana-options svg {
   display: block;
   width: 26px;
 }
@@ -2267,6 +2280,13 @@ body.kana-open:not([data-phase='day']) .game .play {
   z-index: 5;
   padding: calc(12px + env(safe-area-inset-top)) 12px 12px;
   gap: 8px;
+}
+/* This view can be empty, and the night's choices wait behind it. */
+body.kana-open:not([data-phase='day']) .play::before {
+  content: 'ここを押すと戻る';
+  color: var(--soft);
+  font-size: 14px;
+  text-align: center;
 }
 body.kana-open:not([data-phase='day']) .play > :not(.talk, .composer, dialog),
 body.kana-open .look-back {

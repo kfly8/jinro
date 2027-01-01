@@ -11,11 +11,22 @@ type PadProps = {
   unmatched: boolean
   press: (key: Key) => void
   take: (value: string) => void
+  remove: () => void
   standard: () => void
   close: () => void
 }
 
-export function KanaPad({ open, choices, pending, unmatched, press, take, standard, close }: PadProps) {
+export function KanaPad({
+  open,
+  choices,
+  pending,
+  unmatched,
+  press,
+  take,
+  remove,
+  standard,
+  close,
+}: PadProps) {
   createEffect(() => {
     if (!open) return
     const tray = document.getElementById('kana-pad')!
@@ -23,7 +34,21 @@ export function KanaPad({ open, choices, pending, unmatched, press, take, standa
     setTyping('kana', true)
     const log = document.getElementById('log')
     if (log) log.scrollTop = log.scrollHeight
+    const composer = tray.closest('.composer')!
+    // The path still holds a candidate that its own tap has just replaced.
+    const outside = (e: Event) => {
+      if (!e.composedPath().includes(composer) && getSelection()?.isCollapsed !== false) close()
+    }
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close()
+    }
+    // iOS sends no click to the document for plain text, but it does to an element that listens.
+    const stage = document.getElementById('stage')!
+    stage.addEventListener('click', outside)
+    document.addEventListener('keydown', escape)
     onCleanup(() => {
+      stage.removeEventListener('click', outside)
+      document.removeEventListener('keydown', escape)
       release()
       setTyping('kana', false)
     })
@@ -31,6 +56,12 @@ export function KanaPad({ open, choices, pending, unmatched, press, take, standa
   return (
     <div id="kana-pad" hidden={!open}>
       <div className="kana-options">
+        <button className="kana-swap" type="button" aria-label="標準のキーボードにする" onClick={standard}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M2 12h20M12 2c-7 6-7 14 0 20M12 2c7 6 7 14 0 20M4 7q8 4 16 0M4 17q8-4 16 0" />
+          </svg>
+        </button>
         <div id="kana-list" aria-label="候補">
           {choices.map((word, i) => (
             <button
@@ -44,21 +75,18 @@ export function KanaPad({ open, choices, pending, unmatched, press, take, standa
           ))}
           {unmatched && <p>上にすべらせると1字ずつ</p>}
         </div>
-        <button className="kana-swap" type="button" aria-label="標準のキーボードにする" onClick={standard}>
+        <button type="button" aria-label="1文字消す" onClick={remove}>
           <svg
             viewBox="0 0 26 20"
             fill="none"
             stroke="currentColor"
             stroke-width="2"
             stroke-linecap="round"
+            stroke-linejoin="round"
             aria-hidden="true"
           >
-            <rect x="1" y="2" width="24" height="16" rx="3" />
-            <path d="M6 7h.1M11 7h.1M15.5 7h.1M20 7h.1M8 13h10" />
+            <path d="M8 2h15a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8l-7-8zM12 7l6 6M18 7l-6 6" />
           </svg>
-        </button>
-        <button type="button" aria-label="キーボードを閉じる" onClick={close}>
-          閉じる
         </button>
       </div>
       <div className="kana-keys">
