@@ -5,7 +5,7 @@ import { chatText, channels, type Controls } from '@/components/presentation'
 import { openDialog, closeDialog } from '@/components/dialogs'
 import { Avatar } from './avatar'
 import { KanaPad } from './kana-pad'
-import { candidates, typed, type Key } from '../client/kana'
+import { candidates, typed, withMark, type Key, type Mark } from '../client/kana'
 
 export function Composer(props: Controls & { kana: boolean }) {
   const [text, setText] = createSignal('')
@@ -38,8 +38,9 @@ export function Composer(props: Controls & { kana: boolean }) {
   })
   const best = createMemo(() => (keys().length ? (options()[0] ?? '') : ''))
   const pending = createMemo(() => typed(keys()))
+  // Only row letters are left, which say little by themselves.
   const unmatched = createMemo(
-    () => keys().some((k) => !k.kana) && options().length === 1 && best() === pending(),
+    () => !!keys().length && keys().every((k) => !k.kana) && options().length === 1 && best() === pending(),
   )
   const resetPad = () => {
     setExpanded(false)
@@ -66,11 +67,15 @@ export function Composer(props: Controls & { kana: boolean }) {
     setKeys([])
   }
   const press = (key: Key) => {
-    if (key.kana && /[、。？！]/.test(key.kana)) {
-      take(best() + key.kana)
+    if (key.row === '、') {
+      take(best() + (key.kana ?? key.row))
       return
     }
     if (keys().length < 30 && text().length + keys().length < CHAT_MAX) setKeys([...keys(), key])
+  }
+  const mark = (sign: Mark) => {
+    const last = keys().at(-1)
+    if (last) setKeys([...keys().slice(0, -1), withMark(last, sign)])
   }
   const remove = () => {
     if (keys().length) setKeys(keys().slice(0, -1))
@@ -174,6 +179,7 @@ export function Composer(props: Controls & { kana: boolean }) {
           pending={!!pending()}
           unmatched={unmatched()}
           press={press}
+          mark={mark}
           take={take}
           remove={remove}
           standard={useStandard}

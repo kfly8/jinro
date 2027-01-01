@@ -161,7 +161,6 @@ export function soundChoice(value?: boolean) {
   return preference('jinro-sound', value)
 }
 
-// A computer's own keyboard cannot type on the pad, so only touch screens start with it.
 export function kanaChoice(value?: boolean) {
-  return preference('jinro-kana', value) ?? matchMedia('(pointer: coarse)').matches
+  return preference('jinro-kana', value) ?? false
 }

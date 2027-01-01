@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import * as fc from 'fast-check'
-import { attack, candidates, columns, rowOf, sentences, typed } from './kana'
+import { attack, candidates, rowOf, rows, sentences, typed, withMark, type Mark } from './kana'
 import { CHAT_MAX } from '../shared/protocol'
 import { roles } from '../components/roles'
 
@@ -75,10 +75,40 @@ it('finds every sentence by its full reading for any kana name', async () => {
   )
 })
 
+it('puts exact typing first and offers plain taps as typed after the best word', () => {
+  const exact = [
+    { row: 'か', kana: 'き' },
+    { row: 'な', kana: 'の' },
+    { row: 'あ', kana: 'う' },
+  ]
+  expect(candidates(exact, { living }).slice(0, 2)).toEqual(['きのう', '昨日'])
+  expect(candidates([{ row: 'あ' }, { row: 'か' }, { row: 'あ', kana: 'い' }], { living })[0]).toBe('あかい')
+  expect(candidates(taps('らあや'), { living }).slice(0, 2)).toEqual(['ルゥがあやしい', 'らあや'])
+})
+
+it.each([
+  ['か', '゛', 'が'],
+  ['が', '゛', 'か'],
+  ['は', '゜', 'ぱ'],
+  ['ば', '゜', 'ぱ'],
+  ['ぱ', '゛', 'ば'],
+  ['つ', '小', 'っ'],
+  ['っ', '゛', 'づ'],
+  ['う', '゛', 'ゔ'],
+  ['ょ', '小', 'よ'],
+])('changes %s with %s to %s', (kana, mark, changed) => {
+  expect(withMark({ row: rowOf[kana], kana }, mark as Mark)).toEqual({ row: rowOf[kana], kana: changed })
+})
+
+it('marks a plain tap and leaves characters without that mark alone', () => {
+  expect(withMark({ row: 'さ' }, '゛')).toEqual({ row: 'さ', kana: 'ざ' })
+  for (const mark of ['゛', '゜', '小'] as const) expect(withMark({ row: 'な' }, mark)).toEqual({ row: 'な' })
+})
+
 it('offers what was typed when no word matches', () => {
   expect(candidates(taps('らららら'), { living })).toEqual(['らららら'])
   const mixed = [...taps('らら'), { row: 'は', kana: 'ぷ' }]
-  expect(candidates(mixed, { living })).toEqual(['ららぷ'])
+  expect(candidates(mixed, { living })).toEqual(['ららぷ', 'ララプ'])
 })
 
 it('always has something to send while the typed characters fit', async () => {
@@ -95,9 +125,9 @@ it('always has something to send while the typed characters fit', async () => {
 })
 
 it('never inserts a name from recent lines unless supplied as a player', async () => {
-  const rows = fc.array(fc.constantFrom(...Object.keys(columns)), { maxLength: 30 })
+  const taken = fc.array(fc.constantFrom(...rows), { maxLength: 30 })
   await fc.assert(
-    fc.property(rows, fc.subarray(living), (keys, names) => {
+    fc.property(taken, fc.subarray(living), (keys, names) => {
       const options = candidates(taps(keys.join('')), { living: names, recent: living })
       for (const name of living.filter((n) => !names.includes(n))) {
         expect(options.some((o) => o.includes(name))).toBe(false)

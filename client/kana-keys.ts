@@ -1,84 +1,93 @@
-import { columns, type Key } from './kana'
+import { flicks, type Key } from './kana'
 
-function inside(e: PointerEvent, node: Element, margin: number) {
-  const q = node.getBoundingClientRect()
-  return (
-    e.clientX >= q.left - margin &&
-    e.clientX <= q.right + margin &&
-    e.clientY >= q.top - margin &&
-    e.clientY <= q.bottom + margin
-  )
+const FLICK_MIN = 14
+const HOLD = 260
+
+/** Index into a key's characters: centre, left, up, right, down, as on the phone's own keyboard. */
+export function direction(dx: number, dy: number) {
+  if (Math.hypot(dx, dy) < FLICK_MIN) return 0
+  if (Math.abs(dx) > Math.abs(dy)) return dx < 0 ? 1 : 3
+  return dy < 0 ? 2 : 4
 }
 
-function showPopup(pop: HTMLElement, button: HTMLElement, groups: string[]) {
-  const cells = groups.flatMap((group) =>
-    [...group.padEnd(5)].reverse().map((char) => {
+// The guide is a cross of three by three cells.
+const CROSS = [-1, 2, -1, 1, 0, 3, -1, 4, -1]
+
+function showGuide(guide: HTMLElement, button: HTMLElement, chars: string) {
+  const key = button.getBoundingClientRect()
+  const tray = guide.parentElement!.getBoundingClientRect()
+  guide.replaceChildren(
+    ...CROSS.map((i) => {
       const cell = document.createElement('span')
-      cell.textContent = char.trim()
+      cell.textContent = (chars[i] ?? '').trim()
+      cell.dataset.way = String(i)
       return cell
     }),
   )
-  pop.replaceChildren(...cells)
-  pop.hidden = false
-  const tray = pop.parentElement!.getBoundingClientRect()
-  const key = button.getBoundingClientRect()
-  pop.style.bottom = tray.bottom - key.top + 6 + 'px'
-  pop.style.left =
-    Math.max(4, Math.min(key.left - tray.left + key.width / 2 - 27, tray.width - pop.offsetWidth - 4)) + 'px'
+  guide.style.setProperty('--w', key.width + 'px')
+  guide.style.setProperty('--h', key.height + 'px')
+  guide.style.left = key.left - tray.left + key.width / 2 + 'px'
+  guide.style.top = key.top - tray.top + key.height / 2 + 'px'
+  guide.hidden = false
 }
 
-function pick(pop: HTMLElement, e: PointerEvent) {
-  let kana = ''
-  for (const cell of pop.children) {
-    const on = !!cell.textContent && inside(e, cell, 2)
-    cell.classList.toggle('on', on)
-    if (on) kana = cell.textContent!
-  }
-  return kana
-}
+type Held = { button: HTMLButtonElement; id: number; x: number; y: number; way: number; timer: number }
 
 export function bindKeys(tray: HTMLElement, press: (key: Key) => void) {
-  const pop = tray.querySelector<HTMLElement>('.kana-popup')!
-  let held: { button: HTMLButtonElement; id: number; y: number; timer: number } | undefined
+  const guide = tray.querySelector<HTMLElement>('.kana-guide')!
+  let held: Held | undefined
   const release = () => {
     if (!held) return
     window.clearTimeout(held.timer)
     held.button.classList.remove('on')
-    pop.hidden = true
+    guide.hidden = true
     held = undefined
   }
-  const buttons = tray.querySelectorAll<HTMLButtonElement>('.kana-keys button')
-  for (const button of buttons) {
-    const row = button.textContent as keyof typeof columns
-    const open = () => {
-      if (pop.hidden) showPopup(pop, button, columns[row])
-    }
+  const open = () => {
+    if (!held) return
+    if (guide.hidden) showGuide(guide, held.button, flicks[held.button.dataset.row!])
+    for (const cell of guide.children)
+      cell.classList.toggle('on', (cell as HTMLElement).dataset.way === String(held.way))
+  }
+  const commit = () => {
+    if (!held) return
+    const row = held.button.dataset.row!
+    // A plain tap means the whole row; the guide or a flick means one character.
+    const kana = guide.hidden ? '' : (flicks[row][held.way] ?? '').trim()
+    release()
+    press(kana ? { row, kana } : { row })
+  }
+  for (const button of tray.querySelectorAll<HTMLButtonElement>('.kana-keys [data-row]')) {
     button.onpointerdown = (e) => {
       if (e.button) return
       e.preventDefault()
-      release()
+      // Two thumbs overlap: the next key finishes the one still held.
+      commit()
       button.setPointerCapture(e.pointerId)
       button.classList.add('on')
-      held = { button, id: e.pointerId, y: e.clientY, timer: window.setTimeout(open, 260) }
+      held = {
+        button,
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        way: 0,
+        timer: window.setTimeout(open, HOLD),
+      }
     }
     button.onpointermove = (e) => {
       if (held?.id !== e.pointerId) return
-      if (held.y - e.clientY > 14) open()
-      if (!pop.hidden) pick(pop, e)
+      held.way = direction(e.clientX - held.x, e.clientY - held.y)
+      if (held.way || !guide.hidden) open()
     }
     button.onpointerup = (e) => {
-      if (held?.id !== e.pointerId) return
-      const kana = pop.hidden ? '' : pick(pop, e)
-      release()
-      if (kana) press({ row, kana })
-      else if (inside(e, button, 6)) press({ row })
+      if (held?.id === e.pointerId) commit()
     }
     button.onpointercancel = button.onlostpointercapture = (e) => {
       if (held?.id === e.pointerId) release()
     }
     button.oncontextmenu = (e) => e.preventDefault()
     button.onclick = (e) => {
-      if (!e.detail) press({ row })
+      if (!e.detail) press({ row: button.dataset.row! })
     }
   }
   return release
