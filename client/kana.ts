@@ -1,22 +1,24 @@
 import { CHAT_MAX } from '../shared/protocol'
 
-export const columns = {
-  あ: ['あいうえお', 'ぁぃぅぇぉ', 'ゔ'],
-  か: ['かきくけこ', 'がぎぐげご'],
-  さ: ['さしすせそ', 'ざじずぜぞ'],
-  た: ['たちつてと', 'だぢづでど', 'っ'],
-  な: ['なにぬねの'],
-  は: ['はひふへほ', 'ばびぶべぼ', 'ぱぴぷぺぽ'],
-  ま: ['まみむめも'],
-  や: ['やゆよ', 'ゃゅょ'],
-  ら: ['らりるれろ'],
-  わ: ['わをんー', '、。？！'],
+/** What each key types: tap, then flick left, up, right and down. A space is an unused direction. */
+export const flicks: Record<string, string> = {
+  あ: 'あいうえお',
+  か: 'かきくけこ',
+  さ: 'さしすせそ',
+  た: 'たちつてと',
+  な: 'なにぬねの',
+  は: 'はひふへほ',
+  ま: 'まみむめも',
+  や: 'や ゆ よ',
+  ら: 'らりるれろ',
+  わ: 'わをんー ',
+  '、': '、。？！ ',
 }
+export const rows = Object.keys(flicks).filter((row) => row !== '、')
 export type Key = { row: string; kana?: string }
-export const rowOf: Record<string, string> = {}
-for (const [row, groups] of Object.entries(columns)) for (const c of groups.join('')) rowOf[c] = row
+export type Mark = '゛' | '゜' | '小'
 
-const SMALL: Record<string, string> = {
+const LARGE: Record<string, string> = {
   ぁ: 'あ',
   ぃ: 'い',
   ぅ: 'う',
@@ -27,8 +29,28 @@ const SMALL: Record<string, string> = {
   ゅ: 'ゆ',
   ょ: 'よ',
 }
+const SMALL = Object.fromEntries(Object.entries(LARGE).map(([small, large]) => [large, small]))
 // Exact input also finds voiced and small variants.
-const plain = (c: string) => SMALL[c] ?? c.normalize('NFD')[0]
+const plain = (c: string) => LARGE[c] ?? c.normalize('NFD')[0]
+const marked = (c: string, mark: Mark) =>
+  mark === '小' ? SMALL[c] : (c + (mark === '゛' ? '\u3099' : '\u309a')).normalize('NFC')
+
+export const rowOf: Record<string, string> = {}
+for (const row of rows) {
+  for (const c of flicks[row].replaceAll(' ', '')) {
+    for (const kana of [c, marked(c, '゛'), marked(c, '゜'), marked(c, '小')])
+      if (kana?.length === 1) rowOf[kana] = row
+  }
+}
+
+/** Adds a mark to the last character typed, or takes the same mark off again. */
+export function withMark(key: Key, mark: Mark): Key {
+  const now = key.kana ?? key.row
+  const next = marked(plain(now), mark)
+  if (!rowOf[next]) return key
+  return { row: key.row, kana: next === now ? plain(now) : next }
+}
+
 const hira = (s: string) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96))
 const kata = (s: string) => s.replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 96))
 
@@ -99,7 +121,7 @@ const templates = [...sentences, attack].map((line) => ({
   parts: line.split(' ').map(parse),
   wolvesOnly: line === attack,
 }))
-const words = WORDS.map(parse)
+const dictionary = WORDS.map(parse)
 const tails = TAILS.map(parse)
 
 // Match a prefix of each word. Cutting a word short costs less than skipping it.
@@ -117,6 +139,8 @@ function cost(tokens: Key[], words: Word[], i = 0, w = 0): number {
   }
   return best
 }
+
+export const typed = (keys: Key[]) => keys.map((k) => k.kana ?? k.row).join('')
 
 type Context = { living: string[]; dead?: string[]; recent?: string[]; draft?: string; wolves?: boolean }
 
@@ -156,12 +180,16 @@ export function candidates(
       )
   })
   for (const name of names) add([person(name)], (draft ? 0 : 0.1) + near(name))
-  words.forEach((w) => add([w], draft ? 0 : 0.2))
+  dictionary.forEach((w) => add([w], draft ? 0 : 0.2))
   tails.forEach((w) => add([w], draft ? 0 : 0.7))
-  if (keys.every((k) => k.kana)) {
-    const raw = keys.map((k) => k.kana).join('')
-    found.push({ text: raw, score: -1 }, { text: kata(raw), score: 3 })
-  }
-  found.sort((a, b) => a.score - b.score)
-  return [...new Set(found.map((f) => f.text).filter(fits))].slice(0, 12)
+  const raw = typed(keys)
+  const words = found
+    .sort((a, b) => a.score - b.score)
+    .map((f) => f.text)
+    .filter(fits)
+  // A flick means exact typing. Plain taps are usually short for a word, with the characters next to it.
+  const options = keys.some((k) => k.kana)
+    ? [raw, ...words.slice(0, 10), kata(raw)]
+    : [...words.slice(0, 1), raw, ...words.slice(1)]
+  return [...new Set(options.filter(fits))].slice(0, 12)
 }

@@ -2160,6 +2160,7 @@ body.typing[data-phase='day'] .message > div > div {
 #kana-pad,
 #kana-field,
 #kana-field ~ button {
+  touch-action: manipulation;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -2168,7 +2169,8 @@ body.typing[data-phase='day'] .message > div > div {
   position: relative;
   background: var(--line);
   margin-top: 6px;
-  padding: 6px 6px calc(8px + env(safe-area-inset-bottom));
+  /* The card already ends about 21px above the edge of the screen. */
+  padding: 6px 6px max(8px, env(safe-area-inset-bottom) - 21px);
   border-radius: 12px;
 }
 .kana-options,
@@ -2181,9 +2183,22 @@ body.typing[data-phase='day'] .message > div > div {
 .kana-options button {
   flex: none;
   padding: 0 8px;
+  touch-action: manipulation;
+}
+/* Far from a right thumb, and plain: a slip here changes the keyboard. */
+.kana-options .kana-swap {
+  border: 0;
+  background: none;
+}
+.kana-options .kana-swap svg {
+  width: 28px;
+}
+body.kana-open #stage {
+  -webkit-tap-highlight-color: transparent;
 }
 #kana-list {
   flex: 1;
+  touch-action: manipulation;
   overflow-x: auto;
   scrollbar-width: none;
   padding-inline: 3px;
@@ -2198,22 +2213,24 @@ body.typing[data-phase='day'] .message > div > div {
 #kana-list p {
   font-size: 14px;
   line-height: 1.35;
-  min-width: 15em;
+  flex: none;
+  width: 7.5em;
   margin: 0;
 }
-.kana-swap svg,
-.kana-delete {
+.kana-options svg {
   display: block;
   width: 26px;
 }
 .kana-keys {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
+  /* The side columns leave the outer keys room for a flick. */
+  grid-template-columns: minmax(0, 0.75fr) repeat(5, minmax(0, 1fr)) minmax(0, 0.75fr);
+  gap: 5px;
   margin-top: 4px;
   touch-action: none;
 }
 .kana-keys button {
+  min-width: 0;
   height: 54px;
   padding: 0;
   font-size: 20px;
@@ -2222,28 +2239,41 @@ body.typing[data-phase='day'] .message > div > div {
   box-shadow: 0 2px 0 #b9ab88;
   touch-action: none;
 }
-.kana-popup {
+.kana-keys .kana-mark {
+  min-width: 0;
+  font-size: 15px;
+  line-height: 1.2;
+  letter-spacing: -0.2em;
+  white-space: nowrap;
+  background: #ece1c6;
+}
+/* These marks are drawn in the top left corner of their square. */
+.kana-mark b {
+  display: inline-block;
+  font-size: 36px;
+  line-height: 1;
+  letter-spacing: 0;
+  margin-inline: -10px;
+  translate: 30% 28%;
+}
+.kana-guide {
   position: absolute;
   display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(5, min(42px, 10dvh));
-  gap: 3px;
-  padding: 6px;
-  background: var(--ink);
-  border-radius: 14px;
+  grid-template: repeat(3, var(--h)) / repeat(3, var(--w));
+  translate: -50% -50%;
   z-index: 3;
   pointer-events: none;
 }
-.kana-popup span {
-  width: 42px;
+.kana-guide span {
   display: grid;
   place-items: center;
-  border-radius: 8px;
   background: var(--paper);
-  font-size: 20px;
+  border: 1px solid var(--ink);
+  border-radius: 9px;
+  font-size: 22px;
   font-weight: 700;
 }
-.kana-popup span:empty {
+.kana-guide span:empty {
   visibility: hidden;
 }
 #kana-pad .on {
@@ -2266,6 +2296,13 @@ body.kana-open:not([data-phase='day']) .game .play {
   z-index: 5;
   padding: calc(12px + env(safe-area-inset-top)) 12px 12px;
   gap: 8px;
+}
+/* This view can be empty, and the night's choices wait behind it. */
+body.kana-open:not([data-phase='day']) .play::before {
+  content: 'ここを押すと戻る';
+  color: var(--soft);
+  font-size: 14px;
+  text-align: center;
 }
 body.kana-open:not([data-phase='day']) .play > :not(.talk, .composer, dialog),
 body.kana-open .look-back {

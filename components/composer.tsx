@@ -5,7 +5,7 @@ import { chatText, channels, type Controls } from '@/components/presentation'
 import { openDialog, closeDialog } from '@/components/dialogs'
 import { Avatar } from './avatar'
 import { KanaPad } from './kana-pad'
-import { candidates, type Key } from '../client/kana'
+import { candidates, typed, withMark, type Key, type Mark } from '../client/kana'
 
 export function Composer(props: Controls & { kana: boolean }) {
   const [text, setText] = createSignal('')
@@ -37,12 +37,11 @@ export function Composer(props: Controls & { kana: boolean }) {
     })
   })
   const best = createMemo(() => (keys().length ? (options()[0] ?? '') : ''))
-  const pending = createMemo(() =>
-    keys()
-      .map((k) => k.kana ?? k.row)
-      .join(''),
+  const pending = createMemo(() => typed(keys()))
+  // Only row letters are left, which say little by themselves.
+  const unmatched = createMemo(
+    () => !!keys().length && keys().every((k) => !k.kana) && options().length === 1 && best() === pending(),
   )
-  const unmatched = createMemo(() => !!pending() && !best())
   const resetPad = () => {
     setExpanded(false)
     setStandard(false)
@@ -68,18 +67,22 @@ export function Composer(props: Controls & { kana: boolean }) {
     setKeys([])
   }
   const press = (key: Key) => {
-    if (key.kana && /[、。？！]/.test(key.kana)) {
-      if (!unmatched()) take(best() + key.kana)
+    if (key.row === '、') {
+      take(best() + (key.kana ?? key.row))
       return
     }
-    if (keys().length < 30 && text().length < CHAT_MAX) setKeys([...keys(), key])
+    if (keys().length < 30 && text().length + keys().length < CHAT_MAX) setKeys([...keys(), key])
+  }
+  const mark = (sign: Mark) => {
+    const last = keys().at(-1)
+    if (last) setKeys([...keys().slice(0, -1), withMark(last, sign)])
   }
   const remove = () => {
     if (keys().length) setKeys(keys().slice(0, -1))
     else setText([...text()].slice(0, -1).join(''))
   }
   const useStandard = () => {
-    take(best())
+    take(unmatched() ? '' : best())
     setExpanded(false)
     setStandard(true)
     document.getElementById('draft')?.focus()
@@ -103,7 +106,6 @@ export function Composer(props: Controls & { kana: boolean }) {
     openDialog('ask')
   }
   const submit = () => {
-    if (unmatched()) return
     const value = chatText(text() + best())
     if (!value || !available().includes(channel())) return
     props.send({ type: 'chat', channel: channel(), text: value })
@@ -151,23 +153,8 @@ export function Composer(props: Controls & { kana: boolean }) {
           >
             {text()}
             <u>{best()}</u>
-            <em>{unmatched() ? pending() : ''}</em>
             <i hidden={!opened()}></i>
             <em>{!text() && !pending() ? channels[channel()] + 'に話す' : ''}</em>
-          </button>
-          <button type="button" hidden={!opened()} aria-label="1文字消す" onClick={remove}>
-            <svg
-              className="kana-delete"
-              viewBox="0 0 26 20"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M8 2h15a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8l-7-8zM12 7l6 6M18 7l-6 6" />
-            </svg>
           </button>
           <textarea
             hidden={pad()}
@@ -182,12 +169,7 @@ export function Composer(props: Controls & { kana: boolean }) {
             value={text()}
             onInput={(e) => setText(e.target.value)}
           />
-          <button
-            type="button"
-            disabled={pad() && (unmatched() || (!text() && !best()))}
-            onClick={submit}
-            className="accent"
-          >
+          <button type="button" disabled={pad() && !text() && !best()} onClick={submit} className="accent">
             送る
           </button>
         </div>
@@ -195,8 +177,11 @@ export function Composer(props: Controls & { kana: boolean }) {
           open={opened()}
           choices={options()}
           pending={!!pending()}
+          unmatched={unmatched()}
           press={press}
+          mark={mark}
           take={take}
+          remove={remove}
           standard={useStandard}
           close={() => setExpanded(false)}
         />
